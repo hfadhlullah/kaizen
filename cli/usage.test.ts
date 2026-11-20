@@ -130,7 +130,9 @@ test.skipIf(process.platform === "win32")("/shell: foreign origin, unknown proje
     // /frameable: board pages only, http(s) only; the answer is a boolean (or null when unreachable).
     expect((await fetch(`${at}/frameable?url=${encodeURIComponent(at + "/")}`, { headers: { origin: "https://evil.example" } })).status).toBe(403);
     expect((await fetch(`${at}/frameable?url=${encodeURIComponent("file:///etc/passwd")}`)).status).toBe(400);
-    expect((await fetch(`${at}/frameable?url=${encodeURIComponent("http://example.com/")}`)).status).toBe(400);
+    // Public sites are checked too, but never an address on this computer's LAN or tailnet.
+    for (const lan of ["http://10.0.0.1/", "http://192.168.1.1/", "http://169.254.169.254/", "http://100.100.100.100/", "http://[fd00::1]/", "http://0.0.0.0:80/"])
+      expect((await fetch(`${at}/frameable?url=${encodeURIComponent(lan)}`)).status).toBe(400);
     expect(await (await fetch(`${at}/frameable?url=${encodeURIComponent(at + "/")}`)).json()).toEqual({ frameable: true });
     // A loopback page that redirects elsewhere is unknown, and the target is never fetched.
     let hit = 0;
