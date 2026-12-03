@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.89.11",
+    "highlights": [
+      {
+        "title": "Screenshots open in the Browser tab",
+        "text": "Clicking a screenshot in a run's Preview now shows it in the workspace's Browser tab, inside kaizen, instead of a popup. Screenshots a run kept in a subfolder of its attachments now load too; before, they showed as empty boxes."
+      },
+      {
+        "title": "Tasks tells you where the rest are",
+        "text": "With one project picked, the Tasks list says how many tasks need you in other projects, so the number on the Tasks badge adds up. Show all projects lists them."
+      }
+    ],
+    "fixes": []
+  },
+  {
     "version": "1.89.10",
     "highlights": [
       {
