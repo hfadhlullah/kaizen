@@ -28,7 +28,7 @@ test("the stored theme, colour and motion are on <html> before the page draws", 
   mem.set("kz-motion", "reduce");
   const r = html();
   applyStoredLook(r);
-  expect(r.dataset).toMatchObject({ theme: "dark", color: "blue", motion: "reduce", rail: "full", hide: "0" });
+  expect(r.dataset).toMatchObject({ theme: "dark", color: "blue", motion: "reduce", rail: "full" });
   mem.clear();
   const bare = html();
   applyStoredLook(bare);
@@ -46,11 +46,11 @@ test("the menu fold: the choice wins, else the width, and a phone always gets ic
   mem.set("kz-rail", "min");
   const r = html();
   applyStoredLook(r);
-  expect(r.dataset).toMatchObject({ rail: "min", hide: "1" });
+  expect(r.dataset).toMatchObject({ rail: "min" });
   width = 400;
   const p = html();
   applyStoredLook(p);
-  expect(p.dataset).toMatchObject({ rail: "min", hide: "0" });
+  expect(p.dataset).toMatchObject({ rail: "min" });
   width = 1400;
 });
 

@@ -2,7 +2,7 @@
 // stored values by /boot.js, stored-look.ts; the rest here):
 // theme (light, dark, or unset for the system's), colour (blue or monochrome), motion (full, reduce, or the system's), the
 // desktop app's classes, and the iPhone app's fit. The board and the Notebook call bootShell() first; Settings and
-// onboarding call setTheme / setColor / setMotion. CSS keys off data-theme, data-color, data-motion, data-rail and data-hide.
+// onboarding call setTheme / setColor / setMotion. CSS keys off data-theme, data-color, data-motion and data-rail.
 import { termNow } from "@lib/core";
 import { setShell, setSetupRow, getShell } from "./shell-store.ts";
 import { applyFold, applyStoredLook, fitStandalone, PHONE, WIDE } from "./stored-look.ts";

@@ -242,3 +242,44 @@ export function rankedOrder(dirs: string[], dir: string, to: number): string[] |
   const from = dirs.indexOf(dir);
   return from >= 0 && to !== from && to !== from + 1 ? moveTo(dirs, from, to) : null;
 }
+
+// The collapsed side menu's project buttons: one per group, its status rolled up from the rows the expanded list draws.
+export type DockItem = {
+  dir: string;
+  name: string;
+  home: boolean;
+  mainWs: string;
+  current: boolean;
+  wait: number; // workspaces and tasks waiting on you
+  busy: number; // workspaces with a run planning, building or reviewing, or an agent working
+  stalled: number;
+  spaces: number; // workspaces listed
+  status: string; // the line under the name in the tooltip
+};
+export function dockItems(groups: RailGroup[], cur: { dir: string | null }): DockItem[] {
+  return groups.map((g) => {
+    const tasks = g.rows.flatMap((r) => r.tasks);
+    const wait = g.rows.filter((r) => r.st === "wait").length + tasks.filter((t) => taskDot(t) === "wait").length;
+    const busy = g.rows.filter((r) => ["plan", "build", "review"].includes(r.st)).length;
+    const stalled = g.rows.filter((r) => r.st === "stalled").length;
+    const spaces = g.rows.length;
+    const parts = [
+      wait && `${wait} waiting on you`,
+      busy && `${busy} running`,
+      stalled && `${stalled} stalled`,
+      spaces > 1 && `${spaces} workspaces`,
+    ].filter(Boolean);
+    return {
+      dir: g.dir,
+      name: g.home ? "Home" : g.name,
+      home: g.home,
+      mainWs: g.mainWs,
+      current: cur.dir === g.dir,
+      wait,
+      busy,
+      stalled,
+      spaces,
+      status: parts.length ? parts.join(" · ") : "Nothing running",
+    };
+  });
+}

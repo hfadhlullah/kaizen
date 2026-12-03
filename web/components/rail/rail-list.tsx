@@ -29,7 +29,7 @@ import { AgentChips } from "./agent-chips.tsx";
 // The Projects list of the side menu. Rows keep the board's own markup and classes (.pgrp, .proj, .wsc, .row.ws ...):
 // they sit in the legacy layer because the collapsed menu, the phone bar and the Home window's row share them.
 // A plain click opens the row in place when the page can; Ctrl, Cmd, Shift or another button keep the browser's own link.
-const inPlace = (e: MouseEvent, open: () => boolean) => {
+export const inPlace = (e: MouseEvent, open: () => boolean) => {
   if (!(e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) && open()) e.preventDefault();
 };
 

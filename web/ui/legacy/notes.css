@@ -140,7 +140,21 @@ body .rail a.upd::after{left:calc(50% + 6px);top:4px}body .toast{left:16px;botto
 .rail a.it[aria-current=page] svg{background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .rail a.it[aria-current=page]{font-weight:600}
 }
-[data-hide="1"] .rail{width:calc(var(--btn-s) + 12px);padding-inline:6px;align-items:center}[data-hide="1"] .rail>:not(.top){display:none}[data-hide="1"] .rail .top{padding:0}[data-hide="1"] .rail .top>:not(#fold){display:none}
+/* The folded menu's Projects (RailDock): one square per project, like a desktop app's dock, in place of the list. */
+.pdock{display:none}[data-rail=min] .rail #plist,[data-rail=min] .rail #padd{display:none}
+[data-rail=min] .pdock{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;min-height:40px;width:calc(100% + 20px);margin:6px -10px 0;padding:8px 0;overflow:hidden auto;border-top:1px solid var(--line)}
+.pdock .dk{all:unset;box-sizing:border-box;position:relative;flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:var(--r);color:var(--dim);cursor:pointer;transition:background .15s,color .15s}
+.pdock .dk:hover{background:var(--hover);color:var(--ink)}.pdock .dk:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.pdock .dk[aria-current]{background:var(--hover);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
+.pdock .dk::before{content:"";position:absolute;left:-12px;top:50%;width:3px;height:0;border-radius:0 3px 3px 0;background:var(--ink-hi);transform:translateY(-50%);transition:height .15s}
+.pdock .dk:hover::before{height:8px}.pdock .dk[aria-current]::before{height:20px}
+.pdock .plogo{width:22px;height:22px;font-size:12px;border-radius:var(--r-xs)}.pdock .dk[aria-current] span.plogo{background:var(--bg-2);color:var(--ink)}
+.pdock .plogo.hwsico{background:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;width:18px;height:18px}.pdock .dkadd svg{width:var(--ico);height:var(--ico)}
+.pdock .dkb{position:absolute;top:-2px;right:-3px;min-width:8px;height:8px;border-radius:8px;box-shadow:0 0 0 2px var(--bg);pointer-events:none}
+.pdock .dkb.wait{min-width:15px;height:15px;padding:0 4px;box-sizing:border-box;background:var(--warn);color:var(--bg-2);font:700 10px/15px var(--mono);text-align:center}
+.pdock .dkb.busy{top:auto;bottom:-1px;right:-1px;background:var(--accent);animation:dk-pulse 1.6s ease-in-out infinite}.pdock .dkb.stalled{background:var(--danger)}@keyframes dk-pulse{50%{opacity:.35}}
+.dktip{display:flex;flex-direction:column;gap:1px}.dktip b{font-weight:600}.dktip small{color:var(--dim);font-size:var(--fs-xs)}
+@media(max-width:640px){[data-rail=min] .pdock{display:none}}
 /* Desktop feel (2026-11-09-desktop-feel). With a mouse, scrollbars show only while the pointer is
    over the area. In the desktop app (html.desk): chrome is not text (content stays selectable),
    buttons use the arrow, nothing bounces, and the side menu's top row and each page's header are

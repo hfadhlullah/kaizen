@@ -3,6 +3,7 @@ import { wsAgents } from "./agents.ts";
 import {
   chipGroups,
   currentWs,
+  dockItems,
   filterOn,
   landingSlot,
   matchProjects,
@@ -211,4 +212,26 @@ test("Home (the global queue) heads the side menu; the projects keep their order
   const home = { dir: "/h/.kaizen", label: "Home", home: true, workspaces: [{ path: "/h/.kaizen", branch: "", main: true }] };
   const g = railGroups(data({ projects: [proj("/a/.kaizen"), proj("/b/.kaizen"), home] }), o());
   expect(g.map((x) => x.dir)).toEqual(["/h/.kaizen", "/a/.kaizen", "/b/.kaizen"]);
+});
+
+test("the collapsed rail: one button per project, its status rolled up from the rows, the current one marked", () => {
+  const Q = "/q/.kaizen";
+  const d = data({
+    projects: [proj(P), { dir: Q, label: "q", workspaces: [{ path: "/q", main: true, branch: "main" }], home: true }],
+    cards: [run("a", { status: "waiting" }), run("b", { ws: wt.path })],
+  });
+  const items = dockItems(railGroups(d, o()), { dir: P });
+  // Home heads the list, as in the expanded menu
+  expect(items.map((i) => [i.name, i.home, i.current])).toEqual([
+    ["Home", true, false],
+    ["p", false, true],
+  ]);
+  const p = items[1]!;
+  expect([p.wait, p.busy, p.stalled, p.spaces, p.mainWs]).toEqual([1, 1, 0, 2, "/p"]);
+  expect(p.status).toBe("1 waiting on you · 1 running · 2 workspaces");
+  expect(items[0]!.status).toBe("Nothing running");
+  // a task that needs you counts as waiting
+  const t = { id: "t", dir: P, title: "T", attention: { category: "needs-you", reason: "r", action: "a" } };
+  const g = railGroups(data({ tasks: [t as any] }), o());
+  expect(dockItems(g, { dir: null })[0]!.wait).toBe(1);
 });

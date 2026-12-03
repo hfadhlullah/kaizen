@@ -14,12 +14,12 @@ const get = (k: string) => {
 export const WIDE = "(max-width:1100px)";
 export const PHONE = "(max-width:640px)";
 export const folded = (fold: string | null, wide: boolean, phone: boolean) => phone || (fold ? fold === "min" : wide);
-// Sets data-rail and data-hide for `fold` ("min", "full" or null: none chosen); true when the menu shows icons only.
+// Sets data-rail for `fold` ("min", "full" or null: none chosen); true when the menu shows icons only (and its projects as
+// the dock's squares).
 export function applyFold(root: HTMLElement, fold: string | null) {
   const phone = matchMedia(PHONE).matches,
     min = folded(fold, matchMedia(WIDE).matches, phone);
   root.dataset.rail = min ? "min" : "full";
-  root.dataset.hide = !phone && fold === "min" ? "1" : "0";
   return min;
 }
 export function applyStoredLook(root: HTMLElement = document.documentElement) {
