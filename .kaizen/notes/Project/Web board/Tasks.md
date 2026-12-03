@@ -2,11 +2,14 @@
 description: The Tasks page, the task forms, inbox stamps and when a task retires
 tags: [project, web-board]
 sources: [web/pages/tasks-page.tsx, web/pages/task-page.tsx, web/components, web/lib, cli/tasks.ts, cli/task-results.ts, cli/task-service.ts, cli/state.ts, cli/web-tasks.test.ts, cli/tasks.test.ts, cli/task-results.test.ts]
-updated: 2026-11-18
+updated: 2026-12-03
 ---
 # Tasks
 
 Part of [[Web board]].
+
+## Badge and the picked project (2026-12-03-tasks-badge-preview-images)
+The side menu's Tasks badge counts tasks that need you in every project (`needYouCount`), while the list shows the picked project only (`scope`). With a project picked and others holding such tasks, the list's top line says "N more need you in other projects" with **Show all projects** (`host.pickProject("all")`); the count is `elsewhereNeedYou(tasks, scope)` in `web/lib/task/tasks.ts`. "Needs you" includes drafts ready to start and interrupted tasks.
 
 ## React pages (2026-11-14)
 

@@ -94,6 +94,10 @@ export function filteredTasks(tasks: TaskView[], filter = "all", query = "", dir
         a.id.localeCompare(b.id),
     );
 }
+// With one project picked the list shows only its tasks, while the side menu's Tasks badge counts every project's: this is
+// how many of that badge's tasks (needs you, the same rule as needYouCount) the list is not showing. 0 with all projects.
+export const elsewhereNeedYou = (tasks: TaskView[], scope: string) =>
+  scope ? tasks.filter((t) => t.attention.category === "needs-you" && t.dir !== scope).length : 0;
 export const queuedInputs = (t: TaskView) =>
   (t.inputs ?? []).filter((i) => ["received", "queued", "dispatched"].includes(i.state));
 export function canAcceptTask(t: TaskView, result?: TaskResult) {

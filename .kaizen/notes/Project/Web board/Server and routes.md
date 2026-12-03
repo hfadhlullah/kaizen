@@ -1,8 +1,8 @@
 ---
 description: The board server: routes, host guard, updates, automations and other server-side behaviour
 tags: [project, web-board]
-sources: [cli/web.ts, cli/web-devports.test.ts, cli/research.ts, web/pages/board/use-boot.ts, web/lib/run/panel-store.ts, web/lib/run/panel-actions.ts, web/lib/run/use-panel-run.ts, web/lib/run/panel-derive.ts, web/lib/settings/settings-store.ts, web/checks/structure.test.ts, cli/desktop-env.test.ts, cli/automations.ts, web/components/settings/automation-rows.tsx, web/components/settings/orchestration-flow.tsx, cli/project-tree.test.ts, cli/logo.ts, cli/state.ts, cli/restart.test.ts, cli/hermes.ts, cli/install.ts, cli/settings.ts, web/dist/term.css]
-updated: 2026-11-20
+sources: [cli/web-file.test.ts, cli/web.ts, cli/web-devports.test.ts, cli/research.ts, web/pages/board/use-boot.ts, web/lib/run/panel-store.ts, web/lib/run/panel-actions.ts, web/lib/run/use-panel-run.ts, web/lib/run/panel-derive.ts, web/lib/settings/settings-store.ts, web/checks/structure.test.ts, cli/desktop-env.test.ts, cli/automations.ts, web/components/settings/automation-rows.tsx, web/components/settings/orchestration-flow.tsx, cli/project-tree.test.ts, cli/logo.ts, cli/state.ts, cli/restart.test.ts, cli/hermes.ts, cli/install.ts, cli/settings.ts, web/dist/term.css]
+updated: 2026-12-03
 ---
 # Server and routes
 
@@ -84,3 +84,5 @@ Task routes: GET /tasks (all=1 for all registered states), GET /task?id=&dir=, G
 - The restart loop resumes a saved shell whose `dir` is `HOME_WS` as well as a known state dir. Test: `cli/usage.test.ts` (`/shell` test).
 
 - `POST /projects/order {dirs}` (2026-11-13-project-dnd-order): the sidebar rank. `strict()`; at most 500 entries; only known project state dirs (not the global one) are used; `reorderProjects()` rewrites `~/.kaizen/projects` with them first.
+
+- `GET /file?dir=&p=` serves only what `attachmentPath()` in `cli/web.ts` allows: a file under `attachments/` of the state dir or of `runs/<id>/`, in subfolders too (`attachments/inc1/x.png`), never a `.` or `..` segment (`cli/web-file.test.ts`). Before 2026-12-03 a subfolder was refused, so such screenshots showed as broken images.

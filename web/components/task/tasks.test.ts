@@ -5,7 +5,14 @@ import { ArtifactView } from "./artifact-view.tsx";
 import { ResultChecks } from "./result-checks.tsx";
 import { ResultView } from "./result-view.tsx";
 import { storedUrl, webUrl, type TaskArtifact, type TaskResult } from "@lib/task/task-results.ts";
-import { canAcceptTask, closeActions, filteredTasks, taskHref, type TaskView } from "@lib/task/tasks.ts";
+import {
+  canAcceptTask,
+  closeActions,
+  elsewhereNeedYou,
+  filteredTasks,
+  taskHref,
+  type TaskView,
+} from "@lib/task/tasks.ts";
 import { taskForCard } from "@lib/rail";
 import { waitingCount } from "@lib/server";
 
@@ -536,4 +543,20 @@ test("the task panel shows the task, its progress, the agent and the foot, and f
   const folded = html(withTips(createElement(TaskPanel, { ...props, folded: true })));
   expect(folded).toContain("Conversation, collapsed");
   expect(folded).not.toContain("BOX");
+});
+
+test("the Tasks list counts what the badge holds in other projects", () => {
+  const t = (dir: string, category: string) =>
+    ({ id: dir + category, dir, attention: { category, reason: "", action: "" } }) as any;
+  const all = [
+    t("/a", "needs-you"),
+    t("/b", "needs-you"),
+    t("/c", "needs-you"),
+    t("/b", "in-progress"),
+    t("/c", "completed"),
+  ];
+  expect(elsewhereNeedYou(all, "/a")).toBe(2);
+  expect(elsewhereNeedYou(all, "/b")).toBe(2);
+  expect(elsewhereNeedYou(all, "/d")).toBe(3);
+  expect(elsewhereNeedYou(all, "")).toBe(0); // all projects: the list shows them already
 });

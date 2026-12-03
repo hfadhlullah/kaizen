@@ -21,7 +21,7 @@ import { cx, edit, getWs, saved, setWs } from "./ws-store.ts";
 import { devUrl, finished, leaves, loopbackUrl, migrate, notYetReviewing, previewOpens, toOpen, wsKey } from "./ws-tabs.ts";
 import { clearBrowse, fetchPreview, keepUrl, layoutOf, refreshPreview, replaceAll, requestBrowse, selectScreen, setDragging, getPanel, setPanel, setRunActions, setRunView, useLayout, useRunView } from "./index.ts";
 
-export { openNoteTab, openPreview, projectNotes } from "./ws-actions.ts";
+export { browseInWorkspace, openNoteTab, openPreview, projectNotes } from "./ws-actions.ts";
 let switched: string | null = null; // the project a deep link last switched the board to
 const none = (t: string) => setRunView({ message: t });
 // Called by navigate("run") and on every /state: draws the tab strip and keeps the panes.

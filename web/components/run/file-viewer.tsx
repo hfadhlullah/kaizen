@@ -1,9 +1,9 @@
 import { useEffect } from "react";
-import { closeFile, isImage, openFile, useViewer, viewable } from "@lib/run";
+import { browseInWorkspace, closeFile, fileName, isImage, openFile, useViewer, viewable } from "@lib/run";
 import { Button, Dialog, DialogContent, DialogTitle } from "@web/ui";
 
-// A file the board links to, over the board: an image, or any other file in a frame, with a way out to a tab of its own.
-// Links to files open here rather than in a new tab; Ctrl/Cmd/Shift or a middle click still gets the browser's own tab,
+// A file the board links to: an image opens in the workspace's Browser tab (a new tab outside a workspace); any other file opens over the board in a frame, with a way out
+// to a tab of its own. Links to files are caught here rather than left to the browser; Ctrl/Cmd/Shift or a middle click still gets the browser's own tab,
 // and external links are not files and are left alone.
 export function FileViewer() {
   const file = useViewer((s) => s.file);
@@ -15,7 +15,11 @@ export function FileViewer() {
       // The viewer's own "Open in new tab" goes to its tab; every other link to a file (target _blank or not) opens the viewer.
       if (!viewable(href) || a?.hasAttribute("data-viewer-tab")) return;
       e.preventDefault();
-      openFile(href);
+      // An image opens in the workspace's Browser tab, inside the board (outside a workspace, a browser tab); other files
+      // keep the popup.
+      if (isImage(href, fileName(href))) {
+        if (!browseInWorkspace(href)) window.open(href, "_blank", "noopener");
+      } else openFile(href);
     };
     document.addEventListener("click", click);
     return () => document.removeEventListener("click", click);

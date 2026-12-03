@@ -144,6 +144,10 @@ const served = (f: string) => {
 // A board answers at url and runs the installed version. A board from before the
 // version header sends none, so it counts as stale too.
 // Which terminal the board launched for which stage of a run (plan, impl, review): runs/<id>/terminals.json.
+// What /file may serve: a file under a run's (or the state dir's) attachments/ folder, in a subfolder too (a run that
+// keeps one increment's screenshots in attachments/inc1/), never a "." or ".." segment, so nothing outside it.
+export const attachmentPath = (p: string) =>
+  /^(runs\/[\w.-]+\/)?attachments(\/[\w.-]+)+$/.test(p) && !p.split("/").some((s) => /^\.+$/.test(s));
 // Loopback hosts only; shared by /open-url and /frameable so the board is never a way to reach other sites.
 const isLoopback = (u: URL) => ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
 
@@ -2423,7 +2427,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         const dir = qdir() ?? state;
         const p = url.searchParams.get("p") ?? "";
         if (!dir || !states(true).includes(dir)) return bad("unknown state dir", 404);
-        if (!/^(runs\/[\w.-]+\/)?attachments\/(?!\.+$)[\w.-]+$/.test(p)) return bad("bad path");
+        if (!attachmentPath(p)) return bad("bad path");
         const f = join(dir, p);
         if (!existsSync(f)) return bad("no such file", 404);
         // no-cache: a revise retakes a screenshot under the same name, and the browser must ask again.

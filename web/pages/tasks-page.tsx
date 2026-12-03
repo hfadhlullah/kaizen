@@ -5,7 +5,7 @@ import { EmptyState, IconButton, Pager } from "@components/shared";
 import { FilterBox } from "@components/board";
 import { FilterMenu, TaskRow } from "@components/task";
 import { focusFilter, newTask, setQuery, useBoard } from "@lib/board";
-import { openTaskRecord, refreshTasks, useTasks, filteredTasks, TASK_FILTERS } from "@lib/task";
+import { openTaskRecord, refreshTasks, useTasks, elsewhereNeedYou, filteredTasks, TASK_FILTERS } from "@lib/task";
 import { usePager } from "@lib/shared";
 import { cn, host, setStore, useStore } from "@lib/core";
 import { Button, Icon } from "@web/ui";
@@ -30,6 +30,7 @@ function Tasks() {
   };
   const scoped = tasks.filter((t) => !scope || t.dir === scope),
     matched = filteredTasks(scoped, filter, query),
+    elsewhere = elsewhereNeedYou(tasks, scope),
     pg = usePager("tasks", matched),
     rows = pg.rows;
   const pick = Math.max(0, Math.min(sel, rows.length - 1));
@@ -128,6 +129,18 @@ function Tasks() {
           </span>
         </span>
       </div>
+      {elsewhere > 0 && (
+        // The side menu's Tasks badge counts every project; say where the ones this list leaves out are.
+        <div className="mb-2.5 flex items-center gap-2 text-sm text-muted-foreground" role="status">
+          <span className="si wait" aria-hidden="true" />
+          <span>
+            {elsewhere} more {elsewhere === 1 ? "needs" : "need"} you in other projects
+          </span>
+          <Button size="sm" variant="ghost" onClick={() => void host.pickProject("all")}>
+            Show all projects
+          </Button>
+        </div>
+      )}
       <div className="min-h-0 flex-1 overflow-auto rounded-md border border-[color:color-mix(in_srgb,var(--line)_50%,transparent)]">
         {rows.length ? (
           <div aria-label="Tasks" className="flex flex-col">

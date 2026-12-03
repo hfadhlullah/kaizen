@@ -25,6 +25,17 @@ export function addTab(t: Tab) {
   else if (useLayout.getState().target) detach(cx().k, t.id);
   show(t.id);
 }
+// A screenshot clicked in the open workspace (its Preview, a report): the workspace's Browser tab opens on it and comes
+// forward, inside the board. False outside a workspace, where the caller opens a browser tab instead.
+export function browseInWorkspace(href: string): boolean {
+  if (!getWs().ctx) return false;
+  const k = cx().k,
+    u = new URL(href, location.href).href;
+  keepUrl(k, u);
+  addTab({ id: "local", kind: "local", title: "Browser" });
+  requestBrowse(k, u);
+  return true;
+}
 // Automatic opens (a run's Preview, `kaizen preview`) bring a tab forward only when it is not open yet;
 // an open one just navigates, so the user can leave it.
 export const autoTab = (t: Tab) => { if (!saved().tabs.some((x) => x.id === t.id)) addTab(t); };
