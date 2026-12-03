@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.89.10",
+    "highlights": [
+      {
+        "title": "Your projects in the folded side menu",
+        "text": "Folding the side menu no longer leaves an empty strip. It keeps the page icons and shows one button per project, with its logo or first letter. The project you are in is marked, a badge shows when something waits on you or is running, and hovering shows the name and what is going on. A click opens the project."
+      }
+    ],
+    "fixes": []
+  },
+  {
     "version": "1.89.9",
     "highlights": [
       {
