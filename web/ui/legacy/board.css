@@ -562,7 +562,7 @@ body.termv #terms{flex:1;min-height:0;display:flex;flex-direction:column;gap:0;p
 @media(max-width:900px){body.termv #terms{padding-inline:0}}
 
 @media(min-width:641px){}
-@media(max-width:640px){html body.term-keyboard{height:var(--term-viewport-height)!important;max-height:var(--term-viewport-height)!important;min-height:0!important;padding-bottom:0}.term-keyboard .termkeys{padding-bottom:0}}
+@media(max-width:640px){html body.term-keyboard{position:fixed;inset:var(--term-viewport-top) 0 auto;height:var(--term-viewport-height)!important;max-height:var(--term-viewport-height)!important;min-height:0!important;padding-bottom:0}.term-keyboard .termkeys{padding-bottom:0}}
 /* Termius-sized phone accessories: composer toggle, keyboard rows, two panel tabs. */
 .termkeys{flex:none;padding-bottom:env(safe-area-inset-bottom);border-radius:16px 16px 0 0;overflow:hidden}
 .termkeys .compose{padding:8px 10px;gap:8px;align-items:center}
@@ -725,3 +725,7 @@ html.grabbing,html.grabbing *{cursor:grabbing!important}
 .termtools .tsearch button{width:24px;height:24px;padding:0;display:inline-grid;place-items:center}
 /* The ring round the terminal you are in: a soft line of the text colour, not the accent's full white. */
 :root{--ring-soft:color-mix(in srgb,var(--ink) 30%,transparent)}
+/* The collapsed rail keeps only Settings at the bottom, centred under the icons above; the theme switch is back in the open rail. */
+[data-rail=min] .rail .rbot{align-items:center}
+[data-rail=min] .rail .rbot #themet{display:none!important}
+[data-rail=min] .rail .rbot>a.it:first-child{margin-left:0}

@@ -1,5 +1,5 @@
 // What's New (cli/whats-new.ts): the installed version's highlights and fixes, shown as a card under Settings → General → About.
-// It opens by itself the first time after an update (the Settings gear carries a dot until then), and the About bar's What's new
+// It opens by itself the first time after an update, and the About bar's What's new
 // button opens and closes it any time. Got it / Hide record it as seen on this machine, not just this browser.
 import { create } from "zustand";
 import { post } from "@lib/core";
