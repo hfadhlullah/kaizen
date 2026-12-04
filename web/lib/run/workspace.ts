@@ -249,9 +249,9 @@ export function bindRunView() {
     move: moveItem,
     drag: setDragging,
     dragging: () => useLayout.getState().dragging,
-    drop: (to) => {
+    drop: (to, beforeScreen) => {
       const id = useLayout.getState().dragging;
-      if (id) moveItem(id, to);
+      if (id) moveItem(id, to, undefined, beforeScreen);
     },
     openHere: (k) => byKey(k) && void openAgent(byKey(k), true),
     pick: (k) => byKey(k) && (picked.set(cx().k, k), draw()),

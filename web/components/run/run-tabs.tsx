@@ -17,8 +17,14 @@ const KIND = {
   editor: "pen",
 } as Record<string, string>;
 
-function Tab({ sc, on }: { sc: RvScreen; on: boolean }) {
-  const [over, setOver] = useState(false),
+// Where on a tab a dragged pane lands: the left or right quarter puts it in a tab of its own beside this one, the middle joins this tab.
+const zone = (e: React.DragEvent) => {
+  const r = e.currentTarget.getBoundingClientRect(),
+    f = (e.clientX - r.left) / r.width;
+  return f < 0.25 ? "before" : f > 0.75 ? "after" : "in";
+};
+function Tab({ sc, on, next }: { sc: RvScreen; on: boolean; next?: string }) {
+  const [over, setOver] = useState<"in" | "before" | "after" | null>(null),
     first = sc.first;
   return (
     <div
@@ -33,18 +39,23 @@ function Tab({ sc, on }: { sc: RvScreen; on: boolean }) {
       onDragOver={(e) => {
         if (!run.act.dragging()) return;
         e.preventDefault();
-        setOver(true);
+        setOver(zone(e));
       }}
-      onDragLeave={() => setOver(false)}
+      onDragLeave={() => setOver(null)}
       onDrop={(e) => {
         e.preventDefault();
-        setOver(false);
-        run.act.drop(sc.id);
+        const z = zone(e);
+        setOver(null);
+        if (z === "before") run.act.drop(null, sc.id);
+        else if (z === "after") run.act.drop(null, next);
+        else run.act.drop(sc.id);
       }}
       className={cn(
         "group/tab flex h-auto min-w-35 max-w-60 items-center gap-2 pl-3 pr-2 text-muted-foreground hover:bg-muted hover:text-foreground max-[640px]:min-w-0 max-[640px]:gap-1.5 max-[640px]:pl-2.5 max-[640px]:pr-0.5 max-[640px]:text-sm max-[640px]:hover:bg-transparent",
         on && "text-strong shadow-[inset_0_-2px_var(--ink-hi)] hover:text-strong",
-        over && "bg-muted shadow-[inset_0_-2px_0_var(--accent)]",
+        over === "in" && "bg-muted shadow-[inset_0_-2px_0_var(--accent)]",
+        over === "before" && "shadow-[inset_3px_0_0_var(--accent)]",
+        over === "after" && "shadow-[inset_-3px_0_0_var(--accent)]",
       )}
     >
       <button
@@ -86,8 +97,8 @@ export function RunTabs() {
   if (message) return <span className="px-3 text-muted-foreground">{message}</span>;
   return (
     <>
-      {screens.map((sc) => (
-        <Tab key={sc.id} sc={sc} on={sc.id === on} />
+      {screens.map((sc, i) => (
+        <Tab key={sc.id} sc={sc} on={sc.id === on} next={screens[i + 1]?.id} />
       ))}
       <RunAddMenu mode="tab">
         <IconButton

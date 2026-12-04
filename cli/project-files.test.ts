@@ -2,7 +2,7 @@ import { test, expect } from "bun:test";
 import { chmodSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { listDir, readText, resolveIn, rootOf, saveText, sha } from "./project-files.ts";
+import { listDir, listFiles, rankFiles, readText, resolveIn, rootOf, saveText, sha } from "./project-files.ts";
 
 const tmp = () => realpathSync(mkdtempSync(join(tmpdir(), "kaizen-pf-")));
 const ok = <T extends { ok: boolean }>(r: T) => (expect(r.ok).toBe(true), r as Extract<T, { ok: true }>);
@@ -122,6 +122,25 @@ test("a worktree folder is used only when git lists it for the project (G-04)", 
 });
 
 // The routes, on a real board: the Origin check, a conflict, a dotfile, a folder git does not list, Tell agent with no agent.
+test("finding files by name: ranking, git's list (ignored files left out), and the walk without git (Search)", async () => {
+  const root = tmp();
+  mkdirSync(join(root, "src", "deep"), { recursive: true }); mkdirSync(join(root, "node_modules", "x"), { recursive: true });
+  for (const f of ["src/agent.ts", "src/deep/agent-helper.ts", "src/other.ts", "README.md", "node_modules/x/agent.ts", ".hidden"]) writeFileSync(join(root, f), "x");
+  // no git: the walk skips dot entries and node_modules
+  const walked = await listFiles(root);
+  expect(walked.sort()).toEqual(["README.md", "src/agent.ts", "src/deep/agent-helper.ts", "src/other.ts"]);
+  expect(rankFiles(walked, "agent.ts")).toEqual(["src/agent.ts"]);
+  expect(rankFiles(walked, "agent")).toEqual(["src/agent.ts", "src/deep/agent-helper.ts"]); // name starts with it, shorter path first
+  expect(rankFiles(walked, "SRC OTHER")).toEqual(["src/other.ts"]);
+  expect(rankFiles(walked, "  ")).toEqual([]);
+  expect(rankFiles(walked, "zzz")).toEqual([]);
+  // git: untracked files count, ignored ones do not
+  Bun.spawnSync(["git", "init", "-q"], { cwd: root });
+  writeFileSync(join(root, ".gitignore"), "src/other.ts\n");
+  expect((await listFiles(root)).sort()).toEqual([".gitignore", ".hidden", "README.md", "node_modules/x/agent.ts", "src/agent.ts", "src/deep/agent-helper.ts"]);
+  rmSync(root, { recursive: true, force: true });
+});
+
 test("the Editor's routes (G-01, G-02, G-03, G-04, G-11)", async () => {
   const home = tmp(), project = join(home, "project");
   mkdirSync(join(home, ".kaizen"));
@@ -143,6 +162,10 @@ test("the Editor's routes (G-01, G-02, G-03, G-04, G-11)", async () => {
     const q = (route: string, extra: Record<string, string>) => fetch(base + route + "?" + new URLSearchParams({ dir, ...extra }));
     const post = (route: string, body: object, headers: Record<string, string> = {}) =>
       fetch(base + route, { method: "POST", headers: { "content-type": "application/json", origin: base, ...headers }, body: JSON.stringify({ dir, ...body }) });
+
+    expect(((await (await q("/project-find", { q: "a.ts" })).json()) as any).files).toEqual(["src/a.ts"]);
+    expect(((await (await q("/project-find", { q: "nothing-like-this" })).json()) as any).files).toEqual([]);
+    expect((await q("/project-find", { q: "a", root: "worktree" })).status).toBe(404); // a worktree root needs a known workspace, as everywhere
 
     const read = await (await q("/project-file", { path: "src/a.ts" })).json() as any;
     expect(read.content).toBe("let a = 1;\n");

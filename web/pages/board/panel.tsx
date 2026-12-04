@@ -163,8 +163,8 @@ export function Panel() {
               <button
                 className="pnotes"
                 id="pfiles"
-                title="Files"
-                aria-label="Files"
+                title="Editor"
+                aria-label="Editor"
                 onClick={openProjectFiles}
               >
                 <Icon id="i-folder" />
@@ -246,7 +246,7 @@ export function Panel() {
           >
             <Icon id="t-book" />
           </button>
-          <button className="pnotes" id="pfiles" title="Files" aria-label="Files" onClick={openProjectFiles}>
+          <button className="pnotes" id="pfiles" title="Editor" aria-label="Editor" onClick={openProjectFiles}>
             <Icon id="i-folder" />
           </button>
         </div>

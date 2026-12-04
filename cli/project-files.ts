@@ -3,7 +3,7 @@
 // web.ts check the project and the Origin and call these. Writes never leave the root: no `..`, no absolute path, no
 // symlink anywhere on the path, and the real path stays under the root.
 import { createHash, randomBytes } from "node:crypto";
-import { chmodSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, sep } from "node:path";
 
 export const MAX_FILE = 2 * 1024 * 1024;
@@ -114,4 +114,44 @@ export function saveText(file: string, content: string, base: string): Saved {
     return fail(500, "could not write the file");
   }
   return { ok: true, hash: sha(bytes) };
+}
+
+// ---- finding files by name ---------------------------------------------------------------------------------------------
+const WALK_CAP = 20_000;
+/** Every file under `root` as relative paths: what git knows (tracked and untracked, minus ignored) in a repository, else a walk. */
+export async function listFiles(root: string): Promise<string[]> {
+  if (existsSync(join(root, ".git"))) {
+    try {
+      const p = Bun.spawn(["git", "-C", root, "ls-files", "-co", "--exclude-standard", "-z"], { stdout: "pipe", stderr: "ignore", timeout: 4000, windowsHide: true });
+      const out = await new Response(p.stdout).text();
+      if ((await p.exited) === 0) return out.split("\0").filter(Boolean);
+    } catch { /* git missing: walk */ }
+  }
+  const files: string[] = [], todo: string[] = [""];
+  while (todo.length && files.length < WALK_CAP) {
+    const rel = todo.pop()!;
+    let list: import("node:fs").Dirent[];
+    try { list = readdirSync(join(root, rel), { withFileTypes: true }); } catch { continue; }
+    for (const e of list) {
+      if (e.isSymbolicLink() || e.name.startsWith(".") || SKIP.has(e.name)) continue;
+      const r = rel ? rel + "/" + e.name : e.name;
+      if (e.isDirectory()) todo.push(r);
+      else if (e.isFile()) files.push(r);
+    }
+  }
+  return files;
+}
+/** Paths that hold every word of `q` (case blind), best first: the name starts with it, the name has it, then shorter paths. */
+export function rankFiles(files: string[], q: string, limit = 40): string[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const whole = words.join(" "), scored: [number, string][] = [];
+  for (const f of files) {
+    const low = f.toLowerCase();
+    if (!words.every((w) => low.includes(w))) continue;
+    const name = low.slice(low.lastIndexOf("/") + 1);
+    const score = (name === whole ? 0 : name.startsWith(words[0]!) ? 1 : words.every((w) => name.includes(w)) ? 2 : 3) * 1000 + f.length;
+    scored.push([score, f]);
+  }
+  return scored.sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1])).slice(0, limit).map((x) => x[1]);
 }

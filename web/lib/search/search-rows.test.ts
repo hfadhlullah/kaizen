@@ -37,3 +37,10 @@ test("the New task row hands over what was typed", () => {
   rows[0]!.act();
   expect(got).toBe("fix it");
 });
+
+test("file names the board found come after the matches, before New task, at most 8", () => {
+  const files = Array.from({ length: 12 }, (_, i) => it("Files", `f${i}.ts`));
+  const rows = shownRows([it("Tasks", "files task")], "files", none, files);
+  expect(rows.map((r) => r.group)).toEqual(["Tasks", ...Array(8).fill("Files"), "Create"]);
+  expect(shownRows([], "", none, files)).toEqual([]); // nothing typed: no file rows
+});

@@ -1,15 +1,18 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ask, cn, toast, type EditorHandle, type MergeHandle } from "@lib/core";
-import { EMPTY_PANE, editorLoad, fileLeaf, isCrlf, shouldAskTell, useIsWorktree, type EdFile, type Root } from "@lib/editor";
+import { EMPTY_PANE, chip, editorLoad, type Cmd, fileLeaf, fileUri, isCrlf, lspUrl, pathOfUri, rootUri, shouldAskTell, useIsWorktree, type EdFile, type Root } from "@lib/editor";
 import {
-  closeIn, compareFile, loadFile, noteUsed, paneKey, paneOf, patchIn, recheck, saveFile, savers, setRoot, showFile,
+  closeIn, compareFile, doFileOp, installLsp, fetchLsp, gotoAt, loadFile, lspKey, noteUsed, openIn, paneKey, paneOf, patchIn, recheck, restartLsp, saveFile, savers, setLsp, setPref, setRoot, showFile, takeGoto, usePrefs,
   tellAgent, tellDone, typed, useEditor, useRunView,
 } from "@lib/run";
 import { Button, Icon } from "@web/ui";
+import { EditorPalette } from "./editor-palette.tsx";
+import { EditorSearch } from "./editor-search.tsx";
 import { ProjectFiles } from "./project-files.tsx";
 import { RootSwitch } from "./root-switch.tsx";
 
 type W = { dir: string; ws: string };
+const engines = new Map<string, () => EditorHandle | null>(); // per open file: its view, for Format and Go to line
 const bar = "flex shrink-0 items-center gap-2 border-b border-border bg-card px-3 py-1.5 text-sm";
 
 // One open file: the CodeMirror view (dist/editor.js, mounted once in a div React never draws into and kept while the file
@@ -22,6 +25,11 @@ function FileView({ wsk, id, w, file, active }: { wsk: string; id: string; w: W;
     mv = useRef<MergeHandle | null>(null),
     [failed, setFailed] = useState(false),
     conflict = file.conflict,
+    // how often the person pressed Restart for this file's language server: a new count makes the view and its server again
+    restarts = useEditor((s) => {
+      const l = s.lsp[lspKey(wsk, id, paneOf(wsk, id).root, file.path)];
+      return l?.info ? (s.restarts[paneKey(wsk, id) + "|" + paneOf(wsk, id).root + "|" + l.info.id] ?? 0) : 0;
+    }),
     now = () => paneOf(wsk, id).files.find((f) => f.path === file.path);
 
   const save = async () => {
@@ -44,21 +52,45 @@ function FileView({ wsk, id, w, file, active }: { wsk: string; id: string; w: W;
     if (file.status !== "ready" || conflict) return;
     let gone = false,
       h: EditorHandle | null = null;
-    editorLoad().then(
-      (ed) => {
+    const root = paneOf(wsk, id).root,
+      lk = lspKey(wsk, id, root, file.path);
+    Promise.all([editorLoad(), fetchLsp(w, root, file.path)]).then(
+      ([ed, srv]) => {
         const cur = now();
         if (gone || !cur) return;
+        setLsp(lk, { info: srv.info, rootPath: srv.rootPath });
+        const info = srv.info?.found ? srv.info : null;
         h = ed.open(host.current!, {
+          lsp: info
+            ? {
+                key: paneKey(wsk, id) + "|" + root + "|" + info.id,
+                url: lspUrl({ origin: location.origin, dir: w.dir, root, ws: w.ws, server: info.id }),
+                rootUri: rootUri(srv.rootPath),
+                uri: fileUri(srv.rootPath, file.path),
+                languageId: info.languageId,
+                openUri: async (uri) => {
+                  const rel = pathOfUri(uri, srv.rootPath);
+                  if (!rel) return false;
+                  openIn(wsk, id, rel);
+                },
+                onState: (state) => setLsp(lk, { state }),
+              }
+            : undefined,
           text: cur.draft ?? cur.text,
           name: file.path,
           crlf: cur.crlf,
           onChange: () => {
             typed(wsk, id);
-            if (!now()?.dirty) patchIn(wsk, id, file.path, { dirty: true });
+            // Unsaved means different from what was saved: typing a letter and deleting it again is clean.
+            const c = now(), same = !!c && !!eng.current && eng.current.text() === c.text;
+            if (c && c.dirty === same) patchIn(wsk, id, file.path, same ? { dirty: false, draft: undefined } : { dirty: true });
           },
           onSave: () => void saveRef.current(),
+          vim: usePrefs.getState().vim,
+          minimap: usePrefs.getState().minimap,
         });
         eng.current = h;
+        applyGoto();
       },
       () => setFailed(true),
     );
@@ -69,7 +101,25 @@ function FileView({ wsk, id, w, file, active }: { wsk: string; id: string; w: W;
       h.destroy();
       eng.current = null;
     };
-  }, [file.status, !!conflict]);
+  }, [file.status, !!conflict, restarts]);
+  useEffect(() => {
+    const key = paneKey(wsk, id) + "|" + file.path;
+    engines.set(key, () => eng.current);
+    return () => void engines.delete(key);
+  }, [wsk, id, file.path]);
+
+  // Vim keys and the minimap follow the person's choice live.
+  const vimOn = usePrefs((s) => s.vim),
+    miniOn = usePrefs((s) => s.minimap);
+  useEffect(() => eng.current?.setVim(vimOn), [vimOn]);
+  useEffect(() => eng.current?.setMinimap(miniOn), [miniOn]);
+  // A search result or Go to line asked for the cursor to go to a line of this file.
+  const req = useEditor((s) => s.gotoReq[paneKey(wsk, id)]);
+  const applyGoto = () => {
+    const r = eng.current && takeGoto(paneKey(wsk, id), file.path);
+    if (r) eng.current!.goto(r.line, r.col);
+  };
+  useEffect(applyGoto, [req]);
 
   // The disk moved on while the file was clean (the pane re-read it): the view follows.
   useEffect(() => {
@@ -148,6 +198,8 @@ function FileView({ wsk, id, w, file, active }: { wsk: string; id: string; w: W;
 
 // The Editor pane: tabs for the open files, the folder switch (project or this workspace's worktree) and Save, then the
 // shown file. It opens every text file of the folder; the server refuses binary, non-UTF-8 and over-2-MB files.
+const tool = "grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground";
+
 export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: string; ws: W | null; live: boolean; shown: boolean }) {
   const k = paneKey(wsk, id);
   useLayoutEffect(() => void paneOf(wsk, id), [wsk, id]);
@@ -193,6 +245,65 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
     setRoot(wsk, id, root);
   };
   const saveActive = () => active && savers.get(k + "|" + active.path)?.();
+  const lf = useEditor((s) => (active ? s.lsp[lspKey(wsk, id, pane.root, active.path)] : undefined)),
+    status = chip(lf?.info ?? null, lf?.state ?? null),
+    canFormat = !!lf?.info?.found && lf.state === "ready";
+  const installing = useEditor((s) => !!lf?.info && !!s.installing[paneKey(wsk, id) + "|" + pane.root + "|" + lf.info.id]);
+  const installNow = async () => {
+    if (!w || !lf?.info) return;
+    const info = lf.info;
+    if (!(await ask({ title: `Install the ${info.name} language server?`, description: `Kaizen will run this on your computer:\n${info.install}`, confirmLabel: "Install" }))) return;
+    void installLsp(wsk, id, w, pane.root, info.id);
+  };
+  const [box, setBox] = useState({ open: false, seed: "" }),
+    [search, setSearch] = useState<{ open: boolean; seed: string }>({ open: false, seed: "" }),
+    vim = usePrefs((s) => s.vim),
+    minimap = usePrefs((s) => s.minimap),
+    engine = () => (active ? engines.get(k + "|" + active.path)?.() ?? null : null);
+  // Ctrl/Cmd+P files, +Shift+P commands, +G a line, +Shift+F the project: caught before the view sees them (the browser would print).
+  const onKeys = (e: React.KeyboardEvent) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    const key = e.key.toLowerCase(),
+      take = () => (e.preventDefault(), e.stopPropagation());
+    if (key === "p") (take(), setBox({ open: true, seed: e.shiftKey ? ">" : "" }));
+    else if (key === "g" && !e.shiftKey && active) (take(), setBox({ open: true, seed: ":" }));
+    else if (key === "f" && e.shiftKey) {
+      take();
+      const sel = window.getSelection()?.toString().split("\n")[0] ?? "";
+      setSearch({ open: true, seed: sel.length > 0 && sel.length < 100 ? sel : "" });
+    }
+  };
+  const commands: Cmd[] = [
+    { id: "save", title: "Save", hint: "Ctrl+S", when: !!active?.dirty && !active.conflict, run: () => void saveActive() },
+    { id: "format", title: "Format file", hint: "Shift+Alt+F", when: canFormat, run: () => !engine()?.format() && toast("The server did not format this file") },
+    { id: "line", title: "Go to line…", hint: "Ctrl+G", when: !!active, run: () => setBox({ open: true, seed: ":" }) },
+    { id: "findfile", title: "Find in file", hint: "Ctrl+F", when: !!active, run: () => engine()?.find() },
+    { id: "find", title: "Search in project", hint: "Ctrl+Shift+F", run: () => setSearch({ open: true, seed: "" }) },
+    { id: "reload", title: "Reload from disk", when: !!active && !active.dirty, run: () => w && void recheck(wsk, id, w) },
+    { id: "close", title: "Close file", when: !!active, run: () => active && void close(active) },
+    { id: "new", title: "New file…", hint: "+", run: () => setBox({ open: true, seed: "+" + (active?.path.includes("/") ? active.path.slice(0, active.path.lastIndexOf("/") + 1) : "") }) },
+    { id: "newdir", title: "New folder…", hint: "++", run: () => setBox({ open: true, seed: "++" }) },
+    { id: "rename", title: "Rename file…", hint: "=", when: !!active, run: () => active && setBox({ open: true, seed: "=" + active.path }) },
+    {
+      id: "delete", title: "Delete file", when: !!active,
+      run: async () => {
+        if (!active || !w) return;
+        if (!(await ask({ title: `Delete ${fileLeaf(active.path)}?`, description: "The file is removed from the folder. This cannot be undone here.", confirmLabel: "Delete", danger: true }))) return;
+        await doFileOp(wsk, w, pane.root, { op: "delete", path: active.path });
+      },
+    },
+    { id: "vim", title: vim ? "Turn vim keys off" : "Turn vim keys on", run: () => setPref("vim", !vim) },
+    { id: "minimap", title: minimap ? "Hide minimap" : "Show minimap", run: () => setPref("minimap", !minimap) },
+  ];
+  const onName = async (kind: "newfile" | "newfolder" | "rename", text: string) => {
+    if (!w) return;
+    const path = text.replace(/^\/+/, "");
+    if (kind === "rename") {
+      if (active && (await doFileOp(wsk, w, pane.root, { op: "rename", path: active.path, to: path }))) showFile(wsk, id, path);
+    } else if (await doFileOp(wsk, w, pane.root, { op: kind === "newfile" ? "create" : "mkdir", path })) {
+      if (kind === "newfile") openIn(wsk, id, path);
+    }
+  };
 
   // Tell agent: after a save, once typing stopped for a few quiet seconds, when this workspace has an agent open.
   const tell = useEditor((s) => s.tell[k]),
@@ -207,7 +318,7 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
   const ask4 = !!tell && !!agent && shouldAskTell({ saved: tell.saved, typedAt: tell.typedAt, now, agent: true, asked: tell.asked, dirty });
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col" onPointerDown={() => noteUsed(wsk, id)} onFocus={() => noteUsed(wsk, id)}>
+    <div className="relative flex min-h-0 flex-1 flex-col" onPointerDown={() => noteUsed(wsk, id)} onFocus={() => noteUsed(wsk, id)} onKeyDownCapture={onKeys}>
       <div className="flex h-8 shrink-0 items-stretch border-b border-border text-sm">
         <div role="tablist" className="flex min-w-0 flex-1 overflow-x-auto">
           {pane.files.map((f) => (
@@ -236,14 +347,39 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
             </div>
           ))}
         </div>
-        <div className="flex shrink-0 items-center gap-2 px-2">
+        <div className="flex shrink-0 items-center gap-1 px-2">
+          {status && (status.warn || lf?.state !== "ready") && (
+            <span
+              title={status.hint}
+              onClick={() => {
+                if (!status.warn || !lf?.info) return;
+                if (lf.info.found) restartLsp(wsk, id, pane.root, lf.info.id);
+                else void navigator.clipboard?.writeText(lf.info.install).then(() => toast("Install command copied"));
+              }}
+              className={cn("max-w-[200px] shrink-0 truncate text-xs", status.warn ? "cursor-pointer text-[var(--warn)]" : "text-muted-foreground")}
+            >
+              {status.text}
+            </span>
+          )}
+          {lf?.info && !lf.info.found && w && (
+            <Button size="sm" variant="ghost" className="h-6" disabled={installing} title={`Runs: ${lf.info.install}`} onClick={() => void installNow()}>
+              {installing ? "Installing…" : "Install"}
+            </Button>
+          )}
+          <button type="button" aria-label="Find in file" title="Find in this file (Ctrl+F)" className={tool} disabled={!active} onClick={() => engine()?.find()}>
+            <Icon name="search" className="size-3.5" />
+          </button>
+          <button type="button" aria-label="Commands" title="Commands (Ctrl+Shift+P)" className={tool} onClick={() => setBox({ open: true, seed: ">" })}>
+            <Icon name="kbd" className="size-3.5" />
+          </button>
           {isWt && pane.files.length > 0 && <RootSwitch root={pane.root} onPick={(r) => void pickRoot(r)} />}
-          <Button size="sm" variant="primary" disabled={!active?.dirty || !!active.conflict} onClick={saveActive} title="Save (Ctrl+S)">
+          <Button size="sm" className="h-6" variant={active?.dirty && !active.conflict ? "primary" : "ghost"} disabled={!active?.dirty || !!active.conflict} onClick={saveActive} title="Save (Ctrl+S)">
             Save
           </Button>
         </div>
       </div>
-      <div className="relative min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1">
+      <div className="relative min-h-0 min-w-0 flex-1">
         {w &&
           pane.files.map((f) => <FileView key={pane.root + "|" + f.path} wsk={wsk} id={id} w={w} file={f} active={f.path === pane.active} />)}
         {!pane.files.length && (
@@ -257,6 +393,23 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
           </div>
         )}
       </div>
+      {search.open && w && <EditorSearch wsk={wsk} id={id} w={w} root={pane.root} seed={search.seed} onClose={() => setSearch({ open: false, seed: "" })} />}
+      </div>
+      {w && (
+        <EditorPalette
+          open={box.open}
+          seed={box.seed}
+          onClose={() => setBox({ open: false, seed: "" })}
+          wsk={wsk}
+          id={id}
+          w={w}
+          pane={pane}
+          commands={commands}
+          lines={engine()?.lines() ?? 1}
+          onLine={(n) => active && gotoAt(wsk, id, active.path, n)}
+          onName={(kind, text) => void onName(kind, text)}
+        />
+      )}
       {ask4 && (
         <div className="absolute bottom-3 right-3 z-10 flex max-w-[320px] flex-col gap-2 rounded-md border border-border bg-card p-3 text-sm shadow-md">
           <span>

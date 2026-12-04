@@ -57,7 +57,7 @@ export type RunActions = {
   move(id: string, to: string | null): void;
   drag(id: string | null): void; // a header or tab is being dragged (null: ended)
   dragging(): string | null;
-  drop(to: string | null): void; // dropped on a tab, or on + (null: a tab of its own)
+  drop(to: string | null, beforeScreen?: string): void; // dropped on a tab, or on + (null: a tab of its own, in front of `beforeScreen` when given)
   openHere(runKey: string): void;
   pick(runKey: string): void;
   openNote(name: string): void;

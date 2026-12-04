@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { shownRows, useSearch, useSearchRows } from "@lib/search";
+import { shownRows, useFileRows, useSearch, useSearchRows } from "@lib/search";
 import type { Item } from "@lib/search";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList, Dialog, DialogContent, DialogTitle } from "@web/ui";
 import { StateDot } from "@components/shared";
@@ -74,7 +74,8 @@ export function SearchPalette() {
     items = useSearchRows(open);
   const [q, setQ] = useState(""),
     [sel, setSel] = useState("0");
-  const rows = useMemo(() => shownRows(items, q, newTask), [items, q, newTask]);
+  const files = useFileRows(open, q),
+    rows = useMemo(() => shownRows(items, q, newTask, files), [items, q, newTask, files]);
   useEffect(() => {
     if (open) setQ("");
   }, [open]);

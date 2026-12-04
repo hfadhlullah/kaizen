@@ -18,8 +18,8 @@ export const byKey = (k: string) => getServer().state.cards.find((x) => key(x) =
 
 // Moves an item out of its tab into another one (split beside a pane there, or next to its
 // focused pane), or into a tab of its own (to = null). Terminals keep running and frames stay loaded.
-export function moveItem(id: string, to: string | null, at?: { pane: string; dir: "cols" | "rows"; before: boolean }) {
-  if (moveInLayout(cx().k, id, to, at)) draw();
+export function moveItem(id: string, to: string | null, at?: { pane: string; dir: "cols" | "rows"; before: boolean }, beforeScreen?: string) {
+  if (moveInLayout(cx().k, id, to, at, beforeScreen)) draw();
 }
 export function addTab(t: Tab) {
   if (!saved().tabs.some((x) => x.id === t.id)) edit((s) => ({ ...s, tabs: [...s.tabs, t] }));

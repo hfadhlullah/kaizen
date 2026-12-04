@@ -76,6 +76,22 @@ test("moveItem splits at a pane edge, moves to a screen, makes a screen, and ign
   expect(moveItem([sc("s1", "a"), sc("s2", "b")], "a", "s2", undefined, n)!.screens.map((s) => s.id)).toEqual(["s2"]);
 });
 
+test("a pane dropped between tabs gets a tab of its own at that spot", () => {
+  const screens = [sc("s1", splitAt("a", "a", "b", "cols")), sc("s2", "c"), sc("s3", "d")];
+  const front = moveItem(screens, "b", null, undefined, () => "n", "s2")!;
+  expect(front.screens.map((s) => s.id)).toEqual(["s1", "n", "s2", "s3"]);
+  expect(front.on).toBe("n");
+  expect(moveItem(screens, "b", null, undefined, () => "n", "s1")!.screens.map((s) => s.id)).toEqual(["n", "s1", "s2", "s3"]);
+  expect(moveItem(screens, "b", null, undefined, () => "n")!.screens.map((s) => s.id)).toEqual(["s1", "s2", "s3", "n"]); // no neighbour: the end
+  // Dragging a tab onto the edge next to itself (its own tab, or the one after) leaves it where it was, never at the end.
+  expect(moveItem(screens, "c", null, undefined, () => "n", "s2")!.screens.map((s) => s.id)).toEqual(["s1", "n", "s3"]);
+  expect(moveItem(screens, "c", null, undefined, () => "n", "s3")!.screens.map((s) => s.id)).toEqual(["s1", "n", "s3"]);
+  // Dropped in front of the tab that follows a lone dragged tab: that tab is its neighbour, so the spot is the same.
+  expect(moveItem(screens, "d", null, undefined, () => "n", "s1")!.screens.map((s) => s.id)).toEqual(["n", "s1", "s2"]);
+  // A lone pane dragged to the front of the next tab keeps its place in the order and still gets a new tab.
+  expect(moveItem(screens, "c", null, undefined, () => "n", "s3")!.screens.map((s) => s.id)).toEqual(["s1", "n", "s3"]);
+});
+
 test("rects lays panes and gutters out by their sizes", () => {
   const t: Node = { dir: "cols", kids: ["a", { dir: "rows", kids: ["b", "c"], sizes: [1, 1] }], sizes: [1, 3] };
   const { panes, guts } = rects(t);

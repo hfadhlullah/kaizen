@@ -171,6 +171,7 @@ export function moveItem(
   to: string | null,
   at: { pane: string; dir: Dir; before: boolean } | undefined,
   newId: () => string,
+  beforeScreen?: string, // a screen of its own goes in front of this tab (default: at the end)
 ): { screens: Screen[]; on: string } | null {
   if (at?.pane === id) return null;
   // Dropped on the screen it is already in, with no pane edge to split at: nothing to do.
@@ -190,6 +191,12 @@ export function moveItem(
     );
     return { screens: list, on: dest.id };
   }
-  const sid = newId();
-  return { screens: [...list, { id: sid, tree: id, focus: id }], on: sid };
+  const sid = newId(),
+    fresh = { id: sid, tree: id, focus: id },
+    // The spot is read from the order before the item left: `beforeScreen` may be the tab it came from (now gone), so
+    // the new tab goes in front of the first tab at or after that spot that still exists.
+    from = beforeScreen ? screens.findIndex((sc) => sc.id === beforeScreen) : -1,
+    after = from < 0 ? undefined : screens.slice(from).find((sc) => list.some((l) => l.id === sc.id)),
+    i = after ? list.findIndex((sc) => sc.id === after.id) : -1;
+  return { screens: i < 0 ? [...list, fresh] : [...list.slice(0, i), fresh, ...list.slice(i)], on: sid };
 }

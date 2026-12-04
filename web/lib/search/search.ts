@@ -13,7 +13,7 @@ export const useSearch = create<{ open: boolean; newTask: (text: string) => void
 // offer to make a task of what was typed. Empty: what waits on you, then what you touched last; a board with little in it
 // also lists the pages, so the palette is never bare.
 const WORK = ["Current", "Workspaces", "Runs", "Tasks", "Chats & terminals"];
-export function shownRows(all: Item[], q: string, newTask: (text: string) => void): Item[] {
+export function shownRows(all: Item[], q: string, newTask: (text: string) => void, files: Item[] = []): Item[] {
   const t = q.trim();
   if (!t) {
     const recent = (a: Item, b: Item) => (b.at ?? 0) - (a.at ?? 0);
@@ -25,6 +25,7 @@ export function shownRows(all: Item[], q: string, newTask: (text: string) => voi
   }
   const hit = match(all, q);
   const rows = [...new Set(hit.map((i) => i.group))].flatMap((g) => hit.filter((i) => i.group === g).slice(0, 8));
+  rows.push(...files.slice(0, 8)); // file names come from the board already matched
   rows.push({ group: "Create", title: `New task "${t}"`, hay: "", ico: "plus", act: () => newTask(t) });
   return rows;
 }

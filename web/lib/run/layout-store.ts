@@ -134,8 +134,9 @@ export function moveInLayout(
   id: string,
   to: string | null,
   at?: { pane: string; dir: Dir; before: boolean },
+  beforeScreen?: string,
 ) {
-  const r = moveIn(layoutOf(k).screens, id, to, at, newId);
+  const r = moveIn(layoutOf(k).screens, id, to, at, newId, beforeScreen);
   if (r) patch(k, (s) => ({ ...s, screens: r.screens, on: r.on }));
   return !!r;
 }

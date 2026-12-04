@@ -4,6 +4,7 @@ import { bypassForLaunch, agentEnabled, argsOf, commandOf, prefersBypass, public
 import { awakeHolder, wantAwake } from "./keep-awake.ts";
 import { existsSync, readdirSync, readlinkSync, statSync, lstatSync, realpathSync, readFileSync, watch, appendFileSync, mkdirSync, cpSync, rmSync, writeFileSync, type FSWatcher } from "node:fs";
 import { join, dirname, resolve, sep, basename } from "node:path";
+import { lookup as dnsLookup } from "node:dns/promises";
 import {
   home, type Item, type Card, knownProjects, remember, reorderProjects, canonPath, locate, label, tilde, searchRoots, findProjects,
   readInbox, writeInbox, replaceTask, moveTask, abandonRun, runToTask, launchRun, parseItem, agentChoices, onPath, projectOf, KNOWN_AGENTS, plainModel, short, setArchived, writeNotes,
@@ -49,8 +50,10 @@ import * as auto from "./automations.ts";
 import * as localsend from "./localsend.ts";
 import * as hermes from "./hermes.ts";
 import { listChats, readChat, sendChat, stopChat, deleteChat, okId as okChatId, busy as chatBusy, type Event as ChatEvent, type Upload as ChatUpload } from "./chat.ts";
-import { workspaces, workspacesNow, forgetWorkspaces, workspacesAge, addWorktree, linkedWs, unlinkTerm, codeDir, runAsync, run, branchState, openPr, mergePr, removeWorktree } from "./worktree.ts";
+import * as lsp from "./lsp.ts";
+import * as ops from "./project-ops.ts";
 import * as pf from "./project-files.ts";
+import { workspaces, workspacesNow, forgetWorkspaces, workspacesAge, addWorktree, linkedWs, unlinkTerm, codeDir, runAsync, run, branchState, openPr, mergePr, removeWorktree } from "./worktree.ts";
 import * as tasks from "./tasks.ts";
 import * as taskService from "./task-service.ts";
 import { artifactResponse as taskArtifactResponse } from "./task-results.ts";
@@ -67,8 +70,8 @@ const UI_CSS = join(dirname(import.meta.dir), "web", "dist", "ui.css");
 const NOTES_JS = join(dirname(import.meta.dir), "web", "dist", "notebook.js");
 // The in-card terminal (agent.launch: card): xterm.js, bundled the same way.
 const TERM_JS = join(dirname(import.meta.dir), "web", "dist", "term.js");
-const ANNOTATE_JS = join(dirname(import.meta.dir), "web", "dist", "annotate.js");
 const EDITOR_JS = join(dirname(import.meta.dir), "web", "dist", "editor.js");
+const ANNOTATE_JS = join(dirname(import.meta.dir), "web", "dist", "annotate.js");
 const TERM_CSS = join(dirname(import.meta.dir), "web", "dist", "term.css");
 // A project added from the board gets the kaizen note (what plain chat offers), as `kaizen init` writes it; a folder that cannot be written still adds.
 const notePointer = (dir: string) => { try { writePointer(dir, KNOWN_AGENTS.filter((a) => agentUsable(a.cmd)).map((a) => a.cmd)); } catch { /* the project still works */ } };
@@ -87,7 +90,7 @@ const VIDEO_JS = join(dirname(import.meta.dir), "web", "dist", "video.js");
 const DEFAULT_PORT = 7420;
 // Gathered posts a reply is going out to right now: one send per item at a time.
 const replying = new Set<string>();
-type PtySock = { key: string; detach: (() => void) | null; out?: ReturnType<typeof frames> };
+type PtySock = { key: string; detach: (() => void) | null; out?: ReturnType<typeof frames>; lsp?: { bin: string; args: string[]; cwd: string; tsserver: string | null; run?: lsp.Running } };
 // Read once at start: a board keeps the code it started with, so this is what it
 // runs, not what is installed now. `/` sends it; `current()` compares the two.
 const installed = () => {
@@ -152,6 +155,25 @@ export const attachmentPath = (p: string) =>
   /^(runs\/[\w.-]+\/)?attachments(\/[\w.-]+)+$/.test(p) && !p.split("/").some((s) => /^\.+$/.test(s));
 // Loopback hosts only; shared by /open-url and /frameable so the board is never a way to reach other sites.
 const isLoopback = (u: URL) => ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname);
+// /frameable also answers for public sites (a board opened over the tailnet frames them in a plain iframe, and most
+// refuse): a host is public only when every address it resolves to is outside loopback, private, link-local,
+// CGNAT/tailnet and unspecified ranges, so the board never probes this computer's LAN. Exported for the test.
+export function privateIp(ip: string): boolean {
+  const m = /^(?:::ffff:)?(\d+)\.(\d+)\.(\d+)\.(\d+)$/i.exec(ip);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || a >= 224;
+  }
+  const v = ip.toLowerCase().replace(/^\[|\]$/g, "");
+  return v === "::" || v === "::1" || /^f[cd]/.test(v) || /^fe[89ab]/.test(v) || v.startsWith("::ffff:");
+}
+const publicHost = async (h: string) => {
+  try {
+    const all = await dnsLookup(h.replace(/^\[|\]$/g, ""), { all: true });
+    return all.length > 0 && !all.some((a) => privateIp(a.address));
+  } catch { return false; }
+};
 
 // The Preview button: the workspace's own `dev` (or `start`) script from package.json, run with
 // the package manager its lockfile names. Never a command from the page or a run's text.
@@ -448,6 +470,16 @@ export async function web(repoDir: string, opts: Opts = {}) {
     return null;
   };
 
+  // What the Editor's routes need to accept a worktree folder: git's own list of the project's workspaces.
+  const edDeps: pf.WorktreeDeps = { listed: (project, fresh) => { if (fresh && workspacesAge(project) > 1000) forgetWorkspaces(project); return workspaces(project).map((w) => w.path); } };
+  // A terminal the Editor may type into: a live agent, the board's own agent shell or one of this project's run sessions.
+  const agentPty = (dir: string, key: string) => {
+    if (!ptyState(key)?.alive) return false;
+    const sh = shells.get(key);
+    if (sh) return sh.dir === dir && !!(sh.agent || (sh.pid && shellAgent(sh.pid, KNOWN_AGENTS.map((k) => k.cmd))));
+    return readSessions(dir).some((x) => x.key === key);
+  };
+
   // Change notification: one SSE stream per open board, fed by fs.watch where it
   // works and a slow poll where it does not.
   const clients = new Set<ReadableStreamDefaultController>();
@@ -468,16 +500,6 @@ export async function web(repoDir: string, opts: Opts = {}) {
   };
   let usageCache: Usage[] = [];
   let usageAt = 0;
-  // What the Editor's routes need to accept a worktree folder: git's own list of the project's workspaces.
-  const edDeps: pf.WorktreeDeps = { listed: (project, fresh) => { if (fresh && workspacesAge(project) > 1000) forgetWorkspaces(project); return workspaces(project).map((w) => w.path); } };
-  // A terminal the Editor may type into: a live agent, the board's own agent shell or one of this project's run sessions.
-  const agentPty = (dir: string, key: string) => {
-    if (!ptyState(key)?.alive) return false;
-    const sh = shells.get(key);
-    if (sh) return sh.dir === dir && !!(sh.agent || (sh.pid && shellAgent(sh.pid, KNOWN_AGENTS.map((k) => k.cmd))));
-    return readSessions(dir).some((x) => x.key === key);
-  };
-
   const acctUsage = new Map<string, { at: number; usage: Usage | null }>();
   const acctLogin = new Map<string, { at: number; login: Login }>();
   let pending: ReturnType<typeof setTimeout> | null = null;
@@ -966,16 +988,24 @@ export async function web(repoDir: string, opts: Opts = {}) {
     // {t:"i",d} and {t:"r",c,r}. A null from the session means the agent ended.
     websocket: {
       open(ws: Bun.ServerWebSocket<PtySock>) {
+        if (ws.data.lsp) { // a language server for the Editor: its messages out as text frames, the page's in
+          const l = ws.data.lsp;
+          const run = lsp.startServer(l.bin, l.args, l.cwd, (m) => { try { ws.send(m); } catch { /* closed */ } }, () => { try { ws.close(1000, "ended"); } catch { /* closed */ } });
+          if (!run) { ws.close(1013, "no server could start"); return; }
+          l.run = run;
+          return;
+        }
         const out = (ws.data.out = frames((d) => ws.send(d)));
         ws.data.detach = attachPty(ws.data.key, (d) => { if (d === null) { out.flush(); ws.close(1000, "ended"); } else out.push(d); });
       },
       message(ws: Bun.ServerWebSocket<PtySock>, raw) {
+        if (ws.data.lsp) { if (typeof raw === "string" && raw.length < 8_000_000) ws.data.lsp.run?.send(lsp.withTsserver(raw, ws.data.lsp.tsserver)); return; }
         let m: any;
         try { m = JSON.parse(String(raw)); } catch { return; }
         if (m?.t === "i" && typeof m.d === "string") writePty(ws.data.key, m.d);
         else if (m?.t === "r") resizePty(ws.data.key, Number(m.c), Number(m.r));
       },
-      close(ws: Bun.ServerWebSocket<PtySock>) { ws.data.detach?.(); ws.data.out?.stop(); },
+      close(ws: Bun.ServerWebSocket<PtySock>) { ws.data.lsp?.run?.stop(); ws.data.detach?.(); ws.data.out?.stop(); },
     },
     async fetch(req, srv) {
       // Host first: a hostname rebound to 127.0.0.1 by an attacker's DNS still
@@ -1156,6 +1186,13 @@ export async function web(repoDir: string, opts: Opts = {}) {
         return new Response(body, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" } });
       }
 
+      // The code editor (CodeMirror), loaded the first time an Editor pane shows.
+      if (req.method === "GET" && path === "/editor.js") {
+        const body = served(EDITOR_JS);
+        if (body === null) return new Response(`${path} missing; run bun run build:web`, { status: 500 });
+        return new Response(body, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" } });
+      }
+
       if (req.method === "GET" && (path === "/term.js" || path === "/term.css")) {
         const [f, type] = path === "/term.js" ? [TERM_JS, "application/javascript; charset=utf-8"] : [TERM_CSS, "text/css; charset=utf-8"];
         const body = served(f);
@@ -1176,13 +1213,6 @@ export async function web(repoDir: string, opts: Opts = {}) {
         if (srv.upgrade(req, { data: { key, detach: null } })) return undefined as unknown as Response;
         return bad("websocket expected", 426);
       }
-      // The code editor (CodeMirror), loaded the first time an Editor pane shows.
-      if (req.method === "GET" && path === "/editor.js") {
-        const body = served(EDITOR_JS);
-        if (body === null) return new Response(`${path} missing; run bun run build:web`, { status: 500 });
-        return new Response(body, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" } });
-      }
-
 
       if (req.method === "POST" && path === "/pty/history") {
         const refused = strict(req);
@@ -1594,10 +1624,21 @@ export async function web(repoDir: string, opts: Opts = {}) {
         let u: URL;
         try { u = new URL(url.searchParams.get("url") ?? ""); } catch { return bad("not a url"); }
         if (!/^https?:$/.test(u.protocol)) return bad("only an http(s) address", 400);
-        if (!isLoopback(u)) return bad("only a localhost address", 400);
+        const loop = isLoopback(u);
+        if (!loop && !(await publicHost(u.hostname))) return bad("only a localhost or public address", 400);
         try {
-          const r = await fetch(u.href, { redirect: "manual", signal: AbortSignal.timeout(4000) });
-          if (r.status >= 300 && r.status < 400) return json({ frameable: null }); // never follow: a redirect could lead off localhost
+          // Loopback: never follow (a redirect could lead off localhost). Public: follow by hand, each hop public too
+          // (google.com answers with a redirect to www.google.com).
+          let r = await fetch(u.href, { redirect: "manual", signal: AbortSignal.timeout(4000) });
+          for (let hop = 0; r.status >= 300 && r.status < 400; hop++) {
+            r.body?.cancel().catch(() => {});
+            if (loop || hop >= 5) return json({ frameable: null });
+            let next: URL;
+            try { next = new URL(r.headers.get("location") ?? "", u); } catch { return json({ frameable: null }); }
+            if (!/^https?:$/.test(next.protocol) || isLoopback(next) || !(await publicHost(next.hostname))) return json({ frameable: null });
+            u = next;
+            r = await fetch(u.href, { redirect: "manual", signal: AbortSignal.timeout(4000) });
+          }
           r.body?.cancel().catch(() => {});
           const xfo = (r.headers.get("x-frame-options") ?? "").trim();
           const fa = /frame-ancestors([^;]*)/i.exec(r.headers.get("content-security-policy") ?? "")?.[1].trim() ?? "";
@@ -1719,11 +1760,57 @@ export async function web(repoDir: string, opts: Opts = {}) {
         return json({ path: url.searchParams.get("path") ?? "", content: got.content });
       }
 
+      // Install button of the Editor's language server chip: runs the one command from the table in cli/lsp.ts for a known
+      // server id (the request names only the id), after the same project and root checks as the other Editor routes.
+      if (req.method === "POST" && path === "/lsp/install") {
+        const refused = strict(req);
+        if (refused) return refused;
+        let body: any;
+        try { body = await req.json(); } catch { return bad("json body expected"); }
+        const iState = canonState(String(body.dir ?? ""));
+        if (!iState || !states(true).includes(iState) || iState === join(home, ".kaizen")) return bad("choose a project", 404);
+        const iRoot = pf.rootOf(projectOf(iState), String(body.root ?? ""), String(body.ws ?? ""), edDeps);
+        if (!iRoot.ok) return bad(iRoot.why, iRoot.status);
+        const s = lsp.serverById(String(body.server ?? ""));
+        if (!s) return bad("unknown language server", 404);
+        const done = await lsp.installServer(s);
+        return json(done);
+      }
+
+      // Language servers for the Editor. `/lsp/servers` says which server fits a file and whether it is installed; `/lsp`
+      // upgrades to a WebSocket that relays LSP to one server process, which dies with the socket. The command comes only
+      // from the fixed table in cli/lsp.ts, started in a root the board already allows, and the Origin must be this board's.
+      if (req.method === "GET" && (path === "/lsp/servers" || path === "/lsp")) {
+        if (path === "/lsp") {
+          let same = false;
+          try { same = new URL(req.headers.get("origin") ?? "").host === req.headers.get("host"); } catch { /* no origin */ }
+          if (!same) return bad("cross-origin language server refused", 403);
+        }
+        const lState = qdir() ?? state;
+        if (!lState || !states(true).includes(lState) || lState === join(home, ".kaizen")) return bad("choose a project", 404);
+        const lRoot = pf.rootOf(projectOf(lState), url.searchParams.get("root") ?? "", url.searchParams.get("ws") ?? "", edDeps);
+        if (!lRoot.ok) return bad(lRoot.why, lRoot.status);
+        if (path === "/lsp/servers") {
+          const s = lsp.serverFor(url.searchParams.get("path") ?? "");
+          if (!s) return json({ server: null, rootPath: lRoot.root });
+          const file = url.searchParams.get("path") ?? "";
+          return json({ server: { id: s.id, name: s.name, found: !!lsp.binOf(s), install: s.install, languageId: lsp.languageOf(s, file) }, rootPath: lRoot.root });
+        }
+        const s = lsp.serverById(url.searchParams.get("server") ?? "");
+        if (!s) return bad("unknown language server", 404);
+        const bin = lsp.binOf(s);
+        if (!bin) return bad(`${s.name} language server is not installed`, 404);
+        if (lsp.serversRunning() >= lsp.MAX_SERVERS) return bad("too many language servers running", 503);
+        if (srv.upgrade(req, { data: { key: "", detach: null, lsp: { bin, args: s.args, cwd: lRoot.root, tsserver: s.id === "ts" ? lsp.tsserverBeside(bin) : null } } })) return undefined as unknown as Response;
+        return bad("websocket expected", 426);
+      }
+
       // The Editor's files. Every route names a known project (`dir`) and a root: the project folder, or the workspace folder
       // `ws` when `root=worktree` (a git worktree of the project). Reads are open to the board's pages like /project-text; writes are strict().
-      if (path === "/project-tree" || path === "/project-file" || path === "/editor/tell") {
+      if (["/project-tree", "/project-file", "/project-find", "/editor/tell", "/project-search", "/project-replace", "/project-op"].includes(path)) {
         const post = req.method === "POST";
-        if (!(req.method === "GET" && path !== "/editor/tell") && !(post && path !== "/project-tree")) return bad("not found", 404);
+        const GETS = ["/project-tree", "/project-file", "/project-find"], POSTS = ["/project-file", "/editor/tell", "/project-search", "/project-replace", "/project-op"];
+        if (!(req.method === "GET" && GETS.includes(path)) && !(post && POSTS.includes(path))) return bad("not found", 404);
         let body: any = {};
         if (post) {
           const refused = strict(req);
@@ -1742,6 +1829,25 @@ export async function web(repoDir: string, opts: Opts = {}) {
         }
         const root = pf.rootOf(projectOf(edState), q("root"), q("ws"), edDeps);
         if (!root.ok) return bad(root.why, root.status);
+        if (path === "/project-search" || path === "/project-replace") {
+          const opts = { q: String(body.q ?? ""), regex: body.regex === true, matchCase: body.matchCase === true };
+          const done = path === "/project-search"
+            ? await ops.searchProject(root.root, opts)
+            : await (body.regex === true
+              ? ops.runOps({ kind: "replace", root: root.root, opts: { ...opts, replace: String(body.replace ?? ""), files: Array.isArray(body.files) ? body.files.map((f: any) => ({ path: String(f?.path ?? ""), hash: String(f?.hash ?? "") })) : [] } })
+              : ops.replaceSync(root.root, { ...opts, replace: String(body.replace ?? ""), files: Array.isArray(body.files) ? body.files.map((f: any) => ({ path: String(f?.path ?? ""), hash: String(f?.hash ?? "") })) : [] }));
+          return done.ok ? json(done) : bad(done.why, done.status);
+        }
+        if (path === "/project-op") {
+          const op = String(body.op ?? ""), rel = String(body.path ?? "");
+          const done = op === "create" || op === "mkdir" ? ops.createPath(root.root, rel, op === "mkdir")
+            : op === "rename" ? ops.renamePath(root.root, rel, String(body.to ?? ""))
+            : op === "delete" ? ops.deletePath(root.root, rel)
+            : null;
+          if (!done) return bad("unknown operation", 400);
+          return done.ok ? json({ ok: true }) : bad(done.why, done.status);
+        }
+        if (path === "/project-find") return json({ files: pf.rankFiles(await pf.listFiles(root.root), q("q")) });
         const hidden = path === "/project-tree" && q("hidden") === "1";
         const at = pf.resolveIn(root.root, q("path"), path === "/project-file" || hidden);
         if (!at.ok) return bad(at.why, at.status);

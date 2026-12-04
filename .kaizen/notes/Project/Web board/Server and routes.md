@@ -1,7 +1,7 @@
 ---
 description: The board server: routes, host guard, updates, automations and other server-side behaviour
 tags: [project, web-board]
-sources: [cli/web-file.test.ts, cli/web.ts, cli/web-devports.test.ts, cli/research.ts, web/pages/board/use-boot.ts, web/lib/run/panel-store.ts, web/lib/run/panel-actions.ts, web/lib/run/use-panel-run.ts, web/lib/run/panel-derive.ts, web/lib/settings/settings-store.ts, web/checks/structure.test.ts, cli/desktop-env.test.ts, cli/automations.ts, web/components/settings/automation-rows.tsx, web/components/settings/orchestration-flow.tsx, cli/project-tree.test.ts, cli/logo.ts, cli/state.ts, cli/restart.test.ts, cli/hermes.ts, cli/install.ts, cli/settings.ts, web/dist/term.css, cli/project-files.ts, cli/project-files.test.ts]
+sources: [cli/web-file.test.ts, cli/web.ts, cli/web-devports.test.ts, cli/research.ts, web/pages/board/use-boot.ts, web/lib/run/panel-store.ts, web/lib/run/panel-actions.ts, web/lib/run/use-panel-run.ts, web/lib/run/panel-derive.ts, web/lib/settings/settings-store.ts, web/checks/structure.test.ts, cli/desktop-env.test.ts, cli/automations.ts, web/components/settings/automation-rows.tsx, web/components/settings/orchestration-flow.tsx, cli/project-tree.test.ts, cli/logo.ts, cli/state.ts, cli/restart.test.ts, cli/hermes.ts, cli/install.ts, cli/settings.ts, web/dist/term.css, cli/project-files.ts, cli/project-files.test.ts, cli/lsp.ts, cli/lsp.test.ts]
 updated: 2026-12-04
 ---
 # Server and routes
@@ -89,3 +89,9 @@ Task routes: GET /tasks (all=1 for all registered states), GET /task?id=&dir=, G
 
 ## Editor routes (2026-12-04)
 - `cli/project-files.ts` holds the file rules (`rootOf`, `resolveIn`, `listDir`, `readText`, `saveText`); `cli/web.ts` wires them: `GET /project-tree` (dir, root, ws, path, hidden), `GET /project-file`, `POST /project-file` (`strict()`, hash-guarded, temp file + rename keeping the mode), `POST /editor/tell` (`strict()`, live agent only), and `GET /editor.js`. `/project-text` (the 64 KB preview) now uses the same helpers and still refuses dotfiles. `cli/project-files.test.ts` covers paths, conflicts, worktree refusal and the routes on a real board.
+
+## Find files (2026-12-04)
+- `GET /project-find?dir&root&ws&q` (same project/root rules as `/project-tree`) answers `{files}`: `listFiles` (git's `ls-files -co --exclude-standard`, else a walk without dot entries and the skip list) ranked by `rankFiles` (name equal, name starts with, name holds, then shorter path), 40 at most. The Search palette's Files group (`useFileRows` in `web/lib/search/use-search-rows.ts`) asks it 150 ms after typing for the open workspace.
+
+## Language server routes (2026-12-04)
+- `cli/lsp.ts` (table, framing, `startServer`) and `cli/web.ts`: `GET /lsp/servers?dir&root&ws&path` (which server fits, found or not, its install hint, and the root's absolute path) and `GET /lsp?dir&root&ws&server` (WebSocket; exact-Origin rule like `/pty`; the `websocket:` handlers branch on `data.lsp`). `cli/lsp.test.ts` covers the table, framing, the relay with a fake server on PATH, the cap and process cleanup.

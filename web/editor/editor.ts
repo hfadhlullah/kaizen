@@ -7,11 +7,11 @@ import {
   EditorView, crosshairCursor, drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter,
   highlightSpecialChars, keymap, lineNumbers, rectangularSelection,
 } from "@codemirror/view";
-import { EditorState, type Extension } from "@codemirror/state";
+import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { HighlightStyle, bracketMatching, foldGutter, foldKeymap, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { closeBrackets, closeBracketsKeymap, autocompletion, completeAnyWord, completionKeymap } from "@codemirror/autocomplete";
-import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
+import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import { MergeView } from "@codemirror/merge";
 import { tags as t } from "@lezer/highlight";
 import { javascript } from "@codemirror/lang-javascript";
@@ -23,6 +23,10 @@ import { python } from "@codemirror/lang-python";
 import { yaml } from "@codemirror/lang-yaml";
 import { isCrlf, langOf, type Lang } from "../lib/editor/editor-rules.ts";
 import type { EditorHandle, EditorOpen, KzEditor, MergeHandle, MergeOpen } from "../lib/core/editor-handle.ts";
+import { lspFor } from "./lsp.ts";
+import { findPanel } from "./find-panel.ts";
+import { Vim, getCM, vim } from "@replit/codemirror-vim";
+import { showMinimap } from "@replit/codemirror-minimap";
 
 const LANG: Record<Lang, () => Extension> = {
   js: () => javascript(),
@@ -76,10 +80,27 @@ const theme = EditorView.theme({
   ".cm-searchMatch": { background: "color-mix(in srgb, var(--warn) 30%, transparent)", outline: "none" },
   ".cm-searchMatch.cm-searchMatch-selected": { background: "color-mix(in srgb, var(--warn) 55%, transparent)" },
   ".cm-panels": { background: "var(--bg)", color: "var(--ink)", borderColor: "var(--line)" },
+  // Find and replace (find-panel.ts) floats in the top right of the file instead of pushing the text down.
+  ".cm-panels.cm-panels-top": { position: "absolute", top: "6px", right: "18px", left: "auto", width: "min(400px, calc(100% - 36px))", border: "1px solid var(--line)", borderRadius: "var(--r-s)", boxShadow: "0 6px 20px rgba(0,0,0,.28)", zIndex: "20" },
+  ".kz-find": { display: "flex", flexDirection: "column", gap: "6px", padding: "8px" },
+  ".kz-find-row": { display: "flex", alignItems: "center", gap: "4px" },
+  ".kz-find-in": { flex: "1 1 auto", minWidth: "0", height: "26px", boxSizing: "border-box", padding: "0 8px", background: "var(--bg)", color: "var(--ink)", border: "1px solid var(--line)", borderRadius: "var(--r-xs)", fontSize: "12px" },
+  ".kz-find-in:focus": { outline: "none", borderColor: "var(--accent)" },
+  ".kz-find-btn": { flex: "none", minWidth: "26px", height: "26px", padding: "0 6px", display: "grid", placeItems: "center", background: "transparent", color: "var(--dim)", border: "1px solid transparent", borderRadius: "var(--r-xs)", fontSize: "12px", fontFamily: "var(--mono)", cursor: "pointer", backgroundImage: "none" },
+  ".kz-find-btn:hover": { background: "var(--hover)", color: "var(--ink)" },
+  ".kz-find-btn.on": { color: "var(--ink)", borderColor: "var(--accent)", background: "color-mix(in srgb, var(--accent) 18%, transparent)" },
+  ".kz-find-count": { flex: "none", fontSize: "11px", color: "var(--dim)", padding: "0 4px", whiteSpace: "nowrap" },
+  ".kz-find-count.none": { color: "var(--danger)" },
+  ".kz-find-btn.word": { textDecoration: "underline" },
+  ".kz-find-btn.text": { fontFamily: "inherit", border: "1px solid var(--line)" },
   ".cm-panels input, .cm-panels button": { fontFamily: "inherit", fontSize: "12px" },
   ".cm-panels input": { background: "var(--bg)", color: "var(--ink)", border: "1px solid var(--line)", borderRadius: "var(--r-xs)", padding: "2px 6px" },
   ".cm-panels button": { background: "var(--hover)", color: "var(--ink)", border: "1px solid var(--line)", borderRadius: "var(--r-xs)", backgroundImage: "none" },
   ".cm-tooltip": { background: "var(--bg)", color: "var(--ink)", border: "1px solid var(--line)", borderRadius: "var(--r-s)" },
+  // Hover and signature docs can be long (a big type): they stay inside a box that scrolls, never spill over the code.
+  ".cm-tooltip-hover, .cm-lsp-signature-tooltip": { maxWidth: "min(560px, 90vw)", maxHeight: "min(300px, 42vh)", overflow: "auto", padding: "6px 10px", fontSize: "12px", lineHeight: "1.5", boxSizing: "border-box" },
+  ".cm-tooltip-hover pre, .cm-lsp-signature-tooltip pre": { margin: "0", whiteSpace: "pre-wrap", wordBreak: "break-word", fontFamily: "var(--mono)", fontSize: "12px" },
+  ".cm-tooltip-hover p, .cm-lsp-signature-tooltip p": { margin: "4px 0" },
   ".cm-tooltip-autocomplete ul li[aria-selected]": { background: "color-mix(in srgb, var(--accent) 22%, transparent)", color: "var(--ink)" },
   // The merge view: a changed line takes the board's colours, a fold says how many lines it hides.
   ".cm-changedLine": { background: "color-mix(in srgb, var(--ok) 11%, transparent)" },
@@ -109,7 +130,7 @@ const base = (name: string, crlf: boolean): Extension[] => [
   crosshairCursor(),
   EditorState.languageData.of(() => [{ autocomplete: completeAnyWord }]),
   autocompletion({ icons: false }),
-  search({ top: true }),
+  search({ top: true, createPanel: findPanel }),
   EditorState.tabSize.of(2),
   crlf ? EditorState.lineSeparator.of("\r\n") : [],
 ];
@@ -125,21 +146,32 @@ const keys = (save?: () => void) =>
     ...defaultKeymap,
   ]);
 
+// Vim's `:w` saves the file of the view it was typed in.
+const savers = new WeakMap<EditorView, () => void>();
+Vim.defineEx("write", "w", (cm: unknown) => { const v = (cm as { cm6?: EditorView } | null)?.cm6 ?? (cm ? getCM(cm as never)?.cm6 : undefined); if (v) savers.get(v)?.(); });
+const minimap = (): Extension => showMinimap.compute(["doc"], () => ({ create: () => ({ dom: document.createElement("div") }), displayText: "blocks", showOverlay: "mouse-over" }));
+
 const open = (el: HTMLElement, o: EditorOpen): EditorHandle => {
+  const vimC = new Compartment(), miniC = new Compartment();
   let loading = false; // setText is not the person's edit
+  const server = o.lsp ? lspFor(o.lsp) : null;
   const view = new EditorView({
     parent: el,
     state: EditorState.create({
       doc: o.text,
       extensions: [
+        vimC.of(o.vim ? vim() : []), // first, so its keys win over the usual ones
+        miniC.of(o.minimap ? minimap() : []),
         history(),
         keys(o.onSave),
         ...base(o.name, o.crlf),
+        server?.ext ?? [],
         EditorView.contentAttributes.of({ spellcheck: "false", autocorrect: "off", autocapitalize: "off" }),
         EditorView.updateListener.of((u) => { if (u.docChanged && !loading) o.onChange(); }),
       ],
     }),
   });
+  savers.set(view, o.onSave);
   return {
     text: () => view.state.sliceDoc(),
     setText(next) {
@@ -148,7 +180,18 @@ const open = (el: HTMLElement, o: EditorOpen): EditorHandle => {
       loading = false;
     },
     focus: () => view.focus(),
-    destroy: () => view.destroy(),
+    format: () => !!server && server.format(view),
+    find() { openSearchPanel(view); }, // the bar focuses its own Find box
+    setVim: (on) => view.dispatch({ effects: vimC.reconfigure(on ? vim() : []) }),
+    setMinimap: (on) => view.dispatch({ effects: miniC.reconfigure(on ? minimap() : []) }),
+    goto(line, col = 1) {
+      const ln = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines)),
+        at = ln.from + Math.min(Math.max(col - 1, 0), ln.length);
+      view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) });
+      view.focus();
+    },
+    destroy() { view.destroy(); server?.release(); },
+    lines: () => view.state.doc.lines,
   };
 };
 
