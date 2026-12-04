@@ -1,5 +1,31 @@
 [
   {
+    "version": "1.90.0",
+    "highlights": [
+      {
+        "title": "Edit files inside kaizen",
+        "text": "Press + and pick Editor to open a code editor beside your agent or terminal. The Editor button in the right panel lists the folder; click a file to open it. If you save a file an agent changed in the meantime, kaizen shows the two versions side by side instead of overwriting."
+      },
+      {
+        "title": "Errors, completion and go to definition",
+        "text": "If a language server for the file's language is installed (TypeScript, Python, CSS, HTML, JSON, YAML, Rust, Go), the editor underlines errors, completes code, shows hover docs, jumps to definitions and renames symbols. When none is installed, an Install button next to the label sets it up after you confirm the exact command."
+      },
+      {
+        "title": "Search and replace across the project",
+        "text": "Ctrl+P jumps to a file, Ctrl+Shift+P runs commands, Ctrl+G goes to a line and Ctrl+Shift+F searches the whole folder. Replace all asks first and never touches a file with unsaved changes. You can create, rename and delete files from the Files list, and turn on vim keys or a minimap if you want them."
+      },
+      {
+        "title": "Drop a pane between tabs",
+        "text": "Drag a pane onto the left or right edge of a tab to give it a tab of its own at that spot; the middle still joins that tab. The folded side menu also hides the theme button and centres Settings."
+      }
+    ],
+    "fixes": [
+      "A file you type into and then undo is no longer marked as edited.",
+      "The folded side menu keeps the page icons and Settings tidy, and a What's New dot shows only while an update is waiting.",
+      "The phone terminal keeps its height when the keyboard opens."
+    ]
+  },
+  {
     "version": "1.89.11",
     "highlights": [
       {
