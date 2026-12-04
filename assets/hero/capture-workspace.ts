@@ -45,14 +45,17 @@ const moveTo = async (expr: string, zoom = 1, nearTop = false) => {
   await sleep(850);
 };
 const cursor = () => js(`(() => { if (document.getElementById("kz-cur")) return; const c = document.createElement("div"); c.id = "kz-cur"; c.style.cssText = "position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;transition:transform .6s cubic-bezier(.2,.8,.2,1);transform:translate(720px,430px);filter:drop-shadow(0 2px 4px #0009)"; c.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24"><path d="M4 2l15 12h-8l-3 8z" fill="#fff" stroke="#000" stroke-width="1.5"/></svg>'; document.body.appendChild(c); document.documentElement.style.background = "#000"; document.documentElement.style.overflow = "hidden"; document.body.style.transition = "transform .75s cubic-bezier(.3,.7,.2,1), transform-origin .75s cubic-bezier(.3,.7,.2,1)"; })()`);
+// Real pointer events: the board's menus are Radix and ignore a bare element.click().
+const mouse = async ({ x, y }: { x: number; y: number }) => { for (const t of ["mouseMoved", "mousePressed", "mouseReleased"]) await cdp("Input.dispatchMouseEvent", { type: t, x, y, button: "left", buttons: t === "mousePressed" ? 1 : 0, clickCount: 1 }); };
 const click = async (t: string, sel = "button,a,summary,[role=tab]") => {
   await moveTo(find(t, sel));
-  const ok = await js(`(() => { const e = ${find(t, sel)}; if (!e) return false; e.click(); return true; })()`);
-  if (!ok) { await shot("fail"); throw new Error("no element: " + t); }
+  const r = await js(`(() => { const e = ${find(t, sel)}; if (!e) return null; const r = e.getBoundingClientRect(); return JSON.stringify({ x: r.x + r.width / 2, y: r.y + r.height / 2 }); })()`);
+  if (!r) { await shot("fail"); throw new Error("no element: " + t); }
+  await mouse(JSON.parse(r));
   await sleep(700);
 };
-const plus = `[...document.querySelectorAll('summary[title="New tab"]')].filter(e => e.offsetParent)[0]`;
-const newAgent = async () => { await moveTo(plus); await js(`${plus}.click()`); await sleep(500); await click("New agent here", 'button[data-n^="agent:"]'); };
+const plus = `[...document.querySelectorAll('button[aria-label="New tab"]')].filter(e => e.offsetParent)[0]`;
+const newAgent = async () => { await click("", 'button[aria-label="New tab"]'); await sleep(500); await click("Claude Code", "[role=menuitem]"); };
 const type = async (text: string) => {
   await moveTo(`[...document.querySelectorAll(".xterm-screen")].filter(e => e.offsetParent).pop()`, 1, true);
   await js(`[...document.querySelectorAll(".xterm-helper-textarea")].filter(e => e.closest("[class]").offsetParent).pop()?.focus()`);
@@ -81,14 +84,14 @@ try {
   await cdp("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   for (let i = 0; i < 40; i++) { try { await fetch(`http://localhost:${PORT}/state`); break; } catch { await sleep(250); } }
   await cdp("Page.navigate", { url: `http://localhost:${PORT}/` }); await sleep(2500);
-  await js(`localStorage.setItem("kz-theme","dark");document.documentElement.dataset.theme="dark"`);
-  await js(`[...document.querySelectorAll(".rail *")].filter(e => e.children.length === 0 && e.textContent.trim() === "main" && e.offsetParent)[0]?.click()`); await sleep(1800);
+  await js(`[...document.querySelectorAll("*")].filter(e => e.children.length === 0 && e.textContent.trim() === "master" && e.offsetParent)[0]?.click()`); await sleep(2500);
+  await mouse({ x: 256, y: 824 }); await sleep(800); // light -> dark
   await shot("c1");
   t0 = Date.now();
   await cdp("Page.startScreencast", { format: "jpeg", quality: 88, maxWidth: W, maxHeight: H });
   await cursor(); await sleep(800);
   await newAgent(); await sleep(1500);
-  await js(`[...document.querySelectorAll(".ph")].filter(h => h.querySelector("span")?.textContent.trim() === "shell").forEach(h => h.querySelector("[data-x]")?.click())`); await sleep(500);
+  await js(`document.querySelector('button[aria-label="Close shell"]')?.click()`); await sleep(500);
   await shot("c1b");
   await type("Build a revenue dashboard with failed payment alerts"); await sleep(3000);
   await type("Only above $500"); await sleep(2500); await shot("c2");
@@ -98,22 +101,24 @@ try {
   await newAgent(); await sleep(1400);
   await type("Review this run from the request, the plan and the diff"); await sleep(4500); await shot("c4");
   await sleep(3500); await shot("c5");
-  const browserOpen = await js(`[...document.querySelectorAll(".rtab")].some(e => e.textContent.includes("Browser"))`);
-  if (!browserOpen) { await moveTo(plus); await js(`${plus}.click()`); await sleep(500); await click("Browser", ".menu-pop button").catch(() => {}); }
+  const browserOpen = await js(`[...document.querySelectorAll("[role=tab]")].some(e => e.textContent.includes("Browser"))`);
+  if (!browserOpen) { await click("", 'button[aria-label="New tab"]'); await sleep(500); await click("Browser", "[role=menuitem]"); }
   await js(`(() => { const i = [...document.querySelectorAll("form input")].filter(e => e.offsetParent && /localhost/.test(e.value)).pop(); if (i) { i.value = "http://localhost:5199/"; i.form.requestSubmit(); } })()`); await sleep(3500); await shot("c6");
-  await moveTo(`[...document.querySelectorAll(".rtab")].find(e => e.textContent.includes("Browser"))`, 1); await sleep(2600);
+  await click("Browser", "[role=tab]"); await sleep(2600);
   await click("Approve", "button"); await sleep(600);
-  await click("Claude Code", ".rtab"); await sleep(1200);
+  await click("Claude Code", "[role=tab]"); await sleep(1200);
   for (let i = 0; i < 30; i++) { const s = await Bun.file(join(run, "state.json")).json(); if (s.stage === "done") break; await sleep(300); }
-  await sleep(900); await moveTo(`[...document.querySelectorAll(".rtab")][0]`, 1); await sleep(3000); await shot("c7");
+  await sleep(900); await moveTo(`[...document.querySelectorAll("[role=tab]")][0]`, 1); await sleep(3000); await shot("c7");
   // The same run on a phone: the Runs list, then its card.
   await cdp("Page.stopScreencast"); flush();
   frames.length = 0; dir = join(out, "phone"); mkdirSync(dir, { recursive: true });
   await cdp("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 2, mobile: true });
   await cdp("Page.navigate", { url: `http://localhost:${PORT}/` }); await sleep(2500); phone = true;
+  // The phone's Home lists this machine's devices by their real names: go to Tasks before recording a single frame.
+  await click("Tasks", "button,a,[role=tab]"); await sleep(1500);
   t0 = Date.now();
   await cdp("Page.startScreencast", { format: "jpeg", quality: 88, maxWidth: 780, maxHeight: 1600 });
-  await sleep(1000); await click("Runs"); await sleep(1500); await click("Done", "button,summary,div").catch(() => {}); await sleep(1500); await shot("p1");
+  await sleep(1200); await shot("p1");
   await click("Build a revenue dashboard", "button,a,li,[role=button],div"); await sleep(3000); await shot("p2");
   await js(`scrollTo(0, 0)`); await sleep(1500);
 } finally {
