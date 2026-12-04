@@ -3,13 +3,12 @@
     "version": "1.90.1",
     "highlights": [
       {
-        "title": "Tidy tabs on phones",
-        "text": "On a phone, workspace tabs no longer overlap. Each tab keeps its own width, long titles end in an ellipsis, the close button stays tappable, and the tab strip scrolls sideways."
-      },
-      {
         "title": "Hold Space and slide to move the cursor",
         "text": "In the Terminal's keys panel, hold the wide Space key and slide to move the cursor in the agent's or shell's input line; a tap still types a space. The same works on the Space key beside the message box, and in a new key row under the Editor on phones, which also has Tab, Esc and brackets."
       }
+    ],
+    "fixes": [
+      "On a phone, workspace tabs no longer overlap: each keeps its own width, long titles end in an ellipsis, the close button stays tappable, and the strip scrolls sideways."
     ]
   },
   {
