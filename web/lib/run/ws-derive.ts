@@ -3,7 +3,7 @@
 import { liveIn, stageTabs } from "./ws-tabs.ts";
 import type { Saved, SavedTab } from "./layout-store.ts";
 
-export type Tab = SavedTab & { kind: "agent" | "shell" | "local" | "preview" | "note" | "wait" | "history" };
+export type Tab = SavedTab & { kind: "agent" | "shell" | "local" | "preview" | "note" | "wait" | "history" | "editor" };
 export const AGENTS = ["claude", "codex", "gemini", "agy", "opencode", "cursor"];
 export type DeriveIn = {
   ctx: { dir: string; ws: string; k: string };

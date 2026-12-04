@@ -22,7 +22,7 @@ const walk = (e: KeyboardEvent) => {
   items[(items.indexOf(document.activeElement as HTMLElement) + step + items.length) % items.length]?.focus();
 };
 // The + (a new tab), split right and split down menus: the agents (default first), a Bypass switch for this launch, then
-// Shell, Browser, Preview and History. `mode` says where the new item goes. One is open at a time (`menu` in the store,
+// Shell, Editor, Browser, Preview and History. `mode` says where the new item goes. One is open at a time (`menu` in the store,
 // which the Ctrl+Space keys also set); the child is the button that opens it.
 export function RunAddMenu({ mode, children }: { mode: RvMenu; children: ReactElement }) {
   const agents = useRunView((s) => s.agents),
@@ -71,6 +71,7 @@ export function RunAddMenu({ mode, children }: { mode: RvMenu; children: ReactEl
           </>
         )}
         {pty && <Row icon="term" name="Shell" note="a terminal in this folder" onSelect={() => pick("shell")} />}
+        <Row icon="pen" name="Editor" note="edit the files of this folder" onSelect={() => pick("editor")} />
         <Row icon="link" name="Browser" note="localhost pages, e.g. the dev server" onSelect={() => pick("local")} />
         <Row icon="eye" name="Preview" note="the run's Preview" onSelect={() => pick("preview")} />
         <Row icon="note" name="History" note="finished runs in this workspace" onSelect={() => pick("history")} />

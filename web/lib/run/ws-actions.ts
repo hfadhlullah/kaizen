@@ -9,6 +9,8 @@ import { preview } from "@lib/markdown";
 import { devUrl, leaves, localPort } from "./ws-tabs.ts";
 import { tabs, draw } from "./ws-draw.ts";
 import type { Tab } from "./ws-derive.ts";
+import { dirtyPaths, nextEditorId, type Root } from "@lib/editor";
+import { forgetPane, listOf, loadDir, noteUsed, openIn, paneOf, useEditor } from "./editor-store.ts";
 import { addShell, cx, edit, getWs, saved, screens, setElsewhere, setWs } from "./ws-store.ts";
 import { boxesOf, detach, focusItem, focusPane, keepUrl, moveInLayout, nearestPane, patch, placeItems, rects, requestBrowse, selectScreen, setFlip, setPanel, getPanel, setRunView, setTarget, showItem, useLayout } from "./index.ts";
 
@@ -204,6 +206,7 @@ async function askStopPort(cf: Conflict): Promise<boolean> {
   return false;
 }
 
+const isEditor = (id: string) => id === "editor" || id.startsWith("editor:");
 export async function closeTab(id: string) {
   const wk = cx().k;
   if (id.startsWith("sh:")) {
@@ -219,7 +222,13 @@ export async function closeTab(id: string) {
     load(true);
   }
   else if (id.startsWith("wait:")) setElsewhere(id.slice(5), false);
-  else patch(wk, (s) => ({ ...s, tabs: s.tabs.filter((t) => t.id !== id) }));
+  else if (isEditor(id)) {
+    // Unsaved files are lost with the tab: ask first.
+    const dirty = dirtyPaths(paneOf(wk, id));
+    if (dirty.length && !(await ask({ title: `Close the editor and lose changes to ${dirty.length === 1 ? dirty[0] : dirty.length + " files"}?`, confirmLabel: "Close and discard", danger: true }))) return;
+    forgetPane(wk, id);
+    patch(wk, (s) => ({ ...s, tabs: s.tabs.filter((t) => t.id !== id) }));
+  } else patch(wk, (s) => ({ ...s, tabs: s.tabs.filter((t) => t.id !== id) }));
   if (getWs().ctx?.k === wk) draw();
 }
 // A tab's ×: everything in it closes (shells end, the agent is only hidden).
@@ -236,8 +245,30 @@ export function openNew(n: string, mode: string, yolo?: boolean) {
   else if (n.startsWith("agent:")) void newPty(n.slice(6), yolo);
   else if (n === "local") addTab({ id: "local", kind: "local", title: "Browser" });
   else if (n === "history") addTab({ id: "history", kind: "history", title: "History" });
+  else if (n === "editor") addNewEditor();
   else openPreview();
 }
+// A new Editor pane (a second one gets its own id), optionally on the worktree root.
+function addNewEditor(root?: Root): string {
+  const id = nextEditorId(saved().tabs.map((t) => t.id));
+  addTab({ id, kind: "editor", title: "Editor", ...(root ? { root } : {}) });
+  return id;
+}
+// The Files list opened a file: it goes to the Editor pane in use here (the focused one, else the last used, else any),
+// or to a new one when none is open or the pane looks at the other root (its unsaved files stay where they are).
+export function openFileInEditor(path: string) {
+  const k = cx().k,
+    s = saved(),
+    root = listOf(k).root,
+    editors = s.tabs.filter((t) => t.kind === "editor"),
+    focus = s.screens.find((x) => x.id === s.on)?.focus,
+    pick = [focus, useEditor.getState().last[k], ...editors.map((t) => t.id)].find((id) => id && editors.some((t) => t.id === id) && paneOf(k, id).root === root),
+    id = pick ?? addNewEditor(root);
+  openIn(k, id, path);
+  noteUsed(k, id);
+  if (pick) show(id);
+}
+
 // Ctrl+Space r / d: a second terminal like the focused one (same agent, or a shell), split right or down.
 // Anything else (Browser, Preview, notes) has no copy to make, so the menu opens to pick from.
 function likeFocused(): string | null {
@@ -251,8 +282,9 @@ function likeFocused(): string | null {
 
 // The strip's Project notes: the project's notes as a tree in the panel (components/run/project-notes.tsx); a note opens as a centre tab.
 export async function projectNotes() {
-  const pn = !getPanel().pn;
-  setPanel({ pn });
+  const p = getPanel(),
+    pn = !(p.pn && p.pk === "notes");
+  setPanel({ pn, pk: "notes" });
   if (!pn) return;
   setRunView({ notes: { loading: true } });
   try {
@@ -261,6 +293,15 @@ export async function projectNotes() {
   } catch {
     setRunView({ notes: { failed: true } });
   }
+}
+
+// The strip's Files: the folder's files as a tree in the panel (components/run/project-files.tsx); a file opens in an Editor pane.
+export function projectFiles() {
+  const p = getPanel(),
+    pf = !(p.pn && p.pk === "files");
+  setPanel({ pn: pf, pk: "files" });
+  const k = cx().k;
+  if (pf && !Array.isArray(listOf(k).dirs[""])) void loadDir(k, { dir: cx().dir, ws: cx().ws }, "");
 }
 
 // The keyboard, tmux style: Ctrl+Space puts focus in the current pane, then one more key

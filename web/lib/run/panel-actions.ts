@@ -11,7 +11,7 @@ import { termStop } from "./card-terminal.ts";
 import { defaultTab, TABS, tipOf, titleOf } from "./panel-derive.ts";
 import { getPanel, panelWaiters, setPanel, usePanel } from "./panel-store.ts";
 import { setFlip } from "./run-view-store.ts";
-import { openPreview, openWorkspace, projectNotes } from "./workspace.ts";
+import { openPreview, openWorkspace, projectFiles, projectNotes } from "./workspace.ts";
 
 const bump = (f: "fetchAsk" | "drawAsk") => usePanel.setState((s) => ({ [f]: s[f] + 1 }) as any);
 
@@ -102,3 +102,4 @@ export function stepPanelTab(by: number) {
   }
 }
 export const openProjectNotes = () => void projectNotes();
+export const openProjectFiles = () => projectFiles();

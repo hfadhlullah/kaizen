@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { edgeOf, focusItem, moveInLayout, setDragging, useLayout, useRunView, type Rect, type RvPane } from "@lib/run";
 import { cn } from "@lib/core";
-import { BrowserPane, PreviewPane, TerminalPane } from "@components/panes";
+import { BrowserPane, EditorPane, PreviewPane, TerminalPane } from "@components/panes";
 import { PaneHeader } from "./pane-header.tsx";
 import { RunHistory } from "./run-history.tsx";
 import { RunWait } from "./run-wait.tsx";
@@ -15,7 +15,7 @@ const EDGE = {
   b: "shadow-[inset_0_-3px_0_var(--accent)]",
 };
 
-function Body({ item, wsk, ws, live, shown }: { item: RvPane; wsk: string; ws: { dir: string } | null; live: boolean; shown: boolean }) {
+function Body({ item, wsk, ws, live, shown }: { item: RvPane; wsk: string; ws: { dir: string; ws: string } | null; live: boolean; shown: boolean }) {
   switch (item.kind) {
     case "agent":
     case "shell":
@@ -26,6 +26,8 @@ function Body({ item, wsk, ws, live, shown }: { item: RvPane; wsk: string; ws: {
       return <RunWait id={item.id} />;
     case "local":
       return <BrowserPane wsk={wsk} live={live} shown={shown} />;
+    case "editor":
+      return <EditorPane id={item.id} wsk={wsk} ws={ws} live={live} shown={shown} />;
     case "note":
       return (
         <iframe
@@ -55,7 +57,7 @@ export function Pane({
   item: RvPane;
   rect?: Rect;
   wsk: string;
-  ws: { dir: string } | null;
+  ws: { dir: string; ws: string } | null;
   sid: string | null;
   split: boolean;
   focus: boolean;

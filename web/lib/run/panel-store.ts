@@ -50,6 +50,7 @@ export type Panel = {
   wide: boolean;
   parked: boolean;
   pn: boolean;
+  pk: "notes" | "files"; // what the list over the body (pn) shows
   ro: boolean;
   instant: boolean;
   title: string; // the header's text, and its tooltip (a run's id)
@@ -93,6 +94,7 @@ export const usePanel = create<Panel>()(() => ({
   wide: false,
   parked: false,
   pn: false,
+  pk: "notes",
   ro: false,
   instant: false,
   title: "",

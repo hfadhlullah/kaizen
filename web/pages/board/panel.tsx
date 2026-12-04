@@ -3,12 +3,13 @@ import { cn, usePhone } from "@lib/core";
 import { PanelFrame } from "@components/shared";
 import { DocBody, PanelGrip, PanelHead, PanelTabs, ProjectNotes, RunFooter, RunPicker } from "@components/run";
 import { NotesChat } from "@components/notes";
-import { TerminalPane } from "@components/panes";
+import { ProjectFiles, TerminalPane } from "@components/panes";
 import { GitHost } from "@components/git";
 import { bindSheetSwipe } from "@lib/phone";
 import { isPhone } from "@lib/core";
 import {
   dismissPanel,
+  openProjectFiles,
   openProjectNotes,
   panelBody,
   setFlip,
@@ -26,6 +27,11 @@ const Icon = ({ id }: { id: string }) => (
     <use href={`#${id}`} />
   </svg>
 );
+// The list over the body: the project's notes or its files, whichever strip button was pressed.
+function PanelList() {
+  const pk = usePanel((s) => s.pk);
+  return pk === "files" ? <ProjectFiles /> : <ProjectNotes />;
+}
 // What the panel's body shows: a document tab, Settings, the Notes chat, the in-card agent's terminal or the Source control
 // tab. One at a time; the router and the panel's hook (usePanelRun) choose through the panel store, and the one
 // that is left unmounts, except the in-card terminals: each is mounted once and hidden by CSS while another body shows.
@@ -79,7 +85,7 @@ export function Panel() {
     phone = usePhone(),
     framed = inRun && !phone;
   const cls = usePanel((s) =>
-      cn(s.open && "open", s.docked && "docked", s.wide && "wide", s.parked && "parked", s.pn && "pn", s.ro && "ro"),
+      cn(s.open && "open", s.docked && "docked", s.wide && "wide", s.parked && "parked", s.pn && "pn", s.pn && (s.pk === "files" ? "pkf" : "pkn"), s.ro && "ro"),
     ),
     on = usePanel((s) => s.open),
     parked = usePanel((s) => s.parked),
@@ -154,13 +160,22 @@ export function Panel() {
               >
                 <Icon id="t-book" />
               </button>
+              <button
+                className="pnotes"
+                id="pfiles"
+                title="Files"
+                aria-label="Files"
+                onClick={openProjectFiles}
+              >
+                <Icon id="i-folder" />
+              </button>
             </>
           }
           body={
             <>
               <div className="body md" id="pnlist">
                 <Part>
-                  <ProjectNotes />
+                  <PanelList />
                 </Part>
               </div>
               <PanelBody />
@@ -231,10 +246,13 @@ export function Panel() {
           >
             <Icon id="t-book" />
           </button>
+          <button className="pnotes" id="pfiles" title="Files" aria-label="Files" onClick={openProjectFiles}>
+            <Icon id="i-folder" />
+          </button>
         </div>
         <div className="body md" id="pnlist">
           <Part>
-            <ProjectNotes />
+            <PanelList />
           </Part>
         </div>
         <PanelBody />

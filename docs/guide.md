@@ -487,6 +487,16 @@ It ships off because the trade is real: while the TUI holds the mouse, your term
 select text with it, so copying a run id out of the dashboard stops working until you
 leave. Hold **Shift** and drag to select text anyway.
 
+### Edit files in the Editor
+
+Press **+** (or a split button) and pick **Editor** to open a code editor as its own pane, so it can sit beside an agent or a terminal. The right panel's **Files** button, under Notes, lists the folder; click a file to open it. Every text file opens, dotfiles such as `.env` included (turn on **Show hidden** to see them in the list); binary files, files that are not UTF-8 and files over 2 MB are refused with the reason.
+
+- The editor has syntax colours for common languages, find and replace, multiple cursors (Alt-click, Ctrl/Cmd+D), folding and autocomplete. **Ctrl/Cmd+S** or the Save button writes the file.
+- If the file changed on disk after you opened it (an agent wrote it, say), Save does not overwrite it. A side-by-side diff opens, **On disk** left and **Yours** right, with unchanged parts folded (click one to open it). **Keep mine** overwrites, **Take theirs** reloads, **Cancel** goes back.
+- In a run that has its own git worktree, a **Project | Worktree** switch chooses which folder you edit.
+- A few seconds after you save and stop typing, a small popup offers **Tell agent**: it types "I edited these files" into the agent's terminal. Nothing is ever sent without that click.
+- Unsaved text stays when you switch tabs or split. Closing an unsaved file asks first.
+
 ### Annotate a page from the Browser tab
 
 Open a localhost page in a run's Browser tab and press **Annotate**. Kaizen then shows that page through a small proxy of its own (a port on `127.0.0.1`, never reachable from outside) that adds the annotator. Nothing is added to your app or your repository, and any page works: plain HTML, React, Astro, Vue.

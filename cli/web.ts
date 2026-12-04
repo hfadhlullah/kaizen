@@ -50,6 +50,7 @@ import * as localsend from "./localsend.ts";
 import * as hermes from "./hermes.ts";
 import { listChats, readChat, sendChat, stopChat, deleteChat, okId as okChatId, busy as chatBusy, type Event as ChatEvent, type Upload as ChatUpload } from "./chat.ts";
 import { workspaces, workspacesNow, forgetWorkspaces, workspacesAge, addWorktree, linkedWs, unlinkTerm, codeDir, runAsync, run, branchState, openPr, mergePr, removeWorktree } from "./worktree.ts";
+import * as pf from "./project-files.ts";
 import * as tasks from "./tasks.ts";
 import * as taskService from "./task-service.ts";
 import { artifactResponse as taskArtifactResponse } from "./task-results.ts";
@@ -67,6 +68,7 @@ const NOTES_JS = join(dirname(import.meta.dir), "web", "dist", "notebook.js");
 // The in-card terminal (agent.launch: card): xterm.js, bundled the same way.
 const TERM_JS = join(dirname(import.meta.dir), "web", "dist", "term.js");
 const ANNOTATE_JS = join(dirname(import.meta.dir), "web", "dist", "annotate.js");
+const EDITOR_JS = join(dirname(import.meta.dir), "web", "dist", "editor.js");
 const TERM_CSS = join(dirname(import.meta.dir), "web", "dist", "term.css");
 // A project added from the board gets the kaizen note (what plain chat offers), as `kaizen init` writes it; a folder that cannot be written still adds.
 const notePointer = (dir: string) => { try { writePointer(dir, KNOWN_AGENTS.filter((a) => agentUsable(a.cmd)).map((a) => a.cmd)); } catch { /* the project still works */ } };
@@ -131,7 +133,7 @@ delete process.env.KAIZEN_DESKTOP_BUNDLED;
 // page newer than its server sends ops the server does not know ("unknown op").
 // So the pages are kept as they were at start, and read live (dev edits) only while
 // the installed version is still the one this board runs.
-const AT_START = new Map([PAGE, BOARD_JS, NOTES_PAGE, NOTES_JS, TERM_JS, TERM_CSS, VIDEO_PAGE, VIDEO_JS, ANNOTATE_JS, UI_CSS, POPUP_PAGE, POPUP_JS, BOOT_JS, ...Object.values(STYLES)].map((f) => [f, existsSync(f) ? readText(f) : null]));
+const AT_START = new Map([PAGE, BOARD_JS, NOTES_PAGE, NOTES_JS, TERM_JS, TERM_CSS, EDITOR_JS, VIDEO_PAGE, VIDEO_JS, ANNOTATE_JS, UI_CSS, POPUP_PAGE, POPUP_JS, BOOT_JS, ...Object.values(STYLES)].map((f) => [f, existsSync(f) ? readText(f) : null]));
 // `bun run dev` (cli/dev.ts) sets KAIZEN_DEV: every page file is read from disk on each request, and pages get a small
 // script that reloads them when the dev script has rebuilt the bundles (GET /__dev/stream, POST /__dev/reload).
 const DEV = process.env.KAIZEN_DEV === "1";
@@ -466,6 +468,16 @@ export async function web(repoDir: string, opts: Opts = {}) {
   };
   let usageCache: Usage[] = [];
   let usageAt = 0;
+  // What the Editor's routes need to accept a worktree folder: git's own list of the project's workspaces.
+  const edDeps: pf.WorktreeDeps = { listed: (project, fresh) => { if (fresh && workspacesAge(project) > 1000) forgetWorkspaces(project); return workspaces(project).map((w) => w.path); } };
+  // A terminal the Editor may type into: a live agent, the board's own agent shell or one of this project's run sessions.
+  const agentPty = (dir: string, key: string) => {
+    if (!ptyState(key)?.alive) return false;
+    const sh = shells.get(key);
+    if (sh) return sh.dir === dir && !!(sh.agent || (sh.pid && shellAgent(sh.pid, KNOWN_AGENTS.map((k) => k.cmd))));
+    return readSessions(dir).some((x) => x.key === key);
+  };
+
   const acctUsage = new Map<string, { at: number; usage: Usage | null }>();
   const acctLogin = new Map<string, { at: number; login: Login }>();
   let pending: ReturnType<typeof setTimeout> | null = null;
@@ -1164,6 +1176,13 @@ export async function web(repoDir: string, opts: Opts = {}) {
         if (srv.upgrade(req, { data: { key, detach: null } })) return undefined as unknown as Response;
         return bad("websocket expected", 426);
       }
+      // The code editor (CodeMirror), loaded the first time an Editor pane shows.
+      if (req.method === "GET" && path === "/editor.js") {
+        const body = served(EDITOR_JS);
+        if (body === null) return new Response(`${path} missing; run bun run build:web`, { status: 500 });
+        return new Response(body, { headers: { "content-type": "application/javascript; charset=utf-8", "cache-control": "no-store" } });
+      }
+
 
       if (req.method === "POST" && path === "/pty/history") {
         const refused = strict(req);
@@ -1684,35 +1703,60 @@ export async function web(repoDir: string, opts: Opts = {}) {
         return json({ dir, notes: listNotes(dir) });
       }
 
-      if (req.method === "GET" && (path === "/project-tree" || path === "/project-text")) {
+      if (req.method === "GET" && path === "/project-text") {
         const treeState = qdir() ?? state;
         if (!treeState || !states(true).includes(treeState) || treeState === join(home, ".kaizen")) return bad("choose a project", 404);
-        const rel = url.searchParams.get("path") ?? "";
-        const parts = rel ? rel.split("/") : [];
-        if (rel.includes("\\") || rel.startsWith("/") || /^[A-Za-z]:/.test(rel) || parts.some((part) => !part || part === "." || part === ".." || part.startsWith("."))) return bad("invalid path", 400);
-        const root = realpathSync(projectOf(treeState));
-        let file = root;
-        try {
-          for (const part of parts) {
-            file = join(file, part);
-            if (lstatSync(file).isSymbolicLink()) return bad("symlinks are unavailable", 403);
-          }
-          const actual = realpathSync(file);
-          if (actual !== root && !actual.startsWith(root + sep)) return bad("outside project", 403);
-          if (path === "/project-tree") {
-            if (!statSync(file).isDirectory()) return bad("not a folder", 400);
-            const skip = new Set(["node_modules", "dist", "build", "coverage", "target", "vendor", ".git", ".kaizen"]);
-            const entries = readdirSync(file, { withFileTypes: true }).filter((e) => !e.name.startsWith(".") && !skip.has(e.name) && !e.isSymbolicLink() && (e.isDirectory() || e.isFile())).sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name)).slice(0, 200).map((e) => ({ name: e.name, dir: e.isDirectory() }));
-            return json({ path: rel, entries });
-          }
-          const info = statSync(file);
-          if (!info.isFile() || info.size > 65536) return bad("file is unavailable or too large", 415);
-          const bytes = readFileSync(file);
-          if (bytes.includes(0)) return bad("binary file is unavailable", 415);
-          const content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-          if (url.searchParams.has("download")) return new Response(content, { headers: { "content-type": "text/plain; charset=utf-8", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(basename(file))}`, "x-content-type-options": "nosniff" } });
-          return json({ path: rel, content });
-        } catch { return bad("file not found", 404); }
+        const root = pf.rootOf(projectOf(treeState), "project", "", edDeps);
+        if (!root.ok) return bad(root.why, root.status);
+        const at = pf.resolveIn(root.root, url.searchParams.get("path") ?? "", false);
+        if (!at.ok) return bad(at.why, at.status);
+        const info = (() => { try { return statSync(at.file); } catch { return null; } })();
+        if (!info) return bad("file not found", 404);
+        if (!info.isFile() || info.size > 65536) return bad("file is unavailable or too large", 415);
+        const got = pf.readText(at.file);
+        if (!got.ok) return bad(got.why, got.status);
+        if (url.searchParams.has("download")) return new Response(got.content, { headers: { "content-type": "text/plain; charset=utf-8", "content-disposition": `attachment; filename*=UTF-8''${encodeURIComponent(basename(at.file))}`, "x-content-type-options": "nosniff" } });
+        return json({ path: url.searchParams.get("path") ?? "", content: got.content });
+      }
+
+      // The Editor's files. Every route names a known project (`dir`) and a root: the project folder, or the workspace folder
+      // `ws` when `root=worktree` (a git worktree of the project). Reads are open to the board's pages like /project-text; writes are strict().
+      if (path === "/project-tree" || path === "/project-file" || path === "/editor/tell") {
+        const post = req.method === "POST";
+        if (!(req.method === "GET" && path !== "/editor/tell") && !(post && path !== "/project-tree")) return bad("not found", 404);
+        let body: any = {};
+        if (post) {
+          const refused = strict(req);
+          if (refused) return refused;
+          try { body = await req.json(); } catch { return bad("json body expected"); }
+        }
+        const q = (k: string) => String(post ? (body[k] ?? "") : (url.searchParams.get(k) ?? ""));
+        const edState = post ? canonState(q("dir")) : (qdir() ?? state);
+        if (!edState || !states(true).includes(edState) || edState === join(home, ".kaizen")) return bad("choose a project", 404);
+        if (path === "/editor/tell") {
+          const key = q("key"), files = Array.isArray(body.files) ? body.files.filter((f: unknown) => typeof f === "string" && f && f.length < 300).slice(0, 12).map((f: string) => f.replace(/[\x00-\x1f\x7f`]/g, " ")) : [];
+          if (!key || !files.length) return bad("name an agent and the files", 400);
+          if (!agentPty(edState, key)) return bad("that agent is not open", 409);
+          submitPty(key, `I edited these files in the kaizen editor: ${files.join(", ")}. Re-read them before you change them.`);
+          return json({ ok: true, sent: files.length });
+        }
+        const root = pf.rootOf(projectOf(edState), q("root"), q("ws"), edDeps);
+        if (!root.ok) return bad(root.why, root.status);
+        const hidden = path === "/project-tree" && q("hidden") === "1";
+        const at = pf.resolveIn(root.root, q("path"), path === "/project-file" || hidden);
+        if (!at.ok) return bad(at.why, at.status);
+        if (path === "/project-tree") {
+          const entries = pf.listDir(at.file, hidden);
+          return Array.isArray(entries) ? json({ path: q("path"), entries, worktree: q("root") === "worktree" }) : bad(entries.why, entries.status);
+        }
+        if (!post) {
+          const got = pf.readText(at.file);
+          return got.ok ? json({ path: q("path"), content: got.content, hash: got.hash, crlf: got.crlf }) : bad(got.why, got.status);
+        }
+        if (typeof body.content !== "string" || typeof body.base !== "string") return bad("content and base expected", 400);
+        const saved = pf.saveText(at.file, body.content, body.base);
+        if (saved.ok) return json({ ok: true, hash: saved.hash });
+        return "conflict" in saved ? json({ conflict: true, content: saved.content, hash: saved.hash }, 409) : bad(saved.why, saved.status);
       }
 
       // What a note can link to on this project's board: runs, findings, backlog, tasks.

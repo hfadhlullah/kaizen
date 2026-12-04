@@ -14,6 +14,7 @@ const KIND = {
   note: "note",
   wait: "ai",
   history: "note",
+  editor: "pen",
 } as Record<string, string>;
 
 function Tab({ sc, on }: { sc: RvScreen; on: boolean }) {

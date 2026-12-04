@@ -101,6 +101,7 @@ const uses = (src: string) => (src.match(HAND_BUILT)?.length ?? 0) + (src.match(
 const BY_DESIGN: Record<string, [string, RegExp]> = {
   "term/term.ts": ["xterm engine: its toolbar, find box, reconnect strip and the phone key bar are hand-built (see EXEMPT); kept whole because its soft-keyboard behaviour (pointerdown + preventDefault) cannot be tested without a phone", /new Terminal\(|xterm/i],
   "annotate/annotate.ts": ["script injected into the previewed page, where no React exists", /addEventListener/],
+  "editor/editor.ts": ["CodeMirror engine of the Editor pane (its own bundle, dist/editor.js, no React): the view, the languages and the merge view", /EditorView/],
   "lib/notebook/engine.ts": ["CodeMirror editor engine", /EditorView/],
   "lib/notebook/engine-widgets.ts": ["CodeMirror widget DOM", /WidgetType/],
   "lib/notebook/engine-complete.ts": ["CodeMirror autocomplete source", /autocomplete|CompletionContext/i],

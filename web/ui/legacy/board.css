@@ -413,7 +413,7 @@ body.paged #context,body.paged #ctx-open{display:none!important}
 /* One set of panel metrics, read by the shared PanelFrame (components/shared/panel-frame.tsx) and by the run panel rules below. */
 :root{--panel-w:340px;--panel-strip:44px;--panel-pad-x:12px;--panel-head-top:6px;--panel-head-bot:8px;--panel-body-top:8px;--panel-body-bot:12px;--panel-foot-y:8px;--panel-foot-gap:6px}
 /* the run workspace (?view=run): a tabbed centre, and the card's panel docked right as an icon strip */
-#runv,#pnotes,#pnlist{display:none}.pstrip{display:contents}
+#runv,#pnotes,#pfiles,#pnlist{display:none}.pstrip{display:contents}
 body.runv .hdr,body.runv #board,body.runv .ftr,body.runv #terms,body.runv #home,body.runv #tasksv,body.runv .scrim,body.runv #context{display:none!important}
 body.runv .app{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr);margin-right:8px!important}body.runv #pfoot{min-width:0;flex-wrap:wrap}body.runv #pfoot .note{flex:1 1 100%;white-space:normal;min-width:0}
 body.runv #runv{grid-area:1/1;display:flex;flex-direction:column;min-width:0;min-height:0}
@@ -440,8 +440,8 @@ body.runv #pclose{display:none}
 body.runv .pstrip{grid-area:1/2/4/3;display:flex;flex-direction:column;align-items:center;padding-top:10px}body.runv #ptabs{display:flex;flex-direction:column;align-items:center;gap:2px;padding:0;border:0;overflow:visible}
 
 
-body.runv #pnotes{display:grid;place-items:center;width:32px;height:32px;margin:12px auto 0;border-radius:var(--r-s);color:var(--dim);position:relative}body.runv #pnotes::before{content:"";position:absolute;top:-7px;left:6px;right:6px;border-top:1px solid var(--line)}body.runv #ptabs:not(:has(button))+#pnotes{margin-top:0}body.runv #ptabs:not(:has(button))+#pnotes::before{display:none}
-body.runv #pnotes:hover,body.runv #panel.pn #pnotes{background:var(--hover);color:var(--ink)}body.runv #pnotes svg{width:17px;height:17px}
+body.runv #pnotes,body.runv #pfiles{display:grid;place-items:center;width:32px;height:32px;margin:12px auto 0;border-radius:var(--r-s);color:var(--dim);position:relative}body.runv #pnotes::before{content:"";position:absolute;top:-7px;left:6px;right:6px;border-top:1px solid var(--line)}body.runv #ptabs:not(:has(button))+#pnotes{margin-top:0}body.runv #ptabs:not(:has(button))+#pnotes::before{display:none}
+body.runv #pnotes:hover,body.runv #pfiles:hover,body.runv #panel.pn.pkn #pnotes,body.runv #panel.pn.pkf #pfiles{background:var(--hover);color:var(--ink)}body.runv #pnotes svg,body.runv #pfiles svg{width:17px;height:17px}body.runv #pfiles{margin-top:6px}body.runv #pfiles::before{display:none}
 body.runv #panel.pn #pbody,body.runv #panel.pn #pfoot{display:none}body.runv #panel.pn #pnlist{display:block;grid-area:2/1/4/2;overflow:auto;padding:12px 14px}
 #pnlist h3{margin:0 0 8px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}#pnlist .tf{display:flex;gap:8px;align-items:center;width:100%;text-align:left;padding:4px 6px;border-radius:var(--r-s);font-size:12.5px;color:var(--ink)}#pnlist button.tf:hover{background:var(--hover)}#pnlist .tf svg{width:14px;height:14px;color:var(--dim)}#pnlist .tree{padding-left:14px}#pnlist .dir{color:var(--dim)}
 /* A run tab: the agent terminal (or the stage file) fills the centre; the panel stays docked on the right (Run 3b). */

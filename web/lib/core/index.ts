@@ -10,6 +10,7 @@ export * from "./layers.ts";
 export * from "./notifier.ts";
 export * from "./store.ts";
 export * from "./term-handle.ts";
+export * from "./editor-handle.ts";
 export * from "./toast.ts";
 export * from "./use-phone.ts";
 export * from "./utils.ts";

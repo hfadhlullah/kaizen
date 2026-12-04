@@ -7,6 +7,7 @@ export * from "./run-actions.ts";
 export * from "./run-view-store.ts";
 export * from "./viewer.ts";
 export * from "./term-loader.ts";
+export * from "./editor-store.ts";
 export * from "./preview.ts";
 export * from "./doc.ts";
 export * from "./ws-tabs.ts";

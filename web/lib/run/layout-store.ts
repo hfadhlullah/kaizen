@@ -15,7 +15,8 @@ import {
   type Target,
 } from "./layout.ts";
 
-export type SavedTab = { id: string; kind: string; title: string; key?: string; note?: string; agent?: string };
+// An Editor tab also keeps its open files (paths), the one shown and its root: never the text.
+export type SavedTab = { id: string; kind: string; title: string; key?: string; note?: string; agent?: string; files?: string[]; active?: string; root?: "project" | "worktree" };
 // `seen`: the runs that already opened the Browser on their Preview, so a run does it once.
 export type Saved = {
   tabs: SavedTab[];
