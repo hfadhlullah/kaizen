@@ -50,7 +50,8 @@ export type Agent = { name: string; cmd: string; note?: string };
 // Each config.yml in the chain, project first: the first one that sets a key decides
 // it, so a project file that is silent about `agent` leaves the global one in force.
 const configTexts = (projectDir: string) =>
-  [join(projectDir, ".kaizen", "config.yml"), join(home, ".kaizen", "config.yml")].filter(existsSync).map(readText);
+  // KAIZEN_USER_HOME points the second file somewhere else: the tests use it so the person's own settings never reach them.
+  [join(projectDir, ".kaizen", "config.yml"), join(process.env.KAIZEN_USER_HOME || home, ".kaizen", "config.yml")].filter(existsSync).map(readText);
 
 // `want` is a per-run pick; without one, agent.default from the config chain. A
 // wanted tool that is not installed is swapped for the auto choice, and said so.

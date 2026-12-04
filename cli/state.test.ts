@@ -458,7 +458,7 @@ S.sessionLaunch(P, "codex", ["codex"], "/kaizen x", "x", "r1", undefined, true);
 out.tags.push(S.boardCards([st], Date.now()).find((c) => c.id === "r1")?.tags);
 console.log(JSON.stringify(out));`;
   try {
-    const p = Bun.spawnSync(["bun", "-e", script], { cwd: home, env: { ...process.env, HOME: home, PATH: bin + ":" + dirname(process.execPath), DISPLAY: "", WAYLAND_DISPLAY: "", TERMINAL: "", TMUX: "", HERDR_ENV: "" } });
+    const p = Bun.spawnSync(["bun", "-e", script], { cwd: home, env: { ...process.env, HOME: home, KAIZEN_USER_HOME: "", PATH: bin + ":" + dirname(process.execPath), DISPLAY: "", WAYLAND_DISPLAY: "", TERMINAL: "", TMUX: "", HERDR_ENV: "" } });
     if (p.exitCode !== 0) throw new Error(p.stderr.toString());
     expect(JSON.parse(p.stdout.toString())).toEqual({
       // A project config.yml with no agent block leaves the global one in force.
