@@ -8,7 +8,7 @@ import {
   highlightSpecialChars, keymap, lineNumbers, rectangularSelection,
 } from "@codemirror/view";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { cursorCharLeft, cursorCharRight, cursorLineDown, cursorLineUp, defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { HighlightStyle, bracketMatching, foldGutter, foldKeymap, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { closeBrackets, closeBracketsKeymap, autocompletion, completeAnyWord, completionKeymap } from "@codemirror/autocomplete";
 import { highlightSelectionMatches, openSearchPanel, search, searchKeymap } from "@codemirror/search";
@@ -192,6 +192,14 @@ const open = (el: HTMLElement, o: EditorOpen): EditorHandle => {
     },
     destroy() { view.destroy(); server?.release(); },
     lines: () => view.state.doc.lines,
+    move: (d) => void { left: cursorCharLeft, right: cursorCharRight, up: cursorLineUp, down: cursorLineDown }[d](view),
+    type(text) {
+      // through the input handlers first, so closeBrackets pairs a typed ( as a keyboard would
+      const { from, to } = view.state.selection.main,
+        plain = () => view.state.update({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, userEvent: "input.type", scrollIntoView: true });
+      if (!view.state.facet(EditorView.inputHandler).some((h) => h(view, from, to, text, plain))) view.dispatch(plain());
+    },
+    key: (name) => void view.contentDOM.dispatchEvent(new KeyboardEvent("keydown", { key: name, code: name, bubbles: true, cancelable: true })),
   };
 };
 

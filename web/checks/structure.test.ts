@@ -111,6 +111,7 @@ const BY_DESIGN: Record<string, [string, RegExp]> = {
   "lib/dictation/engine.ts": ["microphone, Whisper worker and recording session", /getUserMedia|Worker/],
   "lib/task/zoom.ts": ["pinch and wheel zoom gesture", /wheel|touch|pointer/],
   "lib/phone/sheet-swipe.ts": ["phone sheet swipe gesture", /touch|pointer/],
+  "lib/phone/space-drag.ts": ["hold-Space-and-slide cursor gesture on the phone key bars", /pointer/],
   "lib/icebox/use-row-swipe.ts": ["icebox row swipe gesture", /touch|pointer/],
   "lib/rail/use-rank-drag.ts": ["rank drag gesture", /pointer/],
   "lib/home/use-float-drag.ts": ["floating Home window drag gesture", /pointer/],

@@ -51,7 +51,7 @@ function Tab({ sc, on, next }: { sc: RvScreen; on: boolean; next?: string }) {
         else run.act.drop(sc.id);
       }}
       className={cn(
-        "group/tab flex h-auto min-w-35 max-w-60 items-center gap-2 pl-3 pr-2 text-muted-foreground hover:bg-muted hover:text-foreground max-[640px]:min-w-0 max-[640px]:gap-1.5 max-[640px]:pl-2.5 max-[640px]:pr-0.5 max-[640px]:text-sm max-[640px]:hover:bg-transparent",
+        "group/tab flex h-auto min-w-35 max-w-60 items-center gap-2 pl-3 pr-2 text-muted-foreground hover:bg-muted hover:text-foreground max-[640px]:min-w-0 max-[640px]:max-w-[min(15rem,60vw)] max-[640px]:shrink-0 max-[640px]:gap-1.5 max-[640px]:pl-2.5 max-[640px]:pr-0.5 max-[640px]:text-sm max-[640px]:hover:bg-transparent",
         on && "text-strong shadow-[inset_0_-2px_var(--ink-hi)] hover:text-strong",
         over === "in" && "bg-muted shadow-[inset_0_-2px_0_var(--accent)]",
         over === "before" && "shadow-[inset_3px_0_0_var(--accent)]",
@@ -69,7 +69,7 @@ function Tab({ sc, on, next }: { sc: RvScreen; on: boolean; next?: string }) {
           name={first.agent && MARKS.includes(first.agent) ? first.agent : (KIND[first.kind] ?? "ai")}
           className="size-(--ico) shrink-0"
         />
-        <span className="min-w-0 flex-1 truncate max-[640px]:max-w-27.5 max-[640px]:flex-none">{sc.title}</span>
+        <span className="min-w-0 flex-1 truncate">{sc.title}</span>
       </button>
       <button
         type="button"

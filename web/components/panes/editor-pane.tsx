@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ask, cn, toast, type EditorHandle, type MergeHandle } from "@lib/core";
+import { ask, cn, toast, usePhone, type EditorHandle, type MergeHandle } from "@lib/core";
 import { EMPTY_PANE, chip, editorLoad, type Cmd, fileLeaf, fileUri, isCrlf, lspUrl, pathOfUri, rootUri, shouldAskTell, useIsWorktree, type EdFile, type Root } from "@lib/editor";
 import {
   closeIn, compareFile, doFileOp, installLsp, fetchLsp, gotoAt, loadFile, lspKey, noteUsed, openIn, paneKey, paneOf, patchIn, recheck, restartLsp, saveFile, savers, setLsp, setPref, setRoot, showFile, takeGoto, usePrefs,
   tellAgent, tellDone, typed, useEditor, useRunView,
 } from "@lib/run";
 import { Button, Icon } from "@web/ui";
+import { EditorKeys } from "./editor-keys.tsx";
 import { EditorPalette } from "./editor-palette.tsx";
 import { EditorSearch } from "./editor-search.tsx";
 import { ProjectFiles } from "./project-files.tsx";
@@ -259,6 +260,7 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
     [search, setSearch] = useState<{ open: boolean; seed: string }>({ open: false, seed: "" }),
     vim = usePrefs((s) => s.vim),
     minimap = usePrefs((s) => s.minimap),
+    phone = usePhone(),
     engine = () => (active ? engines.get(k + "|" + active.path)?.() ?? null : null);
   // Ctrl/Cmd+P files, +Shift+P commands, +G a line, +Shift+F the project: caught before the view sees them (the browser would print).
   const onKeys = (e: React.KeyboardEvent) => {
@@ -318,7 +320,7 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
   const ask4 = !!tell && !!agent && shouldAskTell({ saved: tell.saved, typedAt: tell.typedAt, now, agent: true, asked: tell.asked, dirty });
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col" onPointerDown={() => noteUsed(wsk, id)} onFocus={() => noteUsed(wsk, id)} onKeyDownCapture={onKeys}>
+    <div className="edpane relative flex min-h-0 flex-1 flex-col" onPointerDown={() => noteUsed(wsk, id)} onFocus={() => noteUsed(wsk, id)} onKeyDownCapture={onKeys}>
       <div className="flex h-8 shrink-0 items-stretch border-b border-border text-sm">
         <div role="tablist" className="flex min-w-0 flex-1 overflow-x-auto">
           {pane.files.map((f) => (
@@ -395,6 +397,7 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
       </div>
       {search.open && w && <EditorSearch wsk={wsk} id={id} w={w} root={pane.root} seed={search.seed} onClose={() => setSearch({ open: false, seed: "" })} />}
       </div>
+      {phone && active && !active.conflict && <EditorKeys engine={engine} />}
       {w && (
         <EditorPalette
           open={box.open}

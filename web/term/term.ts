@@ -10,6 +10,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { fontRead, fontSet, fontStep } from "../lib/terminal/term-font.ts";
 import { imageFiles, pathsText } from "./term-paste.ts";
+import { bindSpaceDrag, type CaretDir } from "../lib/phone/space-drag.ts";
 
 // Orca's defaults (its "Ghostty Default Style Dark" and "Builtin Tango Light"): a terminal's ANSI
 // palette is content, not board chrome, so these hex values are the one exception to design.md's
@@ -379,7 +380,20 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void
     attach.title = "Attach a file";
     attach.addEventListener("pointerdown", (e) => e.preventDefault()); // keep the keyboard up
     attach.onclick = () => picker.click();
-    form.append(msg, attach, rawKeyboard);
+    // Space beside the message box, shown while it is being typed in: hold and slide moves its caret, a tap types a space.
+    const caretSpace = key("␣", () => {}, false);
+    caretSpace.className = "rawkeyboard cspace";
+    caretSpace.setAttribute("aria-label", "Space: hold and slide to move the cursor");
+    caretSpace.title = "Space (hold and slide to move the cursor)";
+    bindSpaceDrag(caretSpace, {
+      onTap: () => { const a = msg.selectionStart ?? msg.value.length; msg.setRangeText(" ", a, msg.selectionEnd ?? a, "end"); },
+      onStep: (d) => {
+        const n = msg.value.length, at = msg.selectionEnd ?? n,
+          to = d === "up" ? 0 : d === "down" ? n : Math.min(n, Math.max(0, at + (d === "right" ? 1 : -1)));
+        msg.setSelectionRange(to, to);
+      },
+    });
+    form.append(msg, caretSpace, attach, rawKeyboard);
     msg.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); form.requestSubmit(); }
     });
@@ -437,6 +451,14 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void
     const enter = add(primary, "↵", "\r", "1 / 8 / span 2 / 9");
     enter.setAttribute("aria-label", "Enter");
     enter.className = "enter";
+    // A wide Space under the keys: a tap types a space; hold and slide sends arrows, so the agent's input line's cursor moves.
+    const space = key("Space · hold and slide", () => {}, false);
+    space.className = "space";
+    space.style.gridArea = "3 / 1 / 4 / 9";
+    space.setAttribute("aria-label", "Space: hold and slide to move the cursor");
+    const ARROW: Record<CaretDir, string> = { up: "A", down: "B", right: "C", left: "D" };
+    bindSpaceDrag(space, { onTap: () => press(" "), onStep: (d) => send({ t: "i", d: arrow(ARROW[d])() }) });
+    primary.append(space);
     const navigation = group("navigation");
     for (const [label, value] of [["Home", "\x1b[H"], ["End", "\x1b[F"], ["PgUp", "\x1b[5~"], ["PgDn", "\x1b[6~"], ["Ins", "\x1b[2~"], ["Del", "\x1b[3~"]]) add(navigation, label, value);
     navigation.append(key("Paste", () => { void paste(); }), key("File", () => picker.click()));

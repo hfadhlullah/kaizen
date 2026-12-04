@@ -31,6 +31,9 @@ export type EditorHandle = {
   goto(line: number, col?: number): void; // put the cursor there and scroll it into the middle
   lines(): number;
   format(): boolean; // ask the language server to format the file (false when there is none or it declined)
+  move(dir: "left" | "right" | "up" | "down"): void; // one cursor step, as the arrow key would (the phone key row's Space slide)
+  type(text: string): void; // insert at the cursor, as typing it would (the phone key row)
+  key(name: "Tab" | "Escape"): void; // press the key in the view, so vim and the indent keymap see it
   destroy(): void;
 };
 export type MergeOpen = { mine: string; theirs: string; name: string; crlf: boolean };

@@ -1,5 +1,5 @@
 // iOS keeps the layout viewport tall when the soft keyboard covers it. Fit the app
-// to the visual viewport while a terminal/composer owns focus, including raw xterm input.
+// to the visual viewport while a terminal/composer or the Editor (with its phone key row) owns focus, including raw xterm input.
 let users = 0;
 let detach = () => {};
 export function keyboardViewport(height: number, offsetTop: number, fullHeight: number, scale: number, focused: boolean) {
@@ -17,7 +17,7 @@ export function trackTerminalViewport() {
     };
     const update = () => {
       const active = document.activeElement;
-      const focused = active instanceof HTMLElement && !!active.closest(".term, .termkeys");
+      const focused = active instanceof HTMLElement && !!active.closest(".term, .termkeys, .edpane");
       const viewport = vv && matchMedia("(max-width:640px)").matches
         ? keyboardViewport(vv.height, vv.offsetTop, window.innerHeight, vv.scale, focused)
         : null;
