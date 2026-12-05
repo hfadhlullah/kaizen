@@ -55,7 +55,7 @@ Porting the workflow to Codex or Antigravity is covered in [`adapters.md`](adapt
 | "put this in the icebox" (any words) | Not a run: write the text to a temporary file with your file tool (first line the item, the rest notes), then `kaizen icebox add --file <path>`, adding `--kind client\|finding\|people` and `--collection <name>` or `--client <name>` when the user made them clear. Never put the text on the command line |
 | `/kaizen docs` | Write this project's documentation into the notebook as a vault agents read first, or bring it up to date |
 | `/kaizen docs lint` | Run the read-only `kaizen docs lint` CLI command; report broken links, missing sources and stale notes |
-| `/kaizen concept [number] <brief>` | Make concepts for an app, game, art or graphics as prototypes built in the locked stack, get one approved before any build, and export it to `design/concept/<name>/` for later runs to build from |
+| `/kaizen concept [number] <brief>` | Make concepts for an app, game, art, graphics, video or deck as prototypes built in the locked stack, get one approved before any build, and export it to `design/concept/<name>/` for later runs to build from |
 | `/kaizen roadmap [next [name] \| run [name]]` | List roadmaps, start or resume the next phase, or run the remaining phases back to back |
 | `/kaizen approve` | Approve whatever the current run is waiting on |
 | `/kaizen reject <reason>` | Reject it; the reason is fed back to the stage that produced it |

@@ -36,6 +36,7 @@ nominal fps. Footage with someone else's account or comments in it: blur those a
 `work/censored.mp4`, which `render_cut.py` uses in place of `raw/`.
 
 ## 3. Style
+An approved video concept (`design/concept/*/concept.json` with `"kind": "video"`) has chosen the preset and its overrides already: use them, and skip the rest of this step.
 - **Existing preset:** pick from the list `make_tiktok.py` prints, or the bundled ones: `tiktok-mystery`
   (dark, investigative), `tiktok-cheerful` (bright, playful), `tiktok-scam-alert` (fraud warnings),
   `educational-warning` (bright, for health and consumer warnings), `tiktok-explainer` (dark editor look, the
@@ -50,6 +51,7 @@ nominal fps. Footage with someone else's account or comments in it: blur those a
   with ffmpeg scene detection (`select='gt(scene,0.3)',showinfo`), and a contact sheet of frames every 2–3 s.
 
 ## 4. Config
+With an approved video concept, the hook and beats come from its treatment; anchor them to the spoken words as below.
 Write `videos/<name>/config.json` modeled on `examples/config.json`. Hook, beats and reactions anchor to
 spoken words: the first word starting with `word`, at or after `after` seconds of the cut. Set `"preset"`
 to the style's folder name and `"music"` to a file name in `assets/music/` without `.mp3`.
@@ -107,7 +109,7 @@ Read before producing: [`references/production.md`](references/production.md) (p
 1. **Voice.** `ELEVENLABS_API_KEY` set: ElevenLabs (paid plan for commercial use; pick a native speaker of the language). Otherwise free edge-tts (`"voiceProvider": "edge"`, `edgeVoice`), no emotion control, draft quality. Or the user records the narration.
 2. **Intake.** Put material in `videos/<name>/inputs/` (`photos/`, `screens/`, `footage/`, `logo*.png`, a deck `.pptx`/`.pdf`, `brief.md`), run `python3 $S/intake.py videos/<name>`. Photos are cropped to both shapes; read the deck text, brief and slides before writing. No photos: source candid ones; no screenshots: ask (product beats need the real product); no story: propose one.
 3. **Brief, one round with options.** Purpose and where it plays, **shape (9:16 or 16:9)**, style, length, language, voice, music mood, brand, CTA (never invent URLs or contacts), claims the user can back up.
-4. **Treatment, approved before generating.** A beat table (time, picture, narration + emotion tag, on-screen text, sfx) and the script as continuous prose, written as a told story (`script.md`). Approval is revision 0.
+4. **Treatment, approved before generating.** A beat table (time, picture, narration + emotion tag, on-screen text, sfx) and the script as continuous prose, written as a told story (`script.md`). Approval is revision 0. An approved video concept (`design/concept/*/concept.json` with `"kind": "video"`, made with `kaizen-concept`'s video pack) is this treatment already approved: start from it, with its preset and style frames.
 5. **Produce.** Write `film.json` and `lines.json`; `python3 $S/vo.py videos/<name>` (only some lines: `vo.py <dir> "" v04,v07`); music `$S/music.sh videos/<name> "Track"` or `"music": "<bundled>"`; QR `python3 -c "import qrcode; qrcode.make('<url>').save('videos/<name>/qr.png')"`.
 6. **Build and look.** `python3 $S/make_film.py videos/<name>` writes `videos/<name>/film/`, carves the music around the voice and runs `hyperframes check`. `$S/still.sh videos/<name> 3 12 30` writes PNGs; look for clipped text, overlaps, captions over content; delete `film/check/` after.
 7. **Render.** `python3 $S/make_film.py videos/<name> --render` (or `$S/master.sh videos/<name> [lufs] [thumb-second]` after a build) writes `output/<name>/<preset>/<name>.mp4`, `.srt`, `-thumb.jpg`, `CREDITS.txt`; two-pass loudness (-14 social / -16 presentation, default from the style). Earlier versions go to `previous/`. Tell the user what a human must do: listen once for pronunciation and the mix.

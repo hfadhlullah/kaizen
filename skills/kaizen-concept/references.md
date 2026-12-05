@@ -26,6 +26,8 @@ the kind, the product type and the mood from SKILL.md:
    | Game | a well-known game in the same genre on the same device, as play footage or screenshots |
    | Art | works in the locked medium at the locked format |
    | Graphics | marks, posters or posts in the same category, shown at the smallest placement too |
+   | Video | `kaizen-video`'s bundled presets that fit (each has a `README.md` describing its look) and real videos in the same category on the same platform |
+   | Deck | `kaizen-deck`'s `examples/` and real decks in the same category |
 
 4. **Built-in themes (apps):** 2 or 3 from `themes/`, dealt as below. With a kit, a theme is a starting point for the kit's theme variables, not a stylesheet of its own. When the user's brand or mood needs a colour or type starting point no theme gives, add one palette and one pairing from `palettes.md` as a tile of their own.
 
@@ -58,7 +60,9 @@ when it exists). If the user named a theme, it is one of the three.
 - Take the first screen, and one lower screen that shows the product's main working
   view or main section. Save as `.preview/references/<n>-<slug>-1.png` and `-2.png`.
 - For a game, capture a frame of play, not the store page. For art and graphics, capture
-  the work itself, cropped to it, at a size where its detail shows.
+  the work itself, cropped to it, at a size where its detail shows. For a video, capture
+  3 frames (the hook, the middle, the end) at its shape. For a deck, capture the opening and
+  one middle slide.
 - Dismiss a cookie banner by clicking its own button when there is one. When a page
   blocks headless browsers, needs a login, or shows only a wall, write that down and
   take another reference. Never draw or fake a screenshot.

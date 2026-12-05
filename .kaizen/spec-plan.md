@@ -186,7 +186,8 @@ The others become child cards at the approval (see *Child cards* in `spec-main.m
 for `design/concept/*/concept.json` with `"status": "approved"` in the material (the
 `kaizen-concept` skill writes it at approval; at most one is approved per `kind`, older
 ones say `superseded`). This rule is about the app concept, `"kind": "app"`. An approved
-concept of another kind binds differently: a `game` concept binds `kaizen-game`'s GDD; an
+concept of another kind binds differently: a `game` concept binds `kaizen-game`'s GDD, a `video`
+concept binds `kaizen-video`'s treatment, a `deck` concept binds `kaizen-deck`'s outline; an
 `art` or `graphics` concept is the style guide or brand kit a UI run follows where it uses
 those assets (the logo, the illustrations, the colours), named in the Framing, with no
 screen mapping and no theme diff. Found an approved app concept, and the run changes

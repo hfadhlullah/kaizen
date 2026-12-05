@@ -19,6 +19,9 @@ Run `scripts/check.sh` first on a new machine.
 
 1. **Brainstorm first.** Propose 2–3 story concepts + an outline (one line per slide) and
    ask: audience, language, data available, photos, the CTA. Build only after the outline is agreed.
+   When the person wants to see real options first, use `kaizen-concept` with its deck pack
+   instead. When an approved deck concept exists (`design/concept/*/concept.json` with
+   `"kind": "deck"`), skip this step: start at step 2 from its outline, key slides and brand options.
 2. **Deck folder:** `~/.kaizen/decks/<slug>/` — everything a deck needs and produces lives there
    (never in the user's project folders). Shared dependencies live once in `~/.kaizen/decks/`:
    `node_modules` (pptxgenjs, resolved upward by Node) and `.venv` (Pillow, defusedxml, lxml,

@@ -1,6 +1,6 @@
 ---
 name: kaizen-concept
-description: Concept-first stage for a new app, website, game, artwork or graphic design. Locks what the real thing will be built with (for an app, its UI kit such as shadcn, Ionic or Material), then produces as many truly different concepts as the user asks for (default 3) as clickable or playable prototypes on one review page, gets one approved, and exports it as the code and design every later build starts from. Use when the user plans a new app, website, SaaS, digital product, browser game, illustration, logo, brand, poster or social set and wants concepts, variations, directions, or a mockup first, or says "konsep dulu", "bikin variasi", "jangan langsung bikin", "mau lihat opsi dulu". Also use inside a kaizen run for a new product, after discovery and before the plan approval. Skip for a change to an existing product with an established design, a small UI tweak, or when the user has already approved a concept.
+description: Concept-first stage for a new app, website, game, artwork, graphic design, video or deck. Locks what the real thing will be built with (for an app, its UI kit such as shadcn, Ionic or Material), then produces as many truly different concepts as the user asks for (default 3) as clickable or playable prototypes on one review page, gets one approved, and exports it as the code and design every later build starts from. Use when the user plans a new app, website, SaaS, digital product, browser game, illustration, logo, brand, poster, social set, promo or explainer video, or pitch deck and wants concepts, variations, directions, or a mockup first, or says "konsep dulu", "bikin variasi", "jangan langsung bikin", "mau lihat opsi dulu". Also use inside a kaizen run for a new product, after discovery and before the plan approval. Skip for a change to an existing product with an established design, a small UI tweak, or when the user has already approved a concept.
 ---
 
 # Kaizen Concept
@@ -19,7 +19,7 @@ Some steps have their own file beside this one. Read it at that step, not before
 
 | Step | Read |
 |---|---|
-| 2. Interview, after the kind is known | `kinds/<kind>.md`, the pack for this kind (`app`, `game`, `art`, `graphics`). It holds the lock and every rule particular to the kind, and it is read again at steps 5, 6 and 10 |
+| 2. Interview, after the kind is known | `kinds/<kind>.md`, the pack for this kind (`app`, `game`, `art`, `graphics`, `video`, `deck`). It holds the lock and every rule particular to the kind, and it is read again at steps 5, 6 and 10 |
 | 2. Interview | `outside-skills.md`: which installed design skills this job uses |
 | 3. Gather references, 4. Pick | `references.md`, `themes/` for the built-in themes, `palettes.md` |
 | 5. Propose | `page-anatomy.md` (structure by the visitor's job), `copy.md` (fact sheet, voice) |
@@ -38,6 +38,8 @@ under `kinds/`, read once the kind is known:
 | Game (browser) | `kinds/game.md` | Renderer, input and device | A playable greybox of the core loop plus a key art frame |
 | Art: illustration, painting, cover, 3D, pixel art | `kinds/art.md` | Medium and output | Thumbnails, then one finished piece per concept |
 | Graphics: logo, brand, poster, social, packaging | `kinds/graphics.md` | Placements and format | The design in its real places, plus a variant set |
+| Video: promo, explainer, TikTok, Reel, Short, film | `kinds/video.md` | Start, shape, length and engine (`kaizen-video`) | A treatment plus style frames, and a short teaser when asked |
+| Deck: pitch, sales or product deck | `kinds/deck.md` | Format, brand and audience (`kaizen-deck`) | An outline plus the key slides at real size |
 
 Each pack has the same six parts: *Lock*, *Concepts differ on*, *The prototype is*,
 *Checks*, *Slop for this kind*, *Hand off*. A request that is two kinds, such as an app
@@ -123,7 +125,7 @@ Ask only what the material leaves open, each with options and a recommendation. 
 order matters, since each answer narrows the next. The first two come first, in their own
 round, because the rest is phrased by them:
 
-1. **Kind:** app, game, art or graphics (*Kinds and packs* above). Skip when the brief makes it plain, and state it. Then read `kinds/<kind>.md`.
+1. **Kind:** app, game, art, graphics, video or deck (*Kinds and packs* above). Skip when the brief makes it plain, and state it. Then read `kinds/<kind>.md`.
 2. **The lock:** the pack's question, with the pack's options and a recommendation. For an app, the UI kit. Skip when the material already shows it, and state it.
 
 Then the rest, in one round, phrased for the kind and the lock:
@@ -224,7 +226,7 @@ Step 6 has three parts: **6a** build the first screen, **6b** the first-screen r
 
 **First screen first.** Build each concept's first screen alone (the hero of a
 landing page, the main screen of an app, the first playable moment of a game, the main
-piece of a graphic or art set), capture it, and have a fresh subagent review it as
+piece of a graphic or art set, the hook frame of a video, the opening slide of a deck), capture it, and have a fresh subagent review it as
 *First-screen review* in `slop-check.md` says, before building anything else. A
 weak first screen fixed now costs a few lines; found at step 7 it costs a rebuild.
 No other screen of that concept exists until this review has answered, and the report
@@ -268,7 +270,7 @@ browser's back button works:
   - A back link to the menu
   - Name and one-line promise
   - Three short rows: for whom, signature mechanic, risk. Add main proof and market gap for B2B.
-  - A live preview in the frame the pack names (the platform's frame for an app, a device frame with Play for a game, the piece in its place for art and graphics), plus a full-screen button ("Coba layar penuh")
+  - A live preview in the frame the pack names (the platform's frame for an app, a device frame with Play for a game, the piece in its place for art and graphics, a phone or player frame with the treatment for a video, the slides at slide size with the outline for a deck), plus a full-screen button ("Coba layar penuh")
   - Approve, needs revision and not a fit buttons ("Setuju", "Perlu revisi", "Tidak cocok"), a name field remembered once entered, a comment box, and a send button
   - Results with counts and names, for example "Setuju 3: Dede, Devi, Hidayatul", then each comment with its name and vote
   - Status chip only when concepts differ in status, such as *Dipilih* or *Tidak dilanjutkan*, and after a revision a short "what is new in this version" list

@@ -6,8 +6,8 @@ checks every prototype before the user sees anything. The agent that built a con
 is its weakest reviewer: it remembers what it meant, not what it made.
 
 Rules are tagged by where they apply: `[all]`, `[app]` (app, tool and dashboard
-screens), `[landing]` (marketing pages), and for the other packs `[game]`, `[art]` and
-`[graphics]` (*Per kind* below). A rule is applied only to the kinds its tag names: a
+screens), `[landing]` (marketing pages), and for the other packs `[game]`, `[art]`,
+`[graphics]`, `[video]` and `[deck]` (*Per kind* below). A rule is applied only to the kinds its tag names: a
 landing-page rule is never applied to an app screen, and an `[app]` rule never to a
 poster. The sources of the UX rules are in `ux-rules.md` (ids such as A3 or U15).
 
@@ -160,6 +160,18 @@ four most common:
 - `[graphics]` Floor: print files without bleed and safe area, or CMYK values guessed from RGB.
 - `[graphics]` Reflex: a template mark (initials in a circle, a swoosh, a generic leaf, a gradient on everything).
 - `[graphics]` Reflex: a mockup that flatters a weak design: heavy shadows, blur or a dramatic scene hiding the mark.
+
+**Video**
+- `[video]` Floor: a hook that takes longer than 3 seconds to say or show the point; an opening on a logo or a greeting.
+- `[video]` Floor: captions or titles under the platform's buttons and caption bars, or too small to read on a phone.
+- `[video]` Reflex: a stock-footage montage under a generic voice-over that would fit any product.
+- `[video]` Reflex: every word of the captions popping with emoji, or a music bed that drowns the voice.
+
+**Deck**
+- `[deck]` Floor: a number, logo or quote with no source the person can show.
+- `[deck]` Floor: a wall of bullets: more than one idea on a slide.
+- `[deck]` Reflex: an agenda slide, a "thank you" slide, or stock photos of handshakes and people pointing at screens.
+- `[deck]` Reflex: every slide in the same layout, so the reveal does not land.
 
 ## Finish
 

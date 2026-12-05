@@ -44,6 +44,8 @@ HTML or source for evidence. Check only the screens the main flow uses.
 | Game | 1, 2 read for play (can a new player find the goal, recover from a mistake, see the result), 4 with a first-time player, 5, 6 |
 | Art | 1 and 5 and 6. Instead of 2 to 4: does the piece read at its smallest size, and does the eye land where the concept card says |
 | Graphics | 1 and 5 and 6, plus 3 for a poster or post with text. Instead of 2 and 4: does it read at the smallest placement, in one colour, and in every place shown |
+| Video | 1, 3 for the on-screen text, 5, 6. Instead of 2 and 4: does the hook land in 3 seconds, and does a viewer with the sound off still follow it |
+| Deck | 1, 3 per slide, 4 with the deck's audience, 5, 6. Instead of 2: does each slide hold one idea, and does the reveal land |
 
 The score table covers only the sections that apply; say which were left out.
 
