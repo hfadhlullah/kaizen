@@ -93,7 +93,7 @@ tells you what it concluded, so you correct a sentence instead of filling in a f
 | `/kaizen <request>` | Start a run |
 | `/kaizen-plan <request>` | Plan only — stop before anything is built |
 | `/kaizen-auto <request>` | No approval stops; report at the end |
-| `/kaizen-concept [number] <brief>` | New product: make concepts as clickable prototypes (default 3) and approve one before any build |
+| `/kaizen-concept [number] <brief>` | New product, or a new feature in an existing app: make concepts as clickable prototypes (default 3) and approve one before any build |
 | `/kaizen-lite <request>` | Every stage in this session — cheap, and the reviewer has seen the work unless `review.executor` is `subagent` |
 | `/kaizen-full <request>` | Every stage its own cold agent — the independent review |
 | `/kaizen-review [target]` | Review something that already exists |
@@ -887,7 +887,7 @@ Landing rebases the branch onto its base first, in every land path: a conflict o
 
 This repo's own values live in `.kaizen/config.yml`, which is not committed.
 
-**Concepts.** Say you want a design or concept first, or run `/kaizen concept [number] <brief>`, and kaizen makes that many truly different clickable prototypes on one review page, with votes. Nothing real is built until you approve one. First it shows you 4 to 8 real references that fit your product (products in the same category, shadcn blocks, your own links and its 24 built-in themes) and you pick what you like and what to avoid; each concept is built on your picks, and an agent that did not build it checks each first screen and then every prototype for generic AI-made looks before you see it. When you have Hallmark, Taste, Impeccable or Emil Kowalski's design skills installed, it asks which of them to use for the job. For a new product it runs inside the plan, and a roadmap's phases build on the chosen concept.
+**Concepts.** Say you want a design or concept first, or run `/kaizen concept [number] <brief>`, and kaizen makes that many truly different clickable prototypes on one review page, with votes. Nothing real is built until you approve one. First it shows you 4 to 8 real references that fit your product (real products in the same category shown by their actual screens, your own links, and at most one of its 24 built-in themes) and you pick what you like and what to avoid; each concept is built on your picks, and an agent that did not build it checks each first screen and then every prototype for generic AI-made looks before you see it. When you have Hallmark, Taste, Impeccable or Emil Kowalski's design skills installed, it asks which of them to use for the job. For a new product it runs inside the plan, and a roadmap's phases build on the chosen concept. For a new feature in an app you already have, it keeps the app's look and makes the concepts UX options for the feature: where it lives, its flow and how it works.
 
 **Roadmaps.** A project too big for one run, of any kind, can become a roadmap: an app, a book, a house move. One run stays the default, and the planner only proposes a split, which you can refuse at the plan approval. An approved roadmap lives in `.kaizen/roadmaps/<name>.md` with its phases, status and decisions, and each phase is a normal run. `/kaizen roadmap` lists them, `/kaizen roadmap next [name]` starts or resumes the next phase, and `/kaizen roadmap run [name]` runs the rest back to back, stopping at an open finding or question. Nothing starts by itself.
 

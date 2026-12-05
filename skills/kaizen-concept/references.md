@@ -28,6 +28,10 @@ user learns the most from things that exist, each one showing a different idea.
 
 3. **One built-in theme (apps), at most:** one tile from `themes/`, dealt as below, rendered with the product's own words. With a kit, a theme is a starting point for the kit's theme variables, not a stylesheet of its own. When the user's brand or mood needs a colour or type starting point no theme gives, show one palette and one pairing from `palettes.md` in that tile instead.
 
+**Feature mode** (`SKILL.md`, *Feature mode*): every tile is a product that solves the same
+feature, each a different way of doing it, shown as its real screens; no theme tile, since
+the app's look is set.
+
 **The lock is not a reference.** The user chose the kit at step 2, so its plain look
 (shadcn blocks, the kit's own templates, the platform guide) is never a tile to like or
 avoid. The builder and the slop check still know it as the ordinary version a concept must

@@ -64,7 +64,12 @@ or it has a `## Concept`, and that concept's `concept.json` says `"kind": "app"`
 check, beside plan conformance: **concept conformance**. A concept of another kind is
 checked only as the plan's own gate items say.
 
-- Diff the product's theme file against the one in `design/concept/<name>/` (the `theme`
+- For a feature concept (`"scope": "feature"`): `<name>` in the compare command below is
+  the feature's folder, whose `screens/` holds only the feature's screens and changed entry
+  points. The theme is diffed against the app concept's theme file when the run also
+  builds on an app concept, otherwise against the theme as it was before the run (`git
+  show <base_sha or the run's first parent>:<theme path>`): a feature run changes no token.
+- Otherwise, diff the product's theme file against the one in `design/concept/<name>/` (the `theme`
   path in `concept.json`). A token that differs is a finding unless `02-approval.md` holds
   an approved `deviation:` for it.
 - Except for a native lock, run, from the project root, `kaizen compare

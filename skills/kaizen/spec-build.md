@@ -161,6 +161,11 @@ concept <name>` or the plan has a `## Concept`, and that concept's `concept.json
 For a native lock, where the concept is an HTML imitation, the theme values and layout are
 followed and the screens are redrawn in the native toolkit; say so in `03-impl.md`.
 
+For a feature concept (`"scope": "feature"`), the app's theme file and components are
+already the product's: do not copy them over it. Copy only the components the feature
+concept added, start the feature's screens and the changed entry points from its `src/`,
+and leave every other screen of the app as it is.
+
 **Read the plan's File manifest instead of searching.** The planner already located
 every path this run touches. Search the material only for what the manifest does not
 cover, and note in `03-impl.md` what was missing from it.

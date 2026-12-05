@@ -42,7 +42,7 @@ is the code the build starts from.
 ### Setting up a shadcn project
 
 Make one base project, check that it builds, then copy it once per concept, so every concept
-starts from the same kit version:
+starts from the same kit version. In feature mode (`SKILL.md`, *Feature mode*) skip these steps: `_base` is a copy of the app's frontend with its own kit, theme and components as they are, sample data in place of its server, built once before copying.
 
 1. `bun create vite _base --template react-ts`, then `bun add tailwindcss @tailwindcss/vite` and `bun add -d @types/node`.
 2. `vite.config.ts`: the `react()` and `tailwindcss()` plugins, the `@` alias to `./src`, and `base: './'`. In `tsconfig.json` and `tsconfig.app.json` set `"paths": {"@/*": ["./src/*"]}` without `baseUrl` (TypeScript 7 refuses it). `src/index.css` starts as `@import "tailwindcss";`.

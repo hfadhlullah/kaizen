@@ -7,6 +7,10 @@
         "text": "kaizen concept locks what your app, game, artwork, graphic, video or deck is built with, then makes truly different concepts you can click through. The one you approve is saved in design/concept/, and every later run builds from its code and is checked against it."
       },
       {
+        "title": "Concepts for a new feature in an app you already have",
+        "text": "kaizen concept keeps your app's kit, colours and components and makes the concepts UX options for the new feature: where it lives, its flow and how it works, each shown inside your real app. The build keeps your app's look and is checked against the chosen option."
+      },
+      {
         "title": "kaizen compare",
         "text": "Measures how far two screenshots, or two folders of them, differ, with a red diff image. The review uses it to check a build against its approved concept."
       }

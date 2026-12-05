@@ -1,6 +1,6 @@
 ---
 name: kaizen-concept
-description: Concept-first stage for a new app, website, game, artwork, graphic design, video or deck. Locks what the real thing will be built with (for an app, its UI kit such as shadcn, Ionic or Material), then produces as many truly different concepts as the user asks for (default 3) as clickable or playable prototypes on one review page, gets one approved, and exports it as the code and design every later build starts from. Use when the user plans a new app, website, SaaS, digital product, browser game, illustration, logo, brand, poster, social set, promo or explainer video, or pitch deck and wants concepts, variations, directions, or a mockup first, or says "konsep dulu", "bikin variasi", "jangan langsung bikin", "mau lihat opsi dulu". Also use inside a kaizen run for a new product, after discovery and before the plan approval. Skip for a change to an existing product with an established design, a small UI tweak, or when the user has already approved a concept.
+description: Concept-first stage for a new app, website, game, artwork, graphic design, video or deck. Locks what the real thing will be built with (for an app, its UI kit such as shadcn, Ionic or Material), then produces as many truly different concepts as the user asks for (default 3) as clickable or playable prototypes on one review page, gets one approved, and exports it as the code and design every later build starts from. Use when the user plans a new app, website, SaaS, digital product, browser game, illustration, logo, brand, poster, social set, promo or explainer video, or pitch deck and wants concepts, variations, directions, or a mockup first, or says "konsep dulu", "bikin variasi", "jangan langsung bikin", "mau lihat opsi dulu". Also use for a new feature in an existing app when the user wants UX options for it first (feature mode: the app's own kit, theme and components stay, the concepts differ in flow and layout), and inside a kaizen run for a new product or such a feature, before the plan approval. Skip for a small UI tweak, a change that adds no new screen or flow, or when the user has already approved a concept for it.
 ---
 
 # Kaizen Concept
@@ -51,6 +51,45 @@ because it decides which references make sense, and it holds for the whole set: 
 differ inside the lock, never by it, unless the lock itself is the open decision. When the
 lock changes after references were picked, say so and restart from step 3, since a
 reference set picked for one stack does not carry over to another.
+
+## Feature mode: a new feature in an existing app
+
+When the product already exists (its code is in the project, or an approved app concept
+is) and the request is a feature with new screens or a new flow in it, the concepts are
+UX options for that feature inside the app as it is. The app's design is not reopened.
+Say in step 1 that this is feature mode, and what the app's look is read from. What
+changes against the steps below:
+
+- **Lock and look are read, never asked.** The kit, platform, theme file and components
+  are the app's: from its approved app concept (`design/concept/<name>/`) when there is
+  one, otherwise from the app's own code (`components.json`, the theme or tokens file,
+  the component folder). Skip the kind and lock questions and state what was read. The
+  interview asks only about the feature: who uses it, the job it does, where it is
+  reached from, and what must not change.
+- **References** are products that solve this feature well, each one a different way of
+  doing it, shown as their real screens (`references.md`). No theme tile: the look is set.
+- **Concepts differ on** the feature's UX, never on the look. The six levels of *The test
+  for a real variant* read as: the promise is how the feature gets its job done ("one tap
+  from the home screen" against "a guided three-step setup"); audience and proof stay;
+  image medium and type are the app's and never count as a difference; the signature
+  mechanic is the feature's own interaction; structure is the flow, where the feature
+  lives in the app (a tab, a sheet, a step in an existing flow, a card on the home
+  screen), and its density. Two concepts that differ only in colour, type or pictures
+  fail, because the app's look is shared.
+- **The prototype** is a copy of the app's frontend in `.preview/konsep/_base/`, with
+  the app's real theme and components and sample data in place of its server, and each
+  concept builds only the feature's screens and the changed entry points inside it, so
+  every option is seen in the real app shell. No token or existing component changes;
+  a new component the feature needs is built from the app's components, in its own file.
+  The app's existing screens that a concept does not change stay byte-identical.
+- **The review page** shows the entry point first (where the user meets the feature),
+  then the feature's flow.
+- **Export** at step 10 goes to `design/concept/<feature slug>/` with `"scope":
+  "feature"` and `"base"` (the app concept's folder, or `"app code"`) in `concept.json`.
+  `src/` holds the feature's screens and any new component, `screens/` the feature's
+  screens and the changed entry points. `theme` points at the app's theme file. A feature
+  concept never supersedes the app concept, and several feature concepts may be approved
+  at once, one per feature.
 
 ## How many concepts
 
@@ -256,7 +295,9 @@ Read `slop-check.md`. Capture every prototyped screen at the platform's check wi
 then hand the screenshots, the source path (the HTML, or for a kit, its `src/`), the concept card, `picks.md`, `slop-check.md` and
 `critique.md` to a fresh subagent that did not build the concept, never the build conversation,
 and name the kind and the lock so it applies the `[all]` items plus the kind's tags. It
-answers `ship`, `fix` or `recapture` with at most 8 findings. Fix and check once more:
+answers `ship`, `fix` or `recapture` with at most 8 findings. In feature mode, the app's
+existing look is out of scope: the check judges the feature's flow, its new screens and
+the changed entry points, and tells the reviewer so. Fix and check once more:
 at most 2 rounds. What stays open goes in the report.
 
 ### 8. Build the review page
@@ -363,8 +404,8 @@ When a concept is approved:
      }
      ```
 
-     `kind` is the pack's name; `lock` holds the pack's lock fields; `theme` and `file` are set where the kind has them (apps), and left out otherwise.
-   - One approved concept is active per kind in a project: an app concept and a logo concept are both active. Approving a new concept of the same `kind` sets the previous one's `concept.json` to `"status": "superseded"` and leaves its folder in place as history; a concept of another kind is never touched.
+     `kind` is the pack's name; `lock` holds the pack's lock fields; `theme` and `file` are set where the kind has them (apps), and left out otherwise. In feature mode it also has `"scope": "feature"`, `"base"`, and `"feature"` (one line naming the feature); `theme` points at the app's theme file.
+   - One approved concept is active per kind in a project, not counting feature concepts (*Feature mode*): an app concept and a logo concept are both active. Approving a new concept of the same `kind` sets the previous one's `concept.json` to `"status": "superseded"` and leaves its folder in place as history; a concept of another kind is never touched.
 2. **Extract `DESIGN.md`** from the approved prototype's tokens and theme file, into the export folder, with token files beside it (`tokens/*.css`, and for a kit, its theme file as it is), the brand files, and the images. The pack's *Hand off* says what it becomes for its kind (an art bible for a game, a style guide for art, a brand kit for graphics). It holds:
    - The brand on one page, and five principles that decide every visual choice
    - Layers, when the product has several surfaces (marketing, app, a sub-brand), with which audience uses each; one layer per screen, never mixed

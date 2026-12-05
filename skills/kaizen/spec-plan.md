@@ -185,7 +185,16 @@ The others become child cards at the approval (see *Child cards* in `spec-main.m
 **An approved concept binds every later run.** Before anything else about design, look
 for `design/concept/*/concept.json` with `"status": "approved"` in the material (the
 `kaizen-concept` skill writes it at approval; at most one is approved per `kind`, older
-ones say `superseded`). This rule is about the app concept, `"kind": "app"`. An approved
+ones say `superseded`). This rule is about the app concept, `"kind": "app"` without
+`"scope": "feature"`; feature concepts are left out of that lookup and of the one-per-kind
+count. A feature concept (`"scope": "feature"`) binds only the run that builds that
+feature (the request names it, or the plan's `## Concept` points at it), on top of the app
+concept when there is one: the app concept still sets the look (lock, theme, components,
+the theme gate), and the feature concept sets the feature's screens, which the Steps map
+by the feature concept's screen ids. The Framing names both. When that run reaches `done`,
+the main thread sets the feature concept's `concept.json` to `"status": "built"`, in the
+same commit; from then on the feature's screens are the app's own and later runs follow
+the app concept and the code. An approved
 concept of another kind binds differently: a `game` concept binds `kaizen-game`'s GDD, a `video`
 concept binds `kaizen-video`'s treatment, a `deck` concept binds `kaizen-deck`'s outline; an
 `art` or `graphics` concept is the style guide or brand kit a UI run follows where it uses
@@ -227,6 +236,14 @@ the plan's flows. For a roadmap, the Foundation follows it, its choice is record
 decisions in `.kaizen/roadmaps/<name>.md`, and each phase builds inside it. An
 `auto` run skips the concept stage unless the request asks for one. A concept makes no
 production code and does not count as a build.
+
+**A feature concept** is the same stage for a new feature in an app that already exists
+(`kaizen-concept`, *Feature mode*): the app's kit, theme and components stay, and the
+concepts are UX options for the feature. Offer it when the run adds a feature with a new
+screen or a new flow and no concept for that feature exists: `Q: See UX options for this
+feature before building?`, `yes` or `no` (recommended `no` for a feature of one or two
+plain screens, `yes` for one that changes how people move through the app). The plan then
+gains `## Concept` as above, with the feature's export folder.
 
 **An increment run builds inside its parent's decisions.** A request with a `Parent:`
 line whose parent run's `01-plan.md` has a `## Roadmap` is an increment. Its planner
