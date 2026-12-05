@@ -74,7 +74,9 @@ checked only as the plan's own gate items say.
   pixels and the largest colour drift, writes a diff image with the differences in red,
   and reports a screen that is missing on one side or has a different size. The number is
   evidence, not the verdict: real data differs from the concept's sample, so open each
-  diff image and judge what the red covers. Red over data (names, numbers, list length)
+  diff image and judge what the red covers. Capture the built screens the way the concept's
+  were (`kaizen-concept` *Verify and report*: reduced motion, fonts loaded, animations
+  done), or a half-played animation shows up as red that is not a difference. Red over data (names, numbers, list length)
   is expected; red over layout, components, type, colour or spacing is a difference. A low
   number replaces nothing in the next bullet: it tells you where to look first.
 - For each screen the plan maps to a concept screen, open the builder's screenshot beside

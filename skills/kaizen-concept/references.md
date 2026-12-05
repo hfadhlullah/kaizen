@@ -10,26 +10,28 @@ user likes and what they want to avoid. Nothing is prototyped before it ends.
 References are gathered after the lock (`SKILL.md`, step 2), and inside it: they show
 what the locked stack, medium or format can become, so a liked reference is one the build
 can follow. Take 4 to 8 references in total, in this order, and stop when the set covers
-the kind, the product type and the mood from SKILL.md:
+the kind, the product type and the mood from SKILL.md. The cap counts every tile, so real
+work shrinks when the user brings many of their own. Most of the set is real work: the
+user learns the most from things that exist, each one showing a different idea.
 
 1. **The user's own:** links, screenshots, or files they named in the interview, and anything in `.preview/assets/` marked as a style reference.
-2. **Real work in the same category:** 2 or 3 products, games or works the user's audience already knows. Ask the user for names when the brief has none, or find them with a web search. Never invent a product or describe one from memory.
-3. **The lock's baseline:** 1 or 2 references that show what a clean, ordinary version looks like in the lock, so the concepts can say how they differ from it:
+2. **Real work in the same category:** 3 to 6 products, games or works the user's audience already knows, each showing a different idea (a different layout, mechanic, tone or way of solving the job). Ask the user for names when the brief has none, or find them with a web search. Never invent a product or describe one from memory. Where real work comes from, per kind:
 
-   | Lock | Baseline |
+   | Kind | Real work |
    |---|---|
-   | shadcn/ui | shadcn blocks or themes that match the platform, such as a dashboard, a sign-in, or a pricing block (`ui.shadcn.com/blocks`, `ui.shadcn.com/themes`) |
-   | MUI, Ant Design, Chakra, Mantine | the kit's own templates or example pages |
-   | Ionic, Flutter Material, Compose | the platform's guide: Material 3 (`m3.material.io`) or Ionic's component pages |
-   | SwiftUI, native iOS or macOS | Apple's Human Interface Guidelines pages for the screens in question |
-   | Plain CSS | a shadcn block of the same screen, as the ordinary version |
-   | Game | a well-known game in the same genre on the same device, as play footage or screenshots |
+   | App | products in the same category on the same platform: their site, store page or app screens |
+   | Game | well-known games in the same genre on the same device, as play footage or screenshots |
    | Art | works in the locked medium at the locked format |
    | Graphics | marks, posters or posts in the same category, shown at the smallest placement too |
-   | Video | `kaizen-video`'s bundled presets that fit (each has a `README.md` describing its look) and real videos in the same category on the same platform |
-   | Deck | `kaizen-deck`'s `examples/` and real decks in the same category |
+   | Video | real videos in the same category on the same platform, and `kaizen-video`'s bundled presets that fit (each has a `README.md` describing its look) |
+   | Deck | real decks in the same category, and `kaizen-deck`'s `examples/` |
 
-4. **Built-in themes (apps):** 2 or 3 from `themes/`, dealt as below. With a kit, a theme is a starting point for the kit's theme variables, not a stylesheet of its own. When the user's brand or mood needs a colour or type starting point no theme gives, add one palette and one pairing from `palettes.md` as a tile of their own.
+3. **One built-in theme (apps), at most:** one tile from `themes/`, dealt as below, rendered with the product's own words. With a kit, a theme is a starting point for the kit's theme variables, not a stylesheet of its own. When the user's brand or mood needs a colour or type starting point no theme gives, show one palette and one pairing from `palettes.md` in that tile instead.
+
+**The lock is not a reference.** The user chose the kit at step 2, so its plain look
+(shadcn blocks, the kit's own templates, the platform guide) is never a tile to like or
+avoid. The builder and the slop check still know it as the ordinary version a concept must
+move away from (`slop-check.md`, *With a locked kit*).
 
 **Outside the lock.** A reference the user brings, or likes, that the lock cannot build
 (a WebGL scene under a plain CSS lock, a native iOS gesture under Ionic, a painted look
@@ -41,24 +43,30 @@ the thing the lock rules out.
 A reference earns its place by teaching something specific. Two references that teach
 the same thing are one reference; drop the weaker.
 
-### Dealing built-in themes
+### Dealing the built-in theme
 
 Score each theme in `themes/` by how many of its `keywords` match the product type,
-the mood, and the words the user used. Then take three that are far apart:
-
-- the best scorer
-- the best scorer with a different `paper` (light, mid, dark)
-- the best scorer with a different `display` class from both
-
-Skip any theme dealt to this project in the last run (read `.preview/references/picks.md`
-when it exists). If the user named a theme, it is one of the three.
+the mood, and the words the user used, and deal the best scorer. Themes share one preview
+layout and differ only in type, colour and shape, so more than one tile would show the same
+page three times. Skip any theme dealt to this project in the last run (read
+`.preview/references/picks.md` when it exists). If the user named a theme, deal that one.
 
 ## How to capture
 
-- Use headless Chromium over CDP, the same way previews are captured. Web and landing
-  products at 1440x900, mobile products at 390x844.
-- Take the first screen, and one lower screen that shows the product's main working
-  view or main section. Save as `.preview/references/<n>-<slug>-1.png` and `-2.png`.
+- Use headless Chromium over CDP, the same way previews are captured (Playwright drives it
+  best). Web and landing products at 1440x900, mobile products at 390x844.
+- **Show the product's real UI, never its marketing.** For an app, the tile is the app's
+  own screens: the store listing's screenshot images (download the full-size images from
+  the gallery, not a capture of the store page around them), the product's own screen
+  images or help-centre screenshots, or the web app itself when it opens without a login.
+  A landing page hero, a store header with icon and ratings, or a promo slide whose words
+  cover the UI teaches nothing about the screens; pick the gallery images that show real
+  screens, and skip the ones that are mostly slogan. For a website or landing product, the
+  page itself is the product: take the first screen and one lower section.
+- Show 2 or 3 screens per app side by side in one tile (the main screen first, then the
+  screen nearest the job the user is building), so tiles compare screen to screen. Save
+  each as `.preview/references/<n>-<slug>-1.png`, `-2.png`, `-3.png`, and write in the why
+  line which screen each is.
 - For a game, capture a frame of play, not the store page. For art and graphics, capture
   the work itself, cropped to it, at a size where its detail shows. For a video, capture
   3 frames (the hook, the middle, the end) at its shape. For a deck, capture the opening and
@@ -98,19 +106,24 @@ bun <this skill's folder>/serve.ts . --port 8780
 
 Build `.preview/references.html`:
 
-- One tile per reference: the screenshot (click for full size), its source as a link,
+- One tile per reference: its screens side by side (click one for full size), its source as a link,
   and the why line.
-- Built-in themes render live in an iframe of `themes/preview.html?theme=<name>`, filled with the product's own words so the user judges the material on their product, not on a sample: `&brand=`, `&nav=a,b,c`, `&title=` (the real headline), `&lead=`, `&action=`, `&action2=`, `&list=`, `&rows=name|value|status;...` (rows from the product's world), `&form=`, `&field1=`, `&value1=`, `&field2=`, `&value2=`, `&button=`. URL-encode each value.
+- The built-in theme renders live in an iframe of `themes/preview.html?theme=<name>`, filled with the product's own words so the user judges the material on their product, not on a sample: `&brand=`, `&nav=a,b,c`, `&title=` (the real headline), `&lead=`, `&action=`, `&action2=`, `&list=` (the heading over the rows, one short phrase, not a list), `&rows=name|value|status;...` (rows from the product's world), `&form=`, `&field1=`, `&value1=`, `&field2=`, `&value2=`, `&button=`. URL-encode each value.
 - Per tile: **Like**, **Avoid**, and a short note ("this sidebar, not the colours").
+- When the built-in theme is marked Avoid, the concepts take colour and type from
+  `palettes.md` instead, chosen per concept with its reason on the card. Say so in one line
+  before step 5, and never bring back a theme the user avoided. When the palette and pairing
+  are avoided too, take type and colour from the liked real references.
 - One field at the bottom for anything else the user wants or does not want.
 - A **Done** button that posts the picks to `/api/picks` as JSON:
-  `{"liked": [{"n": "3", "name": "ParentSquare", "note": "..."}], "avoid": [...], "notes": "...", "themes": "<the three dealt>", "skills": "<the design skills chosen at step 2>"}`.
+  `{"liked": [{"n": "3", "name": "ParentSquare", "note": "..."}], "avoid": [...], "notes": "...", "themes": "<the theme dealt>", "skills": "<the design skills chosen at step 2>"}`.
   The server writes `.preview/references/picks.md`; the page then says "Saved. The
   agent has your picks." When the post fails (the page was opened as a file), it shows
   the picks as text to paste instead.
 
 Show the page with `kaizen preview http://127.0.0.1:<port>/.preview/references.html`
-and say in one line what to do. Then wait for the picks without asking the user to
+and say in one line what to do. `kaizen preview` shows pages of a kaizen project only: when it finds
+no kaizen project (a git repo with no `.kaizen/`) it says so, and the link goes to the user to open instead. Then wait for the picks without asking the user to
 paste anything: run a background command that ends when the file appears, such as
 `until [ -f .preview/references/picks.md ]; do sleep 2; done`, and continue when it
 ends. Delete an old `picks.md` before showing the page. A user who answers in chat
@@ -127,7 +140,7 @@ for picks given in chat):
 Liked: <n> <name> — <what exactly, in the user's words>
 Avoid: <n> <name> — <why>
 Notes: <anything else>
-Dealt themes: <three names>
+Dealt themes: <the theme dealt>
 Design skills: <names, or kaizen-concept only>
 ```
 

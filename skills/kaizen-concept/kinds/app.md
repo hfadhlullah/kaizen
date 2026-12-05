@@ -35,9 +35,19 @@ is the code the build starts from.
 
 | Lock | The prototype is | Served from |
 |---|---|---|
-| A web kit (shadcn, MUI, Ant, Chakra, Mantine, Ionic) | A small React and Vite project per concept, using the kit's real components and its own theme file (shadcn's CSS variables, the MUI theme, Ionic's `--ion-*` variables) | `bun run build` writes `dist/`, with Vite's `base: './'` set so its asset paths work from the subfolder `serve.ts` serves it from (`/.preview/konsep/<name>/dist/`); without it the page loads blank |
+| A web kit (shadcn, MUI, Ant, Chakra, Mantine, Ionic) | A small React and Vite project per concept, using the kit's real components and its own theme file (shadcn's CSS variables, the MUI theme, Ionic's `--ion-*` variables). Set it up once and copy it per concept (*Setting up a shadcn project* below) | `bun run build` writes `dist/`, with Vite's `base: './'` set so its asset paths work from the subfolder `serve.ts` serves it from (`/.preview/konsep/<name>/dist/`); without it the page loads blank |
 | Plain CSS | HTML and CSS as standalone pages, with every value from tokens in `:root` | The page itself, from `file://` or `serve.ts` |
 | Native (SwiftUI, Compose, AppKit, WinUI, GTK, Qt) | An HTML imitation, built as for plain CSS | As plain CSS |
+
+### Setting up a shadcn project
+
+Make one base project, check that it builds, then copy it once per concept, so every concept
+starts from the same kit version:
+
+1. `bun create vite _base --template react-ts`, then `bun add tailwindcss @tailwindcss/vite` and `bun add -d @types/node`.
+2. `vite.config.ts`: the `react()` and `tailwindcss()` plugins, the `@` alias to `./src`, and `base: './'`. In `tsconfig.json` and `tsconfig.app.json` set `"paths": {"@/*": ["./src/*"]}` without `baseUrl` (TypeScript 7 refuses it). `src/index.css` starts as `@import "tailwindcss";`.
+3. From inside the base project, `bunx --bun shadcn@latest init -y -b radix -p <style> --no-monorepo </dev/null`. Since shadcn 4, `-b` picks the primitives library (`radix`, `base`, `aria`, `ui-sdk`), not a base colour, and without `-p` (a style preset such as `nova`) init stops to ask, which an agent cannot answer. Record the style from `components.json` (for example `radix-nova`) with the version.
+4. `bunx --bun shadcn@latest add -y <components> </dev/null`, then `bun run build` once before copying.
 
 For a native lock, say at the lock and again on every concept card: the tokens, type,
 spacing and layout carry over to the build, but system controls and motion do not, and the

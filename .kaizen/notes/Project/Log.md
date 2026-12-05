@@ -395,3 +395,4 @@ updated: 2026-11-16
 - 2026-12-05 run 2026-12-05-split-workflow-note — Workflow: split into a hub and four sub-notes (Concept and media skills, Explore, Worktrees and landing, Final approval and tasks); no text changed.
 - 2026-12-05 run 2026-12-05-concept-video-deck-packs — Workflow/Concept and media skills: kaizen-concept gains video and deck packs that hand off to kaizen-video (treatment as revision 0) and kaizen-deck (agreed outline).
 - 2026-12-05 run 2026-12-05-concept-pixel-diff — CLI: kaizen compare (cli/compare.ts) measures pixel difference of two PNGs or folders with a diff image; the review's concept-conformance check runs it.
+- 2026-12-05 direct change — Workflow/Concept and media skills: fixes from the first live kaizen-concept test (shadcn 4 setup, all themes avoided, capture rule, preview message).

@@ -365,7 +365,7 @@ if (Bun.argv[2] === "preview") {
   const { setPreview } = await import("./preview.ts");
   const state = locate();
   const arg = Bun.argv[3] ?? "";
-  const why = !arg ? "kaizen preview <localhost url | screenshot.png>" : !state ? "no kaizen project here" : setPreview(state, arg, process.cwd());
+  const why = !arg ? "kaizen preview <localhost url | screenshot.png>" : !state ? "no kaizen project here: the board shows previews of kaizen projects only (`kaizen init` sets one up), so open the page yourself" : setPreview(state, arg, process.cwd());
   console.log(why ? `\n  ${why}\n` : `\n  ${c.green("ok")}  the open kaizen board shows it: a page in Browser, a screenshot in Preview\n`);
   process.exit(why ? 1 : 0);
 }

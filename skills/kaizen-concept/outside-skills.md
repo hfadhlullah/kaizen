@@ -47,7 +47,7 @@ instructions for the part named; do not run its whole workflow.
 
 | Step | Hallmark | Taste | Impeccable | Emil |
 |---|---|---|---|---|
-| 3 References | `theme.mjs deal` adds its 3 dealt themes, with their pictures, to the pick page | its palette and type deal adds one palette and one pairing to the pick page | | |
+| 3 References | `theme.mjs deal` picks the one theme tile: its best dealt theme, with its picture, replaces the built-in one | its palette and type deal adds one palette and one pairing to the pick page | | |
 | 6a, 6b First screen | its hero review joins the first-screen review | | | |
 | 6c Build | | | `polish`, and `bolder` on a flat section | `animate` and `choreograph` for the motion |
 | 7 Slop check | `sloplint.mjs` on each prototype (static mode when its browser package is missing) | its copy lint on the visible text | `critique`, run by its own isolated reviewer | `review-animations` on each prototype |

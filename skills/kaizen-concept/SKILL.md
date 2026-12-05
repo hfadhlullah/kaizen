@@ -156,9 +156,10 @@ result, every placement of a logo, every piece of a series).
 
 Read `references.md`. Find 4 to 8 real references inside the lock that fit the kind,
 product type and mood: the user's own links, screenshots and files, real work in the same
-category, the lock's baseline (for a shadcn app, shadcn blocks and themes), and for apps
-2 or 3 built-in themes from `themes/`. Screenshot each and write one measurable line on
-what to take from it. Build the pick page, served by `serve.ts`, which saves the user's
+category (most of the set, each showing a different idea), and for apps at most one
+built-in theme from `themes/`. The locked kit's own plain look is not a reference: the user
+chose it at step 2. Capture each one's real screens (for an app, its own UI, never its
+landing page or store header) and write one measurable line on what to take from it. Build the pick page, served by `serve.ts`, which saves the user's
 picks when they press Done.
 
 ### 4. Pick references
@@ -305,9 +306,13 @@ link can vote under any name.
 ### Verify and report
 
 Screenshot every prototyped screen of every concept, including sheets, dialogs, and
-settings, at the check widths for its platform, and look at them. Wait for entrance animations
-to finish before capturing, or capture with reduced motion on; a half-faded screenshot
-hides real problems. Check the console for errors. Drive each flagship flow by real
+settings, at the check widths for its platform, and look at them. Capture with a browser
+driver that can wait (Playwright on headless Chromium): reduced motion on, the web fonts
+loaded (`document.fonts.ready`) and entrance animations finished, so the same page always
+gives the same picture. A single headless `--screenshot` call does not wait for any of these,
+and its half-faded or half-scrolled shots hide real problems and later fail `kaizen compare`
+for no real reason. Code that measures layout on open, such as an opening scroll position,
+runs after the fonts load, or its result changes from one load to the next. Check the console for errors. Drive each flagship flow by real
 clicks to its result, not only by URL jumps. Then report:
 
 - What was viewed and what was not clicked through
