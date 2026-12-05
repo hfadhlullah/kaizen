@@ -1,8 +1,8 @@
 ---
 description: The kaizen command — a hub; its topics are the sub-notes below
 tags: [project, cli]
-sources: [cli/look.ts, cli/settings.ts, cli/add-project.ts, cli/localsend.ts, cli/localsend.test.ts, cli/preflight.test.ts, cli/automations.test.ts, cli/computer.ts, cli/workers.test.ts, cli/install.ts, cli/stats.ts, cli/stats.test.ts, cli/state-set.test.ts, cli/install-unknown.test.ts, package.json]
-updated: 2026-11-16
+sources: [cli/look.ts, cli/settings.ts, cli/add-project.ts, cli/localsend.ts, cli/localsend.test.ts, cli/preflight.test.ts, cli/automations.test.ts, cli/computer.ts, cli/workers.test.ts, cli/install.ts, cli/stats.ts, cli/stats.test.ts, cli/state-set.test.ts, cli/install-unknown.test.ts, package.json, cli/compare.ts, cli/compare.test.ts]
+updated: 2026-12-05
 ---
 # CLI
 
@@ -24,6 +24,11 @@ The kaizen command you type in a terminal: it installs kaizen for your coding ag
 ## Persistent Tasks (2026-11-08)
 
 The task subcommand exposes task show and validated structured task event publication. cli/task-service.ts coordinates the Task protocol; launch prompts supply the absolute current CLI for older installations. Task-linked state changes honor frozen proposal confirmation before build/review/done.
+
+## Compare (2026-12-05)
+`kaizen compare <a> <b>` (`cli/compare.ts`) measures how far two PNGs, or two folders of them paired by file name, differ: the share of pixels where any channel, composited over white, is more than `--tolerance` (default 2 of 255) apart; the largest channel drift is printed too, so a flat shift shows. `--out` writes a diff image (the second image faded to grey, differences in red; one `<name>-diff.png` per pair for folders), `--json` prints the pairs. Exit 0 when every pair is within `--threshold` (default 0.01), 1 when one is over it, differs in size or is missing on one side, or when no PNG pair was found, 2 on a usage, read or write error (`--out` an existing folder with two files writes `<name>-diff.png` inside it). PNGs are decoded and encoded in the file with `node:zlib` (every colour type and bit depth, `tRNS`; interlaced PNGs are refused), no dependency; `cli/compare.test.ts` builds PNGs of each kind through every row filter. The review's concept-conformance check in `skills/kaizen/spec-review.md` runs it (not for a native lock) on `design/concept/<name>/screens` against `.kaizen/runs/<id>/attachments/concept`, and treats the number as evidence, not the verdict.
+
+`kaizen send` names its route: `--localsend` (`cli/localsend.ts`) or `--whatsapp` (`cli/whatsapp.ts`); with neither and files given, a terminal asks and an agent gets the question back with exit 1 (`cli/install.ts`).
 
 ## Notes
 <!-- yours: /kaizen docs never rewrites this section -->

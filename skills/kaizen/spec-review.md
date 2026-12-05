@@ -67,6 +67,16 @@ checked only as the plan's own gate items say.
 - Diff the product's theme file against the one in `design/concept/<name>/` (the `theme`
   path in `concept.json`). A token that differs is a finding unless `02-approval.md` holds
   an approved `deviation:` for it.
+- Except for a native lock, run, from the project root, `kaizen compare
+  design/concept/<name>/screens .kaizen/runs/<id>/attachments/concept --out
+  .kaizen/runs/<id>/attachments/concept-diff` (where `kaizen help` lists `compare`;
+  without it, compare by eye as below). It prints, per screen, the share of differing
+  pixels and the largest colour drift, writes a diff image with the differences in red,
+  and reports a screen that is missing on one side or has a different size. The number is
+  evidence, not the verdict: real data differs from the concept's sample, so open each
+  diff image and judge what the red covers. Red over data (names, numbers, list length)
+  is expected; red over layout, components, type, colour or spacing is a difference. A low
+  number replaces nothing in the next bullet: it tells you where to look first.
 - For each screen the plan maps to a concept screen, open the builder's screenshot beside
   `design/concept/<name>/screens/<screen id>-<width>.png` at the same width, and capture
   the screen yourself where the builder's is missing, reaching it the way `03-impl.md` lists

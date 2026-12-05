@@ -29,7 +29,7 @@ const interactive = process.stdin.isTTY && !check && !upgrade && !args.has("--ye
 // Every top-level word kaizen dispatches on. Anything else used to fall through to the
 // installer, so a typo or a command from a newer kaizen reinstalled instead of failing.
 // cli/install-unknown.test.ts fails if a dispatched word is missing here.
-const COMMANDS = ["automation", "help", "init", "browser", "card", "chat", "computer", "config", "docs", "done", "gather", "handoff",
+const COMMANDS = ["automation", "help", "init", "browser", "card", "chat", "compare", "computer", "config", "docs", "done", "gather", "handoff",
   "icebox", "issue", "model", "preflight", "preview", "prune", "recall", "related", "remember", "report", "roadmap", "scrape", "search", "send", "settings", "setup", "sources",
   "state", "stats", "task", "uninstall", "upgrade", "version", "web", "worker", "worktree"];
 const first = Bun.argv[2];
@@ -75,6 +75,7 @@ const HELP: [string, [string, string][]][] = [
     ["search", "search the web (needs your Firecrawl key)"],
     ["scrape", "read one web page as text"],
     ["preview", "show a page or screenshot in the board"],
+    ["compare", "how far two screenshots, or two folders of them, differ"],
     ["send", "send files to your phone (--localsend or --whatsapp)"],
     ["computer", "read and click desktop apps (off by default)"],
     ["browser", "sign kaizen's browser in to social sites"],
@@ -350,6 +351,12 @@ if (Bun.argv[2] === "stats" || Bun.argv[2] === "related") {
   const r = related(state, words);
   console.log(json ? JSON.stringify(r, null, 2) : r.length ? r.map((x) => `${x.id} — ${x.title}${x.open ? ` — ${x.open} open backlog` : ""}`).join("\n") : "Related: none");
   process.exit(0);
+}
+
+// `kaizen compare <a> <b>`: pixel difference of two PNGs or two folders of them, see cli/compare.ts.
+if (Bun.argv[2] === "compare") {
+  const { cli } = await import("./compare.ts");
+  process.exit(cli(Bun.argv.slice(3)));
 }
 
 // `kaizen preview <url|image>`: shows what an agent changed in the board's Browser tab, see cli/preview.ts.

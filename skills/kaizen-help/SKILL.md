@@ -43,7 +43,7 @@ anything.
 | `/kaizen docs [lint]` | Write or refresh the project's docs vault in the notebook, which agents read first; `lint` only reports what is stale, broken or uncovered |
 | `kaizen automation list\|add\|run <id>\|pause <id>\|resume <id>\|rm <id>\|runs <id>` | Schedules that start an unattended auto-mode run in this project (hourly, daily, weekdays, weekly or cron; optional precheck). Fires only while a board runs |
 | `kaizen worker init\|start <wid>\|status\|config\|merge\|set <run> on\|off` | Orchestration (off by default): split a run into workers, each in its own board terminal and folder. `kaizen worker report` is for the workers themselves |
-| `/kaizen concept [number] <brief>` | Make concepts for an app, game, art or graphics as prototypes built in the locked stack (for an app, its UI kit) and get one approved before any build; the approved one is exported to `design/concept/<name>/` and later runs build from it |
+| `/kaizen concept [number] <brief>` | Make concepts for an app, game, art, graphics, video or deck as prototypes built in the locked stack (for an app, its UI kit) and get one approved before any build; the approved one is exported to `design/concept/<name>/` and later runs build from it |
 | `/kaizen roadmap [next [name] \| run [name]]` | List roadmaps, start or resume the next phase, or run the remaining phases; a project too big for one run, of any kind |
 | `/kaizen approve` | Approve whatever the current run is waiting on |
 | `/kaizen reject <reason>` | Reject it; the reason decides revise (back to planner) vs kill (abandon) |
@@ -54,6 +54,7 @@ anything.
 | `kaizen preview <localhost url \| image>` | Show a change in the board (page → Browser tab, screenshot → Preview tab), not a new browser window |
 | `kaizen search "<query>" [--recent h\|d\|w\|m\|y] [--read] [--limit N]` | Web search through Firecrawl with your own key (Settings → Integrations → Research); exit 2 when no key is set |
 | `kaizen scrape <url>` | One web page as markdown, through the same Firecrawl key |
+| `kaizen compare <a.png\|dir> <b.png\|dir> [--out <diff>]` | How far two screenshots, or two folders of them by file name, differ: share of differing pixels and a diff image with the differences in red. `--threshold` (default 0.01) sets the exit-1 line, `--tolerance` (default 2) how far a colour may drift before a pixel counts; the largest drift is always printed, `--json` for machines. Used by the review's concept-conformance check |
 | `kaizen send --localsend <file>... [--to <name \| address>]` | Send files to a phone or computer through LocalSend; they accept on the device. Without `--localsend` or `--whatsapp` it asks which (an agent asks you). `--default <name \| address>` saves where files go (over Tailscale, the phone's address); `--devices` lists what is nearby. `kaizen send --whatsapp <file>... [--to <chat name \| self>] [--text "caption"]` sends through the WhatsApp linked in Settings → Phone instead (to yourself when `--to` is left out) |
 | `kaizen recall [--track t] [--tags a,b] [--query "<words>"]` | Lessons from other projects that match (global knowledge, `~/.kaizen/knowledge/`) |
 | `kaizen remember --track t --tags a,b --applies "<where>" --run <id> "<lesson>"` | Save a lesson that holds beyond this project; the reviewer calls it |

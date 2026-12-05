@@ -148,8 +148,10 @@ concept <name>` or the plan has a `## Concept`, and that concept's `concept.json
   tokens, following its `DESIGN.md`.
 - Sample data from the concept never ships; it may stay as test fixtures.
 - Capture the `## Preview` screenshots of every mapped screen at the concept's widths, with
-  data that matches the concept's sample where it can, named `<screen id>-<width>.png`,
-  so the reviewer can lay them beside `screens/`. List in `03-impl.md` how to reach each
+  data that matches the concept's sample where it can, at the same pixel size as the
+  concept's shots, named `<screen id>-<width>.png` and saved together in
+  `runs/<id>/attachments/concept/`, so the reviewer can lay them beside `screens/` and run
+  `kaizen compare` on the two folders. List in `03-impl.md` how to reach each
   mapped screen in the product: its URL or route, the sign-in or seed data it needs, and
   any steps.
 - A change to how a mapped screen looks that the plan did not approve as a deviation is a

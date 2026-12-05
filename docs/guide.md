@@ -111,6 +111,7 @@ tells you what it concluded, so you correct a sentence instead of filling in a f
 | `kaizen gather` | In a terminal: check every source now and add new requests to the icebox |
 | `kaizen icebox [promote\|dismiss <ids>]` | In a terminal: list what waits in the icebox, promote it to Tasks, or dismiss it |
 | `kaizen icebox add [text]` | In a terminal or an agent: throw a note, link or file into the icebox (`--file`, stdin, `--kind`, `--collection`, `--client`, `--tag`); `edit`, `kind`, `tag`, `board`, `snooze`, `unsnooze`, `boards` change it |
+| `kaizen compare <a.png \| dir> <b.png \| dir> [--out <diff>]` | How far two screenshots, or two folders of them by file name, differ: the share of differing pixels, the largest colour drift and a diff image in red; exit 1 over `--threshold` (default 1%). The review uses it to check built screens against an approved concept |
 | `kaizen preview <localhost url \| image>` | Shows a page in the open board's Browser tab, or a screenshot in its Preview tab, with or without a run (never a separate browser window); agents run it after a change you can look at |
 | `kaizen recall [--track t] [--tags a,b] [--query "<words>"]` | Lessons learned in other projects that match; see *Global knowledge* |
 | `kaizen stats [<run id>] [--json]` | How runs go: counts by stage, track and runner, fix-round and CANNOT VERIFY rates, median time per stage (runs that logged it); one run adds its tokens (Claude runs) |
