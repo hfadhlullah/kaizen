@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.90.3",
+    "highlights": [
+      {
+        "title": "Concepts that the build follows",
+        "text": "kaizen concept locks what your app, game, artwork, graphic, video or deck is built with, then makes truly different concepts you can click through. The one you approve is saved in design/concept/, and every later run builds from its code and is checked against it."
+      },
+      {
+        "title": "kaizen compare",
+        "text": "Measures how far two screenshots, or two folders of them, differ, with a red diff image. The review uses it to check a build against its approved concept."
+      }
+    ],
+    "fixes": [
+      "The reference page now shows mostly real apps in your category, each with its real screens side by side, at most one theme, and no tile for the UI kit you already chose.",
+      "Concept and review screenshots wait for fonts and animations, so a screen no longer differs just because it was caught mid-motion.",
+      "Setting up a shadcn concept no longer stops at a prompt.",
+      "kaizen preview says plainly when a folder is not a kaizen project."
+    ]
+  },
+  {
     "version": "1.90.2",
     "highlights": [
       {
