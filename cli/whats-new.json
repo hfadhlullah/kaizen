@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.90.2",
+    "highlights": [
+      {
+        "title": "Send files to WhatsApp or LocalSend, by name",
+        "text": "kaizen send now needs --localsend or --whatsapp. Without one it asks which, and an agent asks you instead of guessing. --whatsapp sends through the WhatsApp linked in Settings → Phone, to your own chat unless you name one with --to."
+      }
+    ],
+    "fixes": [
+      "Planning a new app that you host yourself now asks how it is reached from the internet: Caddy, Cloudflare Tunnel (with Caddy behind it when several apps share the box), or Coolify.",
+      "Concept results can be sent to your WhatsApp: when the concepts are ready, kaizen offers to send their screenshots.",
+      "kaizen send --help and the instructions agents read now list the WhatsApp route, so an agent no longer thinks LocalSend is the only way."
+    ]
+  },
+  {
     "version": "1.90.1",
     "highlights": [
       {
