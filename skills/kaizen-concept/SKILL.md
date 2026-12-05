@@ -337,6 +337,11 @@ clicks to its result, not only by URL jumps. Then report:
 - Per concept: the references it built on, the slop check verdict and rounds, and any Reflex item kept with its reason
 - Your recommendation, including what to merge
 
+When the concepts are ready, offer in one line to send the screenshots to the person's
+WhatsApp. On a yes, send them with `kaizen send --whatsapp <screenshot>... --text "<concept name>"`
+(`--to <chat name>` for a chat other than their own). If it says WhatsApp is not linked,
+tell them to link it in the board: Settings → Phone → WhatsApp Bridge.
+
 Mark sample data outside the product, never inside the app UI: one quiet "Sample data"
 line beside the device frame or on the review page, together with any disclaimer such as
 "needs a dietitian's check". The app screens stay as the real product would look.
