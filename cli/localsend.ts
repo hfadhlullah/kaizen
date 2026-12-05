@@ -226,9 +226,10 @@ export const savedFile = () => process.env.KAIZEN_LOCALSEND_FILE ?? join(homedir
 const savedTo = () => { try { const t = JSON.parse(readFileSync(savedFile(), "utf8"))?.to; return typeof t === "string" ? t : ""; } catch { return ""; } };
 const looksLikeAddress = (t: string) => /^[\d.]+(:\d+)?$|^\[.*\]|:.*:|\./.test(t);
 
-const USAGE = `kaizen send <file>... [--to <device name | address>]   send files to a phone or computer running LocalSend
+const USAGE = `kaizen send --localsend <file>... [--to <device name | address>]   send files to a phone or computer running LocalSend
   kaizen send --default <device name | address>          remember where files go when --to is left out
-  kaizen send --devices                                  list LocalSend devices on this network`;
+  kaizen send --devices                                  list LocalSend devices on this network
+  kaizen send --whatsapp <file>... [--to <chat name | self>] [--text "<caption>"]   send through the linked WhatsApp instead`;
 
 // `kaizen send`: what an agent runs when the person asks for a file on their phone. The
 // person still taps Accept in LocalSend on the device, so nothing lands unasked.
@@ -237,7 +238,8 @@ export async function cli(argv: string[], log: (s: string) => void = console.log
   let to = "", setDefault: string | null = null, list = false;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]!;
-    if (a === "--to") to = argv[++i] ?? "";
+    if (a === "--localsend") continue;
+    else if (a === "--to") to = argv[++i] ?? "";
     else if (a === "--default") setDefault = argv[++i] ?? "";
     else if (a === "--devices") list = true;
     else if (a === "-h" || a === "--help") { log(`\n  ${USAGE}\n`); return 0; }
@@ -274,7 +276,7 @@ export async function cli(argv: string[], log: (s: string) => void = console.log
     if (!dev && want) dev = await reach(want);   // a Tailscale MagicDNS name, say
     if (!dev && !want) {
       log(devices.length ? `\n  more than one device; pick one with --to:\n${devices.map((d) => `    ${d.alias}  ${d.ip}`).join("\n")}\n`
-        : "\n  no LocalSend device found on this network. Open LocalSend on the phone, or give its address:\n  kaizen send <file> --to <ip>   (over Tailscale: the phone's 100.x address)\n");
+        : "\n  no LocalSend device found on this network. Open LocalSend on the phone, or give its address:\n  kaizen send --localsend <file> --to <ip>   (over Tailscale: the phone's 100.x address)\n");
       return 1;
     }
   }

@@ -75,7 +75,7 @@ const HELP: [string, [string, string][]][] = [
     ["search", "search the web (needs your Firecrawl key)"],
     ["scrape", "read one web page as text"],
     ["preview", "show a page or screenshot in the board"],
-    ["send", "send files to your phone"],
+    ["send", "send files to your phone (--localsend or --whatsapp)"],
     ["computer", "read and click desktop apps (off by default)"],
     ["browser", "sign kaizen's browser in to social sites"],
     ["chat", "open the board's popup chat"],
@@ -369,11 +369,27 @@ if (Bun.argv[2] === "search" || Bun.argv[2] === "scrape") {
   process.exit(await cli(Bun.argv.slice(2)));
 }
 
-// `kaizen send <file>…`: files to the person's phone through LocalSend, see cli/localsend.ts.
+// `kaizen send <file>…`: files to the person's phone, see cli/localsend.ts and cli/whatsapp.ts.
+// The route is named, never guessed: --localsend or --whatsapp. Without one, a terminal asks,
+// and an agent (no terminal) gets the question back to put to the person.
 if (Bun.argv[2] === "send") {
-  // --whatsapp: the same command through the linked WhatsApp, see cli/whatsapp.ts.
-  const { cli } = await import(Bun.argv.includes("--whatsapp") ? "./whatsapp.ts" : "./localsend.ts");
-  process.exit(await cli(Bun.argv.slice(3)));
+  const args = Bun.argv.slice(3);
+  const has = (...f: string[]) => f.some((x) => args.includes(x));
+  let via = has("--whatsapp") ? "whatsapp" : has("--localsend", "--default", "--devices", "-h", "--help") || !args.length ? "localsend" : "";
+  if (!via) {
+    if (process.stdin.isTTY && process.stdout.isTTY) {
+      const rl = (await import("node:readline/promises")).createInterface({ input: process.stdin, output: process.stdout });
+      const a = (await rl.question("\n  Send with (1) LocalSend or (2) WhatsApp? ")).trim().toLowerCase();
+      rl.close();
+      via = a === "1" || a.startsWith("l") ? "localsend" : a === "2" || a.startsWith("w") ? "whatsapp" : "";
+    }
+    if (!via) {
+      console.log("\n  Where should it go? Ask the person, then run again with one of:\n    --localsend   to a phone or computer running LocalSend\n    --whatsapp    to a WhatsApp chat (yourself when --to is left out)\n");
+      process.exit(1);
+    }
+  }
+  const { cli } = await import(via === "whatsapp" ? "./whatsapp.ts" : "./localsend.ts");
+  process.exit(await cli(args));
 }
 
 // `kaizen remember …` / `kaizen recall …`: global knowledge, see cli/knowledge.ts.

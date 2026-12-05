@@ -54,6 +54,18 @@ After a direct change that shows on screen, run `kaizen preview <localhost url |
 (`bun run cli/install.ts web --port 7431 --no-open` gives a page to point it at) so a page opens in
 the board's Browser tab and a screenshot in its Preview tab. Never open a separate browser window.
 
+## Sending a file
+
+When the person asks for a file on their phone (or another device), send it with
+`kaizen send --localsend <file>...` (`--to <device name | address>` for a device other than
+their default). They tap Accept on the device. `kaizen send` with neither `--localsend` nor
+`--whatsapp` does not guess: ask the person which one, then run it again.
+
+When the person asks for a file on their WhatsApp, send it with
+`kaizen send --whatsapp <file>...` (`--to <chat name>`, `--text "<caption>"`); with no
+`--to` it goes to their own message-yourself chat. If it says WhatsApp is not linked, tell them to link it in the board:
+Settings → Phone → WhatsApp Bridge.
+
 ## Development
 
 ```bash
