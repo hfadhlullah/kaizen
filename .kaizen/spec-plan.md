@@ -90,6 +90,34 @@ materially different builds — put to the user as an *Open question* with optio
 all in one round, before anything is built. Three quick questions and a default for
 the rest is how a run ends up writing the second app instead of the first.
 
+**Self-hosted deploy: put the way in to the user.** When hosting is a server the user
+runs (a VPS, a home server, a mini PC) rather than a managed platform, how the app is
+reached from the internet is a foundation decision too, asked as an *Open question* with
+three options, the recommendation named with its reason:
+
+- `Caddy` — Browser, Caddy on :443, the app. Ports 80/443 are open and Caddy holds its
+  own certificate. Recommended for a VPS with a public IP. Then ask, only if it
+  matters, whether the DNS record is grey (DNS only, simplest) or orange (proxied by
+  Cloudflare: the server's IP is hidden, the firewall admits only Cloudflare's ranges,
+  and SSL mode is Full (strict) with an Origin certificate or a DNS challenge).
+- `CF Tunnel` — Browser, Cloudflare, `cloudflared`, the app. `cloudflared` dials out, so
+  no inbound port is open and the origin IP stays hidden; TLS ends at Cloudflare.
+  Recommended behind NAT or when the user wants no open ports. Put Caddy behind the
+  tunnel (`cloudflared` to `http://localhost:80`, Caddy routing by hostname) only when
+  several apps share the box; with one app the tunnel points straight at it.
+- `Coolify` — Coolify builds and runs the apps (git-push deploys). Recommended when the
+  user wants that. Then ask its entry: its proxy switched from Traefik to Caddy (ports
+  open), or the Cloudflare tunnel Coolify sets up for the server (no open ports).
+
+The choice, and the sub-setting when one was asked, is recorded in the plan's hosting
+decision, and the deploy of the empty app in the skeleton increment follows it. The
+steps are the plan's to write for that stack: the tunnel and its DNS route (or the DNS
+record), the Caddyfile or Coolify setting, and `cloudflared` and Caddy running as
+services that survive a reboot. Tunnel tokens, API tokens and origin keys never enter
+the repository, the plan or a log: they go in the server's environment or secret store.
+Opening the first public address is outward-facing, so the plan puts it behind its own
+confirmation, in any mode.
+
 **One run is the default. A project too big for one run is a roadmap.** This holds in
 every track: an app, a book, a house move, a course, a business launch. Propose a
 roadmap only when one run cannot safely hold the work: later parts depend on earlier
@@ -112,7 +140,8 @@ foundation round above becomes up to three rounds:
   roles, what it replaces; (2) the flows of each module and their domain rules;
   (3) the foundation choices, among them how it ships, as a multi-select — full CI/CD
   (tests and deploy on every merge), Docker (an image and a compose file that run
-  anywhere), a managed platform (Vercel, Fly, Railway or similar), mobile app ready
+  anywhere), a managed platform (Vercel, Fly, Railway or similar), a self-hosted server (the
+  options in *Self-hosted deploy* above), mobile app ready
   (store builds with signing, for example Capacitor or Expo/EAS), or a simple manual
   deploy — and, where the app has a screen and no design system exists, its look and
   feel, asked as item 7 *Design direction* below says: the feel (for example rich and
