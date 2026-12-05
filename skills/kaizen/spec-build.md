@@ -134,6 +134,31 @@ change no note covers is not written up here: list it in `03-impl.md` as "no not
 covers `<path>`" — the main thread's *Docs gate* in `spec-main.md` documents it before
 the run is done. No Index, nothing to do.
 
+**Build from the concept, where the plan builds on one.** When the Framing says `Builds on
+concept <name>` or the plan has a `## Concept`, and that concept's `concept.json` says
+`"kind": "app"`, the concept's export in
+`design/concept/<name>/` is the starting code, not a picture to redraw:
+
+- Copy its theme file and components from `src/` into the product, as files, before
+  writing any screen. Where the product already has them from an earlier run, check they
+  still equal the concept's and leave them.
+- Start each screen the plan maps to a concept screen from that screen's file, then wire
+  in real data, real calls and real routes. Keep its layout, components and tokens.
+- Build a screen marked `new, not in concept` only from the concept's components and
+  tokens, following its `DESIGN.md`.
+- Sample data from the concept never ships; it may stay as test fixtures.
+- Capture the `## Preview` screenshots of every mapped screen at the concept's widths, with
+  data that matches the concept's sample where it can, named `<screen id>-<width>.png`,
+  so the reviewer can lay them beside `screens/`. List in `03-impl.md` how to reach each
+  mapped screen in the product: its URL or route, the sign-in or seed data it needs, and
+  any steps.
+- A change to how a mapped screen looks that the plan did not approve as a deviation is a
+  wrong step: stop and report it, as with any step that turns out wrong. Do not "tidy" a
+  concept component on the way.
+
+For a native lock, where the concept is an HTML imitation, the theme values and layout are
+followed and the screens are redrawn in the native toolkit; say so in `03-impl.md`.
+
 **Read the plan's File manifest instead of searching.** The planner already located
 every path this run touches. Search the material only for what the manifest does not
 cover, and note in `03-impl.md` what was missing from it.

@@ -41,8 +41,9 @@ already installed Playwright in `~/.kaizen/kaizen-book`, the scripts use that on
 Read [`references/design.md`](references/design.md). Ask what kind of game it is, who plays, on what device, and how long a session lasts.
 For the event / learning track, also ask **who the client is and their sector, before writing any content**. On the real project, content was first written for
 the wrong sector and every case had to be rewritten.
-When the direction is still open, run the `kaizen-concept` skill: truly different concepts, each with its signature
-round playable to the result, on one review page. Build nothing big until one concept is picked.
+When the direction is still open, run the `kaizen-concept` skill with the game pack: truly different concepts, each with its signature
+round playable to the result, on one review page. Build nothing big until one concept is picked. The approved concept lands in
+`design/concept/<name>/`; the GDD follows it.
 
 ## 2. GDD, approved
 Write `docs/GDD.md` from the skeleton in `design.md`. Every game gets a core loop, controls on phone and laptop, a fail state and win state, tuning knobs, and a difficulty curve.

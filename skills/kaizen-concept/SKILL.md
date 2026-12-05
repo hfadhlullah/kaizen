@@ -1,28 +1,54 @@
 ---
 name: kaizen-concept
-description: Concept-first stage for a new app or digital product. Produces as many truly different product concepts as the user asks for (default 3) as clickable, art-directed prototypes on one review page, and gets one approved before any real build. Use when the user plans a new app, website, SaaS, or digital product and wants concepts, variations, directions, or a mockup first, or says "konsep dulu", "bikin variasi", "jangan langsung bikin", "mau lihat opsi dulu". Also use inside a kaizen run for a new product, after discovery and before the plan approval. Skip for a change to an existing product with an established design, a small UI tweak, or when the user has already approved a concept.
+description: Concept-first stage for a new app, website, game, artwork or graphic design. Locks what the real thing will be built with (for an app, its UI kit such as shadcn, Ionic or Material), then produces as many truly different concepts as the user asks for (default 3) as clickable or playable prototypes on one review page, gets one approved, and exports it as the code and design every later build starts from. Use when the user plans a new app, website, SaaS, digital product, browser game, illustration, logo, brand, poster or social set and wants concepts, variations, directions, or a mockup first, or says "konsep dulu", "bikin variasi", "jangan langsung bikin", "mau lihat opsi dulu". Also use inside a kaizen run for a new product, after discovery and before the plan approval. Skip for a change to an existing product with an established design, a small UI tweak, or when the user has already approved a concept.
 ---
 
 # Kaizen Concept
 
 Nothing real gets built until the user approves a concept. A concept is a different
-promise of the product, told in its own world, not a different skin or a different
-layout of the same components.
+promise of the work, told in its own world, not a different skin or a different
+layout of the same components. The approved concept is not a picture of the product: it
+is exported as code and design that every later build starts from, so what was approved
+is what ships.
 
 ```
-read -> interview -> gather references -> [user picks] -> N proposals -> [user OKs cards] -> prototypes + craft pass -> slop check -> review page -> [votes] -> revise or merge -> approved -> DESIGN.md + handoff
+read -> interview (kind, lock, the rest) -> gather references inside the lock -> [user picks] -> N proposals -> [user OKs cards] -> prototypes in the locked stack + the pack's checks -> slop check -> review page -> [votes] -> revise or merge -> approved -> export to design/concept/<name>/ + DESIGN.md + handoff
 ```
 
 Some steps have their own file beside this one. Read it at that step, not before:
 
 | Step | Read |
 |---|---|
+| 2. Interview, after the kind is known | `kinds/<kind>.md`, the pack for this kind (`app`, `game`, `art`, `graphics`). It holds the lock and every rule particular to the kind, and it is read again at steps 5, 6 and 10 |
 | 2. Interview | `outside-skills.md`: which installed design skills this job uses |
 | 3. Gather references, 4. Pick | `references.md`, `themes/` for the built-in themes, `palettes.md` |
 | 5. Propose | `page-anatomy.md` (structure by the visitor's job), `copy.md` (fact sheet, voice) |
 | 6. Build | `craft.md`, `copy.md`, the Floor of `slop-check.md`, and from `motion.md` its rules plus only the recipes for components the concept has |
-| 6. UX and platform rules | `ux-rules.md`, the sections for the platform |
+| 6. UX and platform rules, apps | `ux-rules.md`, the sections for the platform |
 | 7. Slop check | `slop-check.md`, then `critique.md` (the reviewer reads both) |
+
+## Kinds and packs
+
+The steps below are shared by every kind of concept. What differs per kind lives in a pack
+under `kinds/`, read once the kind is known:
+
+| Kind | Pack | Its lock | The prototype is |
+|---|---|---|---|
+| App: web app, mobile app, desktop app, website, landing page | `kinds/app.md` | The UI kit (shadcn, plain CSS, Ionic, Material, native, …) | Clickable screens built in the kit, in the platform's frame |
+| Game (browser) | `kinds/game.md` | Renderer, input and device | A playable greybox of the core loop plus a key art frame |
+| Art: illustration, painting, cover, 3D, pixel art | `kinds/art.md` | Medium and output | Thumbnails, then one finished piece per concept |
+| Graphics: logo, brand, poster, social, packaging | `kinds/graphics.md` | Placements and format | The design in its real places, plus a variant set |
+
+Each pack has the same six parts: *Lock*, *Concepts differ on*, *The prototype is*,
+*Checks*, *Slop for this kind*, *Hand off*. A request that is two kinds, such as an app
+and its logo, is two concept sets, run one after the other, the first one's approved
+result binding the second.
+
+**The lock** is what the real thing will be built with. It is asked before references,
+because it decides which references make sense, and it holds for the whole set: concepts
+differ inside the lock, never by it, unless the lock itself is the open decision. When the
+lock changes after references were picked, say so and restart from step 3, since a
+reference set picked for one stack does not carry over to another.
 
 ## How many concepts
 
@@ -38,26 +64,6 @@ concept, then do it.
 
 A later "tambah 2 lagi" adds concepts to the same review page and keeps the existing
 ones.
-
-## Product type decides the approach
-
-How people choose a product decides what a concept must show. A B2B buyer decides from
-the pitch; a developer or a consumer decides by using it in the first minutes. Settle
-the product type first, then read its row.
-
-| Product type | What decides adoption | Concepts differ on (the promise) | Prototype first | Proof that counts |
-|---|---|---|---|---|
-| B2B, sales-led | A committee is convinced | The sales argument: features, result, risk, future | Landing page, then app screens inside app frames | Real data with sources, regulations, client logos |
-| B2B, self-serve SaaS | A user tries it, a boss approves | Time to first value, and what the workflow replaces | Signup to first result, then landing | Case studies, integrations, security, pricing |
-| Developer tool | It is useful within five minutes | The workflow model: what the user does first, and where | README and quickstart, then the tool running (terminal, board, editor) | A real demo or recording, one command to try |
-| Content app (reading, music, video) | Consuming feels right | The consumption model: how content is read, heard, or watched | The content screen with real content | The content itself |
-| Habit app (fitness, diet, learning, money) | Still opened after two weeks | The motivation model: who or what keeps the user going | Onboarding, day 1, day 7, a reminder | Progress over time, streaks, store reviews |
-| Marketplace | Both sides find value | Which side is served first, and how trust is built | Search to transaction, both sides | Listings, reviews, guarantees |
-| Internal tool | Users have no choice, work gets lighter | The working model: how a person runs their day in it | The daily screen, then the one decision it speeds up | Time saved, fewer steps |
-
-Other types follow the same columns. When the product type itself is undecided, such
-as "B2B for schools or B2C for parents", one concept per candidate type is a valid
-set, since that is the bigger decision.
 
 ## Market and the users' medium
 
@@ -84,9 +90,10 @@ most B2B, the pitch speaks to the buyer and the app speaks to the user.
 ## The test for a real variant
 
 Concepts are built in this order, and each concept must differ from all the others at
-every level:
+every level. These are written for an app; each pack's *Concepts differ on* says how the
+six levels read for its kind.
 
-1. **Promise:** the answer to "why choose this?", from the product type's column. One sentence that sells something different: "Forget the admin, focus on teaching", not "the green version".
+1. **Promise:** the answer to "why choose this?", from the product type's column (`kinds/app.md`). One sentence that sells something different: "Forget the admin, focus on teaching", not "the green version".
 2. **Audience and proof:** who it suits best, who it risks losing, and its own evidence with a real source.
 3. **Image medium:** what the world is made of, such as painting, photo collage, cinematic photo, 3D, illustration, editorial print, or real product footage.
 4. **Type:** a different pairing, such as sans only, serif with sans, or display with mono. Not the same family at another weight.
@@ -94,8 +101,9 @@ every level:
 6. **Structure:** onboarding and navigation that follow from the promise, such as one school day room by room, role tabs, or a single chat.
 
 The promise drives the rest: the image medium, type, and structure are chosen because
-they tell that promise best. If swapping the CSS or the pictures could turn one concept
-into another, it failed. Redo it.
+they tell that promise best. If swapping the CSS, the theme file or the pictures could
+turn one concept into another, it failed. Redo it. The lock is shared, so it never counts
+as a difference.
 
 ## Steps
 
@@ -103,53 +111,69 @@ into another, it failed. Redo it.
 
 Read everything the user brought first: the brief, files, references, and links. Then
 report in one short block what was understood, what was assumed, and what is still
-open, such as "Product type: habit app (assumed, correct me)". Under a kaizen run,
-follow the Discovery rules in `spec-plan.md`.
+open, such as "Kind: app. Product type: habit app (assumed, correct me)". Look for an
+approved concept already in the project (`design/concept/*/concept.json` with `status:
+"approved"`): when one exists, say so, since a new concept replaces it only when the person
+approves the new one. Under a kaizen run, follow the Discovery rules in `spec-plan.md`, and
+when the run has `00-explore.md`, take its confirmed answers instead of asking them again.
 
 ### 2. Interview
 
-Ask only what the material leaves open, in one round, each with options and a
-recommendation. The order matters, since each answer narrows the next:
+Ask only what the material leaves open, each with options and a recommendation. The
+order matters, since each answer narrows the next. The first two come first, in their own
+round, because the rest is phrased by them:
 
-1. **Product type**, from the table above. Skip when the brief makes it plain, and state it.
-2. **Market:** local or global, language, and how it is bought.
-3. **Users and their moment:** who they are, when and where they open it, on what device. Example: office workers at 6 in the morning before work.
-4. **The users' medium and taste:** what they look at every day, and which tools they already use.
-5. **What must not be wrong:** for example injury safety, medical claims, shaming people, or money errors.
-6. **Assets:** brand rules, real content, and which image source to use. Content apps need real content the user may use; placeholder content makes the review meaningless. Ask also for products or sites they like or dislike; step 3 shows them next to others.
-7. **Judging:** who decides, and what matters most: ease, difference, or build speed.
-8. **Number of concepts.**
-9. **Design skills:** only when Hallmark, Taste, Impeccable or Emil's skills are installed, which of them this job uses (`outside-skills.md`). The user decides; kaizen's own rules cover whatever is not picked.
+1. **Kind:** app, game, art or graphics (*Kinds and packs* above). Skip when the brief makes it plain, and state it. Then read `kinds/<kind>.md`.
+2. **The lock:** the pack's question, with the pack's options and a recommendation. For an app, the UI kit. Skip when the material already shows it, and state it.
 
-Phrase the questions for the product type: a fitness user is not asked about a
-committee. For anything else, such as mood, colour, or animation level, propose a value
-in the proposals and let the user correct it, so the interview never feels like a form.
+Then the rest, in one round, phrased for the kind and the lock:
+
+3. **Product type** (apps), from the table in `kinds/app.md`. Skip when the brief makes it plain, and state it.
+4. **Market:** local or global, language, and how it is bought or reached.
+5. **Users and their moment:** who they are, when and where they open or see it, on what device. Example: office workers at 6 in the morning before work.
+6. **The users' medium and taste:** what they look at every day, and which tools they already use.
+7. **What must not be wrong:** for example injury safety, medical claims, shaming people, or money errors.
+8. **Assets:** brand rules, real content, and which image source to use. Content apps need real content the user may use; placeholder content makes the review meaningless. Ask also for the products, sites, games or works they like or dislike, as links, screenshots or files; step 3 shows them next to others.
+9. **Judging:** who decides, and what matters most: ease, difference, or build speed.
+10. **Number of concepts.**
+11. **Design skills:** only when Hallmark, Taste, Impeccable or Emil's skills are installed, which of them this job uses (`outside-skills.md`). The user decides; kaizen's own rules cover whatever is not picked.
+
+Phrase the questions for the kind and product type: a fitness user is not asked about a
+committee, and a poster is not asked about navigation. For anything else, such as mood,
+colour, or animation level, propose a value in the proposals and let the user correct it,
+so the interview never feels like a form.
 
 List the product's **core features** from the brief, then check them again at the end.
 Every concept must show every core feature working end to end, not as a placeholder.
 The flagship feature gets its complete flow, including its result screen, and each
-concept presents that result in its own way. Onboarding is always included.
+concept presents that result in its own way. For an app, onboarding is always included.
+For other kinds, the core features are the parts the pack names (a game's loop to its
+result, every placement of a logo, every piece of a series).
 
 ### 3. Gather references
 
-Read `references.md`. Find 4 to 8 real references that fit the product type and mood:
-the user's own, real products in the same category, a shadcn baseline, and 2 or 3
-built-in themes from `themes/`. Screenshot each and write one measurable line on what
-to take from it. Build the pick page, served by `serve.ts`, which saves the user's
+Read `references.md`. Find 4 to 8 real references inside the lock that fit the kind,
+product type and mood: the user's own links, screenshots and files, real work in the same
+category, the lock's baseline (for a shadcn app, shadcn blocks and themes), and for apps
+2 or 3 built-in themes from `themes/`. Screenshot each and write one measurable line on
+what to take from it. Build the pick page, served by `serve.ts`, which saves the user's
 picks when they press Done.
 
 ### 4. Pick references
 
 The user marks each reference Like or Avoid, with a note on what exactly, and presses
 Done; the picks arrive in `.preview/references/picks.md` without pasting. No concept is proposed before at least one Like, unless
-the user chooses to skip, which is recorded.
+the user chooses to skip, which is recorded. A liked reference that the lock cannot build,
+such as a WebGL effect under a plain CSS lock, stays liked and is marked *take the feeling,
+not the build* (`references.md`).
 
 ### 5. Propose before building
 
 Give the requested number of concepts as short cards, cheap to change:
 
 - Name and promise
-- References: the liked references it builds on, and what it takes from each
+- The lock, the same line on every card (for an app: the kit and version, and for a native lock, what will not carry over)
+- References: the liked references it builds on, and what it takes from each; for one marked *take the feeling, not the build*, what cannot be copied in the lock
 - For whom, who it risks losing, and its proof
 - Image medium and art direction in one line
 - Type pairing, colour reason, and animation level
@@ -183,7 +207,7 @@ Animation level is chosen per concept, and follows the users: motion is required
 an audience whose medium is motion, and subtle for people doing admin work.
 
 - **Calm:** CSS transitions only.
-- **Rich:** GSAP for page transitions, staggers, scroll stories, and number or chart animation. Load GSAP from cdnjs at an exact version.
+- **Rich:** GSAP for page transitions, staggers, scroll stories, and number or chart animation. Load GSAP from cdnjs at an exact version, or, in a project with a kit, install it at an exact version so the build gets the same one. An effects layer such as Aceternity or Magic UI belongs here or in Cinematic, picked per concept (`kinds/app.md`).
 - **Cinematic:** Rich, plus scroll-driven scenes, a camera moving through one image, or Three.js when the idea truly needs 3D.
 - **Promo video:** HyperFrames renders a video, not live UI. Use it for a concept teaser or hero clip, through the `hyperframes` skill, and embed the MP4 in the landing or review page.
 
@@ -199,104 +223,53 @@ Step 6 has three parts: **6a** build the first screen, **6b** the first-screen r
 **6c** build the rest with the craft pass.
 
 **First screen first.** Build each concept's first screen alone (the hero of a
-landing page, the main screen of an app), capture it, and have a fresh subagent review
-it as *First-screen review* in `slop-check.md` says, before building anything else. A
+landing page, the main screen of an app, the first playable moment of a game, the main
+piece of a graphic or art set), capture it, and have a fresh subagent review it as
+*First-screen review* in `slop-check.md` says, before building anything else. A
 weak first screen fixed now costs a few lines; found at step 7 it costs a rebuild.
 No other screen of that concept exists until this review has answered, and the report
 says when it ran.
 
-Put them in `.preview/`, kept out of git through `.git/info/exclude`:
+Put them in `.preview/`, kept out of git through `.git/info/exclude` while the concepts are
+being made (step 10 exports the approved one to a committed folder):
 
 ```
 .preview/konsep.html            review page
-.preview/konsep/<name>/         one clickable prototype per concept, with its assets
+.preview/konsep/<name>/         one prototype per concept, with its assets
 ```
 
-- Each prototype is a standalone page that runs from `file://` or the review server.
+- **Built in the lock.** Each prototype is made the way the pack's *The prototype is* says. For an app with a web kit, that is a small React and Vite project using the kit's real components and its theme file, built to `dist/` for the review page; for plain CSS or a native lock, a standalone page that runs from `file://` or the review server. Never a hand-drawn look-alike of a kit that was locked.
 - Write the user-facing text in the product's language and market.
 - **Hero:** the first screen shows the signature mechanic working, on the concept's own image world. Not a headline beside a stock picture.
 - **Story:** a marketing page is told as one story, such as one school day or one week of training, not a list of feature sections.
-- **Real screens:** app screens appear inside app or device frames, built in HTML or captured from the prototype. Never grey boxes.
-- Keep the flow clickable from the first screen to the main result.
+- Keep the flow clickable or playable from the first screen to the main result.
 - **Style knobs:** each concept may carry a small switcher, such as two styles or three accent colours, so reviewers try a variation without a new round. Keep it to one or two knobs.
 - Share logic between concepts only where the result stays different. Rendering stays per concept.
-- Meet the basics: 44px touch targets, visible focus, no horizontal scroll at 375px, reduced motion respected.
-- Add a URL parameter that jumps to key screens, so they can be screenshotted.
-
-**Platform shapes the prototype.** Build each concept for the platform it ships on, and
-show it the way that platform is used:
-
-| Platform | Frame on the review page | Layout and navigation inside | Check widths | Main extra checks |
-|---|---|---|---|---|
-| Mobile app | Phone frame with status bar and home indicator | Bottom bar of 3 to 5 destinations; sheets from below | 390, and 1280 for the page around it | Thumb reach, safe areas, 44pt or 48dp targets |
-| Web app | Browser window with an address bar showing a real-looking path per page | Left sidebar or top bar; a URL per page; tables that turn into lists when narrow | 1280 and 1440, plus 390 when it must work on phones | Keyboard: tab order, Esc closes, Enter submits; data kept on refresh |
-| Desktop app | OS window with a title bar and window controls for the target OS | Menu or command bar, resizable panes, dense content, right-click and drag where useful | 1280 and 1440 | Keyboard shortcuts shown in menus, hover states, window resizing |
-| Landing page | Browser window at desktop size, plus a phone frame for the mobile version | One story, top bar with few links, one action per section | 1440 and 390; the first screen also at 1280x800 | First screen says what it is, for whom, and one action; LCP under 2.5s, CLS under 0.1; real product screens in frames |
-
-A product with several surfaces, such as a landing page and an app, gets each surface
-built in its own frame inside the same concept. The review page shows each concept's main
-surface first, and the others as a second preview.
-
-### Craft pass
-
-A concept with the right idea still looks unfinished without these. Check each
-concept, and apply what fits its world:
-
-- **Tokens first:** every colour, radius, shadow, and duration comes from a small set of variables, and each colour has one written job, such as action, selected, AI, or status.
-- **Surface:** large flat backgrounds get a texture, grain, or image when the world calls for it. Plain cream or plain grey over a large area reads as cheap.
-- **Shadows:** soft, long, and tinted with the world's dark tone, not black. A shadow means "floats above the page"; flat cards use a hairline or an inset line instead.
-- **Type:** a display face with character for headings, `text-wrap: balance`, tabular numbers for figures, and no single word picked out in a heading by colour or italic.
-- **Controls:** one primary action per screen. Buttons respond to press, for example `scale(.97)`. Focus rings match the world.
-- **Motion:** as `motion.md` says: entrances rise 8 to 16px over 0.35 to 0.5 seconds, clicks finish within 300ms and hovers within 150ms, the two easing tokens, numbers count up once, repeating motion only for small pointers.
-- **States:** every control has default, hover, focus, active, disabled, loading, error and success; every list has empty, one item, and long content.
-- **Neutrals:** greys tinted toward the concept's main hue, never plain grey.
-- **Edges and details:** one detail that belongs to the world, such as a wavy edge where paper meets painting, an ink outline on stickers, or a film grain over photos.
-- **Images:** one consistent art direction per concept, with text set in HTML, not in the image.
-- **Two tests:** blur the screenshot, and the most important thing is still seen first; put a competitor's name on the main heading, and if it still reads true, rewrite it.
-- **References:** the concept still carries what the user liked in `picks.md`, and none of what they marked Avoid.
-
-### UX and platform rules
-
-A concept is judged as a real product, so it follows its platform. The full rules, each
-with its source, are in `ux-rules.md` beside this file; read the sections for the
-platform being built. The ones most often broken:
-
-- **Prototype controls stay outside the app.** Screen jumpers, step lists, sample-data labels, and disclaimers sit beside the device frame or on the review page. Inside the frame the app looks as it would ship.
-- **Navigation fits the platform.** Mobile: a visible bottom bar of 3 to 5 destinations, each icon plus a one-word label, none hidden or disabled; onboarding, settings, and the lock screen are never tabs. Web app: a visible top or left navigation and a URL per page. Desktop: window chrome with a title bar and a command bar or menu. Marketing: a top bar with few links. Hidden navigation is measurably slower.
-- **Every main screen has its states:** default, empty (what goes here, and the action that fills it), loading (a skeleton, not only a spinner), error (beside its source, plain words, the fix, input kept), and success.
-- **Undo over confirm:** reversible actions get an Undo toast; only irreversible ones ask first, with a named verb button.
-- **Onboarding:** none, or at most 3 skippable steps that teach by doing. Ask for permissions at the moment of use, with the reason.
-- **Platform frame:** a mobile mock shows the status bar and home indicator with bars inset from the safe area; a desktop mock has a title bar with window controls.
-- **Numbers:** text contrast 4.5:1, large text and icons 3:1, computed, not judged by eye. Touch targets 44pt on iOS and 48dp on Android. Feedback within 100ms. Interaction motion 200 to 300ms at most, ease-out on enter and exit, never on frequent or keyboard actions. Marketing pages: LCP under 2.5s, CLS under 0.1, and the first screen says what it is, for whom, and one action.
-- **Type:** at most 2 typefaces on one scale, plus a mono for figures or code when the product shows them, body at least 16px. Avoid the defaults that mark generic output, such as Inter, Roboto, Arial, system fonts, or Space Grotesk, unless the concept needs them.
-- **The last screen of the main flow** is designed: a clear result and the next step, not a generic "Success!".
-
-Before the review page, run each concept through the 30-item checklist in section 8 of
-`ux-rules.md`, fix what fails, and report what still fails. When the `ui-ux-pro-max`
-skill is installed, also run 3 to 5 of its read-only searches as described in section
-7 of that file. Where its advice conflicts with these rules, such as confirming a delete
-instead of offering Undo, these rules win.
+- **The pack's build rules and checks:** for an app, the platform table, the craft pass, the UX and platform rules and the word budget in `kinds/app.md`; for other kinds, the pack's *The prototype is* and *Checks*. Run them before step 7.
 
 ### 7. Slop check
 
 Read `slop-check.md`. Capture every prototyped screen at the platform's check widths,
-then hand the screenshots, the HTML, the concept card, `picks.md`, `slop-check.md` and
-`critique.md` to a fresh subagent that did not build the concept, never the build conversation. It
+then hand the screenshots, the source path (the HTML, or for a kit, its `src/`), the concept card, `picks.md`, `slop-check.md` and
+`critique.md` to a fresh subagent that did not build the concept, never the build conversation,
+and name the kind and the lock so it applies the `[all]` items plus the kind's tags. It
 answers `ship`, `fix` or `recapture` with at most 8 findings. Fix and check once more:
 at most 2 rounds. What stays open goes in the report.
 
 ### 8. Build the review page
 
-The review page is a decision tool with as few words as the prototypes. It has two views,
-switched by the URL hash so the browser's back button works:
+The review page is a decision tool with as few words as the prototypes. Its labels are in
+the language the person and the reviewers use; the Indonesian labels below are examples,
+from a review held in Indonesian. It has two views, switched by the URL hash so the
+browser's back button works:
 
-- **Menu:** a short heading and one large tile per concept, each in that concept's own colours and display font, with its number, name, one-line promise, and a "Lihat" button. Research, when it exists, sits above the tiles as a few number cards, each with its source as a link. Never invent numbers.
+- **Menu:** a short heading and one large tile per concept, each in that concept's own colours and display font, with its number, name, one-line promise, and a view button ("Lihat"). The lock sits once above the tiles, since it is the same for all. Research, when it exists, sits above the tiles as a few number cards, each with its source as a link. Never invent numbers.
 - **Detail**, one per concept:
   - A back link to the menu
   - Name and one-line promise
   - Three short rows: for whom, signature mechanic, risk. Add main proof and market gap for B2B.
-  - A live preview in the platform's frame from the table above, plus a "Coba layar penuh" button
-  - Setuju, Perlu revisi, and Tidak cocok buttons, a name field remembered once entered, a comment box, and a send button
+  - A live preview in the frame the pack names (the platform's frame for an app, a device frame with Play for a game, the piece in its place for art and graphics), plus a full-screen button ("Coba layar penuh")
+  - Approve, needs revision and not a fit buttons ("Setuju", "Perlu revisi", "Tidak cocok"), a name field remembered once entered, a comment box, and a send button
   - Results with counts and names, for example "Setuju 3: Dede, Devi, Hidayatul", then each comment with its name and vote
   - Status chip only when concepts differ in status, such as *Dipilih* or *Tidak dilanjutkan*, and after a revision a short "what is new in this version" list
 - **Experiments** that are not full concepts sit in the menu as smaller tiles below the concepts.
@@ -320,8 +293,12 @@ When others will review, keep votes in a shared store:
 - Refresh results on a short interval.
 - Test from the public address: a valid vote, a rejected vote, persistence across a restart, and an actual click in the page. Remove test data afterwards.
 
-Deploy only when the user asks, with the project's deploy method. Tell the user what is
-public, and that without login anyone with the link can vote under any name.
+The review page runs on localhost by default (`bun serve.ts`), which is enough for a
+reviewer on the same machine. Make it public only when the person says yes to a public
+link, with the project's deploy method; where there is none and the person hosts it
+themselves, use the options in *Self-hosted deploy* in `spec-plan.md` (Caddy, Cloudflare
+Tunnel, Coolify). Tell the user what is public, and that without login anyone with the
+link can vote under any name.
 
 ### Verify and report
 
@@ -337,14 +314,14 @@ clicks to its result, not only by URL jumps. Then report:
 - Per concept: the references it built on, the slop check verdict and rounds, and any Reflex item kept with its reason
 - Your recommendation, including what to merge
 
+Mark sample data outside the product, never inside the app UI: one quiet "Sample data"
+line beside the device frame or on the review page, together with any disclaimer such as
+"needs a dietitian's check". The app screens stay as the real product would look.
+
 When the concepts are ready, offer in one line to send the screenshots to the person's
 WhatsApp. On a yes, send them with `kaizen send --whatsapp <screenshot>... --text "<concept name>"`
 (`--to <chat name>` for a chat other than their own). If it says WhatsApp is not linked,
 tell them to link it in the board: Settings → Phone → WhatsApp Bridge.
-
-Mark sample data outside the product, never inside the app UI: one quiet "Sample data"
-line beside the device frame or on the review page, together with any disclaimer such as
-"needs a dietitian's check". The app screens stay as the real product would look.
 
 ### 9. Revise until one is approved
 
@@ -358,7 +335,30 @@ concept or merge.
 
 When a concept is approved:
 
-1. **Extract `DESIGN.md`** from the approved prototype's CSS, into `.preview/konsep/<name>/download/`, with token files beside it (`tokens/*.css`), the brand files, and the images. It holds:
+1. **Export it to `design/concept/<name>/`** in the project, a folder that is committed, so a later run, a worktree, another agent or a teammate finds the same concept. `<name>` is the concept's slug. Never overwrite a file there without asking; when the folder exists from an earlier round of the same concept, replace it as the new version and say so. It holds:
+   - `src/`: the prototype's source as built, without `node_modules`, `dist` or caches. For an app with a web kit: the theme file, the components (the kit's as installed, plus every extension), one file per screen named by its id, the sample data, and everything needed to build it again: `package.json` and its lockfile with exact versions, `index.html`, the Vite config, the Tailwind config where there is one, `components.json` for shadcn, and `tsconfig.json`. The export is built once from a clean copy (`bun install && bun run build`) before it is called done.
+   - `screens/`: a screenshot of every prototyped screen at each check width of its platform, named `<screen id>-<width>.png`, captured the way *Verify and report* says. A later build compares against these.
+   - `DESIGN.md` and `tokens/`, from item 2, plus the brand files and the images.
+   - `handoff.md`, from item 3.
+   - `concept.json`, the marker every later run reads:
+
+     ```json
+     {
+       "name": "<slug>",
+       "title": "<concept name>",
+       "kind": "app",
+       "lock": { "kit": "shadcn/ui", "version": "<exact>", "platform": "web" },
+       "status": "approved",
+       "approved_by": "<who approved>",
+       "approved_at": "<ISO date>",
+       "theme": "src/<path to the theme file>",
+       "screens": [{ "id": "home", "file": "src/<path>", "shots": ["screens/home-1280.png", "screens/home-390.png"] }]
+     }
+     ```
+
+     `kind` is the pack's name; `lock` holds the pack's lock fields; `theme` and `file` are set where the kind has them (apps), and left out otherwise.
+   - One approved concept is active per kind in a project: an app concept and a logo concept are both active. Approving a new concept of the same `kind` sets the previous one's `concept.json` to `"status": "superseded"` and leaves its folder in place as history; a concept of another kind is never touched.
+2. **Extract `DESIGN.md`** from the approved prototype's tokens and theme file, into the export folder, with token files beside it (`tokens/*.css`, and for a kit, its theme file as it is), the brand files, and the images. The pack's *Hand off* says what it becomes for its kind (an art bible for a game, a style guide for art, a brand kit for graphics). It holds:
    - The brand on one page, and five principles that decide every visual choice
    - Layers, when the product has several surfaces (marketing, app, a sub-brand), with which audience uses each; one layer per screen, never mixed
    - Colour tokens, each with its job and its contrast ratio
@@ -371,8 +371,8 @@ When a concept is approved:
    - Ready-to-use prompts for another AI tool to build a page, a screen, or a deck from it
    - What is forbidden, and what is still missing from the user
    - References: each liked reference with what was taken from it, and what the user marked Avoid
-2. **Write a handoff note** for the build: where every source is, `.preview/references/picks.md`, the decisions that bind, the approved prototype marked as the binding UI reference, the rejected concepts as context only, and that no sample data ships in the real build.
-3. **Under a kaizen run**, record the approved concept in `02-approval.md`, add `## Concept` to the plan with the paths above and the picked references, and update its flows to match. For a roadmap, also record it under decisions in `.kaizen/roadmaps/<name>.md`, so every phase builds inside it.
+3. **Write `handoff.md`** for the build: where every source is, a copy of `.preview/references/picks.md`, the decisions that bind, the lock, the approved prototype marked as the binding UI reference and its source as the code the build starts from, the rejected concepts as context only, and that no sample data ships in the real build.
+4. **Under a kaizen run**, record the approved concept in `02-approval.md`, add `## Concept` to the plan with `design/concept/<name>/` and the picked references, and update its flows to match. For a roadmap, also record it under decisions in `.kaizen/roadmaps/<name>.md`, so every phase builds inside it. Every later run finds it through `concept.json` (*Concept stage* in `spec-plan.md`).
 
 ## No AI slop
 
@@ -389,7 +389,7 @@ Every word and element must earn its place. If removing it loses nothing, remove
 - When two things look alike, define the difference once where they appear: "Products grow without an end. Projects finish by a deadline."
 - For AI, say who decides: "AI prepares the questions. The teacher decides."
 - Write as the product's real users talk. No em dashes.
-- **Word budget:** an app screen carries at most about 10 words of prose (headings, sentences, hints, captions), not counting numbers, units, names, food or item names, form controls, and navigation. Headings are 1 to 3 words; no subtitles, hints, or captions; reasons are at most 3 items of 1 to 3 words; a notification is at most 6 words; a button is 1 to 2 words. Show it with a number, a label, an icon state, or the image instead of a sentence. A calm or editorial concept means fewer words, not longer ones. Count before reporting, list every remaining prose string per screen, and cut until each screen fits. Marketing pages get more room, but each section still says one thing.
+- **Word budget:** an app screen carries at most about 10 words of prose; the full rule is in `kinds/app.md`. Other kinds keep words to what the piece needs: a game's HUD and menus, the text a poster or cover carries.
 
 **Interface**
 
@@ -468,6 +468,9 @@ UX, or to develop a direction, not to produce three reskins.
 - A drawn label that contradicts the app's own logic, such as "half the rice" over a verdict of "add rice"
 - Tweaking one screen and calling it a new direction
 - Claiming a design skill or image tool was used when it was not
+- Building in plain HTML a look-alike of a web kit that was locked, so the build has to redraw it (a native lock is the one case built as an HTML imitation, by design)
+- Concepts that differ only by kit, or a kit's defaults left as they ship (its default font, plain grey, default shadows)
+- An approved concept left in `.preview/` only, where no later run can find it
 - Starting the build because the user liked one screen
 - A concept with no liked reference behind it, or one that brings back what the user marked Avoid
 - The builder running its own slop check when a fresh subagent was available

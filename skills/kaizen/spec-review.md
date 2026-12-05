@@ -59,6 +59,26 @@ Five checks are universal, in every track:
    technique is present and the written reason is not. An `R-nn` item that fails takes
    its severity on its own merits, like any finding outside the gate.
 
+**Where the plan builds on an app concept** (its Framing says `Builds on concept <name>`,
+or it has a `## Concept`, and that concept's `concept.json` says `"kind": "app"`), one more
+check, beside plan conformance: **concept conformance**. A concept of another kind is
+checked only as the plan's own gate items say.
+
+- Diff the product's theme file against the one in `design/concept/<name>/` (the `theme`
+  path in `concept.json`). A token that differs is a finding unless `02-approval.md` holds
+  an approved `deviation:` for it.
+- For each screen the plan maps to a concept screen, open the builder's screenshot beside
+  `design/concept/<name>/screens/<screen id>-<width>.png` at the same width, and capture
+  the screen yourself where the builder's is missing, reaching it the way `03-impl.md` lists
+  (route, sign-in, seed data); a mapped screen with no way listed is itself a `low` finding. Compare layout, components, type,
+  colour and spacing. Data differs; the design does not.
+- Read the mapped screens' code for components that are not the concept's (a hand-rolled
+  button beside the kit's own, a new card style).
+
+An unapproved difference on a mapped screen, or a changed token, is `high`. A `new, not in
+concept` screen built from components or tokens outside the concept is `medium`. A native
+lock is compared on tokens and layout only, as the plan says.
+
 Then the track's own checks. For software work: security, reuse and simplification,
 test coverage. For a document: completeness against its own structure, accuracy of
 every checkable claim, whether its intended reader can actually use it. For

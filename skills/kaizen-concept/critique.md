@@ -34,7 +34,18 @@ findings, and at most 2 rounds. This critique lives inside those limits.
   them to the user as suggestions only.
 
 Work in this order: look at the screenshots first, form the judgement, then read the
-HTML for evidence. Check only the screens the main flow uses.
+HTML or source for evidence. Check only the screens the main flow uses.
+
+**Which sections apply, by kind** (the kind and lock are named in the review prompt):
+
+| Kind | Sections |
+|---|---|
+| App | All: 1 to 6, and 7 in round 2 |
+| Game | 1, 2 read for play (can a new player find the goal, recover from a mistake, see the result), 4 with a first-time player, 5, 6 |
+| Art | 1 and 5 and 6. Instead of 2 to 4: does the piece read at its smallest size, and does the eye land where the concept card says |
+| Graphics | 1 and 5 and 6, plus 3 for a poster or post with text. Instead of 2 and 4: does it read at the smallest placement, in one colour, and in every place shown |
+
+The score table covers only the sections that apply; say which were left out.
 
 ## 1. Specificity verdict
 

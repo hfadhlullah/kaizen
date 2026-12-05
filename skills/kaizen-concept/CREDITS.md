@@ -31,7 +31,7 @@ The theme names, token values, palettes and the preview page are kaizen's own.
 - Source: https://github.com/pbakaus/impeccable
 - Licence: Apache License 2.0. Copyright 2025 Paul Bakaus.
 - Ideas used: the anti-pattern list (side stripes, glow, nested cards, hero metrics, reflex fonts, the four AI looks calibration), the full set of control states, tinted neutrals, the squint test, and a critique run by an isolated reviewer.
-- In: `craft.md`, `critique.md`, `copy.md`, `slop-check.md`, `motion.md`, the craft pass in `SKILL.md`.
+- In: `craft.md`, `critique.md`, `copy.md`, `slop-check.md`, `motion.md`, the craft pass in `kinds/app.md`.
 - Changes: ideas were rewritten into kaizen's files, merged with the other sources, and narrowed to concept prototypes. No Impeccable file is included. Its `ios.md` and `android.md` (derived from ehmo's MIT `platform-design-skills`) were not used.
 
 ## Emil Kowalski

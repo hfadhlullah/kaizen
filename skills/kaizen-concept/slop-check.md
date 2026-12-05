@@ -6,8 +6,10 @@ checks every prototype before the user sees anything. The agent that built a con
 is its weakest reviewer: it remembers what it meant, not what it made.
 
 Rules are tagged by where they apply: `[all]`, `[app]` (app, tool and dashboard
-screens), `[landing]` (marketing pages). A landing-page rule is never applied to an app
-screen. The sources of the UX rules are in `ux-rules.md` (ids such as A3 or U15).
+screens), `[landing]` (marketing pages), and for the other packs `[game]`, `[art]` and
+`[graphics]` (*Per kind* below). A rule is applied only to the kinds its tag names: a
+landing-page rule is never applied to an app screen, and an `[app]` rule never to a
+poster. The sources of the UX rules are in `ux-rules.md` (ids such as A3 or U15).
 
 ## Tiers
 
@@ -17,6 +19,26 @@ screen. The sources of the UX rules are in `ux-rules.md` (ids such as A3 or U15)
   numbers riders read on the platform"). A reason that would fit any concept is not a
   reason. More than 3 kept Reflex items in one concept is itself a finding.
 - **Finish:** craft detail. Reported, never blocking.
+
+## With a locked kit
+
+The lock decides which components a concept is made of; these rules decide the choices
+inside them. They are made through the kit's own theme variables (shadcn's CSS
+variables, the MUI theme, Ionic's `--ion-*`), so the build that copies the theme file gets
+the same look.
+
+- `[app]` Floor: every screen uses only the locked kit's components, or an extension of
+  one written as its own component file with its reason. No hand-rolled control beside
+  the kit's own, and no plain-HTML look-alike of a web kit that was locked. These kit rules
+  apply to a web kit lock only: plain CSS has no kit (its values come from tokens in
+  `:root`, as the first Floor rule says), and a native lock is built as an HTML imitation
+  on purpose (`kinds/app.md`).
+- `[app]` Floor: every colour, radius, type, shadow and duration value is one of the
+  kit's theme variables, set in its theme file. A value written straight into a component
+  is a stray value, as in the first Floor rule below.
+- `[app]` Reflex: a kit left as it ships: its default font, plain grey neutrals, its
+  default radius and shadows, its stock example layouts. A concept changes them through
+  the theme to fit its world, or keeps one with a reason.
 
 ## Floor
 
@@ -43,7 +65,7 @@ screen. The sources of the UX rules are in `ux-rules.md` (ids such as A3 or U15)
 - `[all]` No emoji used as icons; one icon family at one stroke width (A7, K20).
 - `[all]` No sparkle or star icon for AI.
 - `[all]` No drawn illustration standing in for the product: an SVG or CSS scene of a phone, dashboard or person where the real screen should be.
-- `[all]` No hand-drawn browser bar or OS window inside the page; the frame comes from the review page (SKILL.md, platform table).
+- `[all]` No hand-drawn browser bar or OS window inside the page; the frame comes from the review page (the platform table in `kinds/app.md`).
 
 **Words**
 - `[all]` None of: seamless, powerful, robust, smart, elevate, empower, unlock, unleash, supercharge, effortless, next-level, next-generation, world-class, best-in-class, cutting-edge, game-changer, revolutionary, transformative, holistic, leverage, synergy, journey, ecosystem, delve, and their translations. A literal use stays (a safety harness).
@@ -59,7 +81,7 @@ screen. The sources of the UX rules are in `ux-rules.md` (ids such as A3 or U15)
 - `[all]` No `transition: all`; no animated width, height, top, left, margin or padding.
 - `[all]` Anything moving longer than 5s next to other content has a pause control.
 - `[landing]` The headline, one sentence, the main action and the main visual are all visible in the first screen at 1280x800, and the hero is not sized in `vh` alone.
-- `[app]` Navigation fits the platform, and every main screen has its states (SKILL.md, UX and platform rules).
+- `[app]` Navigation fits the platform, and every main screen has its states (UX and platform rules in `kinds/app.md`).
 - `[app]` No fake dashboard of charts and stat cards standing in for the product's real working screen.
 - `[app]` No cards inside cards, and no same button repeated on every row; make the row tappable.
 - `[app]` A progress bar always carries its number: "72%, 43 days left".
@@ -119,6 +141,26 @@ four most common:
 - `[all]` Headings that are category labels: Features, Our story, Why us, Solutions.
 - `[all]` Default cast names (Priya, Marcus, Elara, Nimbus, Apex, Zenith) instead of names that fit the market.
 
+## Per kind
+
+**Game**
+- `[game]` Floor: a menu, a tutorial wall of text or a loading screen before the first play; the first input reaches play.
+- `[game]` Floor: the core loop cannot be played to a result (win, fail or score) in the prototype.
+- `[game]` Reflex: a generic asset-pack look shared with countless games; the art style is chosen for this fantasy.
+- `[game]` Reflex: screen shake, particles or glow on every action, so none of them means anything.
+
+**Art**
+- `[art]` Floor: AI artefacts left in: extra or fused fingers, broken eyes, garbled text, invented logos, impossible anatomy.
+- `[art]` Floor: a reference copied rather than learned from: its composition, character or signature motif reused as is.
+- `[art]` Reflex: the same trending style for every concept (soft glow, teal and orange, centred subject, shallow depth of field).
+- `[art]` Reflex: a subject that is unclear at thumbnail size.
+
+**Graphics**
+- `[graphics]` Floor: a mark that falls apart at its smallest placement, or does not work in one colour.
+- `[graphics]` Floor: print files without bleed and safe area, or CMYK values guessed from RGB.
+- `[graphics]` Reflex: a template mark (initials in a circle, a swoosh, a generic leaf, a gradient on everything).
+- `[graphics]` Reflex: a mockup that flatters a weak design: heavy shadows, blur or a dramatic scene hiding the mark.
+
 ## Finish
 
 - `[all]` Straight quotes where curly ones belong; three dots instead of an ellipsis.
@@ -151,11 +193,11 @@ At step 6, before the rest of a concept is built:
 ## The review
 
 1. The builder captures every prototyped screen of every concept, including sheets,
-   dialogs and empty, loading and error states, at the platform's check widths (SKILL.md,
-   platform table), after entrances finish or with reduced motion on. Screenshots go to
+   dialogs and empty, loading and error states, at the platform's check widths (the
+   platform table in `kinds/app.md`, or the pack's own sizes), after entrances finish or with reduced motion on. Screenshots go to
    `.preview/konsep/<name>/review/`.
 2. The builder dispatches a fresh subagent, one per concept or one for all, with only
-   these inputs: the screenshot folder, the prototype's HTML path, the concept's card,
+   these inputs: the screenshot folder, the prototype's source path (its HTML, or for a kit, its `src/`), the kind and the lock, the concept's card,
    `.preview/references/picks.md`, this file, and `critique.md` (the scored critique it
    reports beside its verdict). Never the build conversation, the
    builder's notes on what it meant, or other concepts' findings. The prompt says:

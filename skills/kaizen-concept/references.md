@@ -7,13 +7,34 @@ user likes and what they want to avoid. Nothing is prototyped before it ends.
 
 ## What to gather
 
-Take 4 to 8 references in total, in this order, and stop when the set covers the
-product's type and mood from SKILL.md:
+References are gathered after the lock (`SKILL.md`, step 2), and inside it: they show
+what the locked stack, medium or format can become, so a liked reference is one the build
+can follow. Take 4 to 8 references in total, in this order, and stop when the set covers
+the kind, the product type and the mood from SKILL.md:
 
 1. **The user's own:** links, screenshots, or files they named in the interview, and anything in `.preview/assets/` marked as a style reference.
-2. **Real products in the same category:** 2 or 3 products the user's buyers already know. Ask the user for names when the brief has none, or find them with a web search. Never invent a product or describe one from memory.
-3. **A component baseline:** 1 or 2 shadcn blocks or themes that match the platform, such as a dashboard, a sign-in, or a pricing block (`ui.shadcn.com/blocks`, `ui.shadcn.com/themes`). They show what a clean, ordinary version looks like, so the concepts can say how they differ from it.
-4. **Built-in themes:** 2 or 3 from `themes/`, dealt as below. When the user's brand or mood needs a colour or type starting point no theme gives, add one palette and one pairing from `palettes.md` as a tile of their own.
+2. **Real work in the same category:** 2 or 3 products, games or works the user's audience already knows. Ask the user for names when the brief has none, or find them with a web search. Never invent a product or describe one from memory.
+3. **The lock's baseline:** 1 or 2 references that show what a clean, ordinary version looks like in the lock, so the concepts can say how they differ from it:
+
+   | Lock | Baseline |
+   |---|---|
+   | shadcn/ui | shadcn blocks or themes that match the platform, such as a dashboard, a sign-in, or a pricing block (`ui.shadcn.com/blocks`, `ui.shadcn.com/themes`) |
+   | MUI, Ant Design, Chakra, Mantine | the kit's own templates or example pages |
+   | Ionic, Flutter Material, Compose | the platform's guide: Material 3 (`m3.material.io`) or Ionic's component pages |
+   | SwiftUI, native iOS or macOS | Apple's Human Interface Guidelines pages for the screens in question |
+   | Plain CSS | a shadcn block of the same screen, as the ordinary version |
+   | Game | a well-known game in the same genre on the same device, as play footage or screenshots |
+   | Art | works in the locked medium at the locked format |
+   | Graphics | marks, posters or posts in the same category, shown at the smallest placement too |
+
+4. **Built-in themes (apps):** 2 or 3 from `themes/`, dealt as below. With a kit, a theme is a starting point for the kit's theme variables, not a stylesheet of its own. When the user's brand or mood needs a colour or type starting point no theme gives, add one palette and one pairing from `palettes.md` as a tile of their own.
+
+**Outside the lock.** A reference the user brings, or likes, that the lock cannot build
+(a WebGL scene under a plain CSS lock, a native iOS gesture under Ionic, a painted look
+under a vector lock) stays in the set. Its tile and its line in `picks.md` are marked
+*take the feeling, not the build*, with what is taken (the mood, the rhythm, the colour) and
+what cannot be copied. The concept card repeats it, so nobody approves a concept expecting
+the thing the lock rules out.
 
 A reference earns its place by teaching something specific. Two references that teach
 the same thing are one reference; drop the weaker.
@@ -36,6 +57,8 @@ when it exists). If the user named a theme, it is one of the three.
   products at 1440x900, mobile products at 390x844.
 - Take the first screen, and one lower screen that shows the product's main working
   view or main section. Save as `.preview/references/<n>-<slug>-1.png` and `-2.png`.
+- For a game, capture a frame of play, not the store page. For art and graphics, capture
+  the work itself, cropped to it, at a size where its detail shows.
 - Dismiss a cookie banner by clicking its own button when there is one. When a page
   blocks headless browsers, needs a login, or shows only a wall, write that down and
   take another reference. Never draw or fake a screenshot.

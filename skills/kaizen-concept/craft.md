@@ -1,7 +1,7 @@
 # Craft
 
 Read this at step 6c, after the first screen is built and before the other screens.
-`SKILL.md` lists what to check in the craft pass. This file says how, with numbers.
+`kinds/app.md` lists what to check in the craft pass. This file says how, with numbers.
 `motion.md` owns every timing and easing value, `slop-check.md` owns what may never
 ship, and `ux-rules.md` owns platform rules. When this file and one of those disagree,
 they win.
@@ -341,7 +341,7 @@ into the page margin: `max(16px, env(safe-area-inset-left))`.
 the fold, never the largest first image. Use a different crop where the subject would
 vanish at small size.
 
-**Check widths.** As the platform table in `SKILL.md` says, plus 320 for any web
+**Check widths.** As the platform table in `kinds/app.md` says, plus 320 for any web
 surface and a 200% text zoom. At each width look for horizontal scroll, wrapped
 controls, clipped content and anything under a fixed bar.
 

@@ -127,7 +127,7 @@ The two surfaces use different amounts of language, and a mix-up shows at once.
 
 | | `[app]` | `[landing]` |
 |---|---|---|
-| Prose per screen | About 10 words (`SKILL.md` word budget) | Room for a story, but each section says one thing |
+| Prose per screen | About 10 words (word budget in `kinds/app.md`) | Room for a story, but each section says one thing |
 | Heading | 1 to 3 words, names the thing | 2 to 8 words, a result with an actor |
 | Button | 1 to 2 words | 1 to 5 words |
 | Notification | At most 6 words | Not applicable |

@@ -143,7 +143,8 @@ foundation round above becomes up to three rounds:
   anywhere), a managed platform (Vercel, Fly, Railway or similar), a self-hosted server (the
   options in *Self-hosted deploy* above), mobile app ready
   (store builds with signing, for example Capacitor or Expo/EAS), or a simple manual
-  deploy — and, where the app has a screen and no design system exists, its look and
+  deploy — and, where the app has a screen and no design system or approved concept
+  exists, its look and
   feel, asked as item 7 *Design direction* below says: the feel (for example rich and
   animated, calm and simple, enterprise and dense, gen-z and playful) and how much
   motion. A round with nothing left to ask is skipped. Under `runner: full` the
@@ -181,6 +182,36 @@ The rest of a roadmap plan — Work list, Steps, File manifest, gate — covers 
 only; it is this run's build. Later increments get their detailed plan in their own run.
 The others become child cards at the approval (see *Child cards* in `spec-main.md`).
 
+**An approved concept binds every later run.** Before anything else about design, look
+for `design/concept/*/concept.json` with `"status": "approved"` in the material (the
+`kaizen-concept` skill writes it at approval; at most one is approved per `kind`, older
+ones say `superseded`). This rule is about the app concept, `"kind": "app"`. An approved
+concept of another kind binds differently: a `game` concept binds `kaizen-game`'s GDD; an
+`art` or `graphics` concept is the style guide or brand kit a UI run follows where it uses
+those assets (the logo, the illustrations, the colours), named in the Framing, with no
+screen mapping and no theme diff. Found an approved app concept, and the run changes
+anything a person sees on a screen:
+
+- the Framing says `Builds on concept <name> (design/concept/<name>/)`, and the plan follows
+  the concept the way it would follow a `## Concept` from this run, with no *Design
+  direction* question;
+- the UI kit, the platform and the look are the concept's lock and theme, not a fresh
+  decision, and a Foundation's frontend line names them;
+- the Steps map each screen the run touches to a concept screen by its id from
+  `concept.json`, or mark it `new, not in concept` and say which concept components it is
+  built from;
+- a deliberate difference from the concept (a screen laid out otherwise, a token changed,
+  a component swapped) is an *Open question*, never a silent step. Its approval goes into
+  `02-approval.md` as `deviation: <screen or token> — <what changes> — <why>`, and only an
+  approved deviation lets the result differ;
+- the Verification gets a `block` item: `Every mapped screen matches its concept screen,
+  and the theme's tokens equal the concept's, except approved deviations — proof:
+  screenshots side by side at the concept's widths, and a diff of the theme file against
+  design/concept/<name>/<theme>`.
+
+Found, and the run changes nothing on a screen (an API, a migration, a CLI, a document):
+the concept is not mentioned. Not found: carry on below.
+
 **Concept stage.** A run needs one before the plan approval when the user asks for a
 design or concept first, in any words, or when the work is a new product with a screen
 and no approved design. Offer it in the second case: `Q: See concepts before building?`,
@@ -188,9 +219,9 @@ with `yes` (recommended) and `no`. On a yes, the main thread runs the `kaizen-co
 skill during the `plan` stage, for a roadmap after Discovery and before the Foundation
 is final. It reports `kaizen report blocked` while waiting on the user's concept choice.
 A subagent cannot run it, because it needs the user. The plan then gains `## Concept`
-right after the Goal: the chosen concept, what was merged, the prototype path, what
-is sample or simulated, and the references the user picked
-(`.preview/references/picks.md`). That concept replaces the *Design direction* question and binds
+right after the Goal: the chosen concept, what was merged, its export folder
+(`design/concept/<name>/`), its lock, what is sample or simulated, and the references the
+user picked (`picks.md` in the export folder). That concept replaces the *Design direction* question and binds
 the plan's flows. For a roadmap, the Foundation follows it, its choice is recorded under
 decisions in `.kaizen/roadmaps/<name>.md`, and each phase builds inside it. An
 `auto` run skips the concept stage unless the request asks for one. A concept makes no
