@@ -1,7 +1,7 @@
 // What a person does in the run workspace, as store actions: open or close a tab, start a terminal or an agent, split, move
 // and drag items between panes, the Run app button, the pane keys. Each changes the layout store (lib/run/layout-store.ts) or
 // asks the server, then redraws (ws-draw.ts); the panes themselves are React (components/run).
-import { ask, isPhone, post, toast, toastAction } from "@lib/core";
+import { host, ask, isPhone, post, toast, toastAction } from "@lib/core";
 import { cardKey as key, getServer, load } from "@lib/server";
 import { wsOfCardNow as wsOfCard } from "@lib/rail";
 import { setHelp } from "@lib/shell";
@@ -311,7 +311,7 @@ const setPane = (id: string) => {
   draw();
   focusPane(id);
 };
-const DIRS = { ArrowLeft: "l", h: "l", ArrowRight: "r", l: "r", ArrowUp: "u", k: "u", ArrowDown: "d", j: "d" } as const;
+export const DIRS = { ArrowLeft: "l", h: "l", ArrowRight: "r", l: "r", ArrowUp: "u", k: "u", ArrowDown: "d", j: "d" } as const;
 export function paneKey(k: string) {
   if (k === "?") {
     (document.activeElement as HTMLElement)?.blur(); // Escape closes it only from outside the terminal
@@ -334,6 +334,7 @@ export function paneKey(k: string) {
   if (DIRS[k]) {
     const to = nearestPane(boxesOf(rects(sc.tree).panes), sc.focus, DIRS[k]);
     if (to) setPane(to);
+    else if (DIRS[k] === "r") host.open.homeFocus(); // past the last pane: the Home window docked beside it
     return;
   }
   const i = k === "n" ? (at + 1) % scs.length : k === "p" ? (at - 1 + scs.length) % scs.length : /^[1-9]$/.test(k) ? +k - 1 : -1;

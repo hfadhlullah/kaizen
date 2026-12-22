@@ -10,6 +10,7 @@ export type Open = {
   tab(a: { dir: string; ws: string; id: string }): boolean; // a workspace's tab, on the screen that holds it
   task(a: { id: string; dir: string }): boolean;
   homeStart(a: { agent?: string; yolo?: boolean; prompt?: string }): boolean; // a new agent or shell in the Home window
+  homeFocus(): boolean; // the cursor into the Home window, when it stands docked beside the page
 };
 export type Host = {
   open: Open;
@@ -71,7 +72,7 @@ const none = (): never => {
 };
 const no = () => false;
 export const host: Host = {
-  open: { card: no, ws: no, term: no, tab: no, task: no, homeStart: no },
+  open: { card: no, ws: no, term: no, tab: no, task: no, homeStart: no, homeFocus: no },
   go: none,
   newTask: none,
   runPopup: none,

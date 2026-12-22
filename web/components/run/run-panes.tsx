@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import { leaves, rects, useLayout, useRunLifecycle, useRunView, type RvPane } from "@lib/run";
+import { leaves, rects, resizeAt, saveLayout, useLayout, useRunLifecycle, useRunView, type RvPane } from "@lib/run";
 import { Pane } from "./pane.tsx";
 import { PaneGutter } from "./pane-gutter.tsx";
 import { RunEmpty } from "./run-empty.tsx";
@@ -63,9 +63,9 @@ export function RunPanes() {
           <PaneGutter
             key={g.path.join(".") + "/" + g.i}
             g={g}
-            wsk={wsk}
-            sid={cur.id}
             box={() => box.current!.getBoundingClientRect()}
+            onSize={(f) => resizeAt(wsk, cur.id, g.path, g.i, f)}
+            onDone={saveLayout}
           />
         ))}
       {empty && (

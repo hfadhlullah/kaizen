@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, realpa
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeSessions, readSessions, sweepSessions } from "./state.ts";
-import { loginEnv, startPty, writePty, submitPty, attachPty, ptyState, exitPty, lastLine, frames } from "./pty.ts";
+import { loginEnv, startPty, writePty, submitPty, attachPty, withoutQueries, replayOf, killPty, ptyState, exitPty, lastLine, frames } from "./pty.ts";
 import { conptyHost, innerCommand, resizeSeq } from "./conpty.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "kaizen-pty-")));
@@ -376,4 +376,25 @@ test.skipIf(process.platform === "win32")("a question under a repainting status 
   writePty("askrepaint", "1\r");
   expect(ptyState("askrepaint")!.asking).toBe(false);                            // a key ends it
   exitPty("askrepaint", 1000);
+});
+
+test("a terminal's questions are left out of a second replay, its text and colours are not", () => {
+  expect(withoutQueries("a\x1b[6n\x1b[c\x1b[>0c\x1b[?6n\x1b[5n\x1b[>0q\x1b[?2026$p\x1bP$qm\x1b\\b")).toBe("ab");
+  const kept = "\x1b[31mred\x1b[0m\x1b[2 q\x1b[?2004h\x1b[6;1H\x1b[2K";
+  expect(withoutQueries(kept)).toBe(kept);
+});
+
+test("a question is replayed only to the first page, and only while nothing was printed after it", () => {
+  expect(replayOf("a\x1b[6nb\x1b[6n", true)).toBe("ab\x1b[6n");
+  expect(replayOf("a\x1b[6nb\x1b[6n", false)).toBe("ab");
+  expect(replayOf("banner\x1b[6n\x1b[6nshown late\r\n$ ", true)).toBe("bannershown late\r\n$ ");
+});
+
+test.skipIf(process.platform === "win32")("the first page to open a session gets its questions, a later one does not", async () => {
+  startPty("q1", ["sh", "-c", "printf 'hi\\033[6n'; sleep 5"], process.cwd());
+  await Bun.sleep(400);
+  const seen: string[] = [];
+  for (let i = 0; i < 2; i++) attachPty("q1", (d) => { if (d) seen[i] = d; })!();
+  killPty("q1");
+  expect(seen).toEqual(["hi\x1b[6n", "hi"]);
 });

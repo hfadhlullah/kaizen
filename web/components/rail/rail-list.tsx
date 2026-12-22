@@ -6,9 +6,12 @@ import {
   bumpRail,
   currentWs,
   foldProject,
+  named,
+  openFolder,
   openTask,
   openWs,
   orderProjects,
+  railFolders,
   railGroups,
   saveOrder,
   settleIn,
@@ -283,44 +286,65 @@ export function RailList() {
     folded = useRail((s) => s.folded),
     pins = useRail((s) => s.pins),
     open = useRail((s) => s.open),
+    find = useRail((s) => s.find),
     loc = useRoute((s) => s.search),
     tick = useRail((s) => s.tick);
   const box = useRef<HTMLDivElement>(null);
   const rank = useRankDrag(box, (order) => {
+    if (find.trim()) return; // a searched list is only part of the order
     orderProjects(order);
     saveOrder(order);
   });
   const { groups, now, wait } = useMemo(() => {
     const now = Date.now(),
-      groups = railGroups(data, { filt, pins, folded, open, now });
+      groups = named(railGroups(data, { filt, pins, folded, open, now }), find);
     // Agents are read from this tick's payload; one held at "working" through the 3 s settle redraws when it ends.
     return { groups, now, wait: settleIn(data.agents, now) };
-  }, [data, filt, pins, folded, open, tick]);
+  }, [data, filt, pins, folded, open, find, tick]);
   useEffect(() => {
     if (wait === Infinity) return;
     const t = setTimeout(bumpRail, wait + 20);
     return () => clearTimeout(t);
   }, [wait, groups]);
   const cur = currentWs(loc, data.cards, data.projects);
+  const folders = named(railFolders(data, filt), find);
   const logos = new Set(data.projects.filter((p) => p.logo).map((p) => p.dir));
   return (
-    <div
-      ref={box}
-      className={`rlist${rank.view.to === groups.length ? " rank-end" : ""}`}
-      onClickCapture={(e) => rank.swallow() && (e.preventDefault(), e.stopPropagation())}
-    >
-      {groups.map((g, i) => (
-        <Group
-          key={g.dir}
-          g={g}
-          logo={logos.has(g.dir)}
-          now={now}
-          cur={cur}
-          lift={rank.view.lift === g.dir}
-          before={rank.view.to === i}
-        />
+    <>
+      <div
+        ref={box}
+        className={`rlist${rank.view.to === groups.length ? " rank-end" : ""}`}
+        onClickCapture={(e) => rank.swallow() && (e.preventDefault(), e.stopPropagation())}
+      >
+        {groups.map((g, i) => (
+          <Group
+            key={g.dir}
+            g={g}
+            logo={logos.has(g.dir)}
+            now={now}
+            cur={cur}
+            lift={rank.view.lift === g.dir}
+            before={rank.view.to === i}
+          />
+        ))}
+        {read && !groups.length && !folders.length && (
+          <div className="none">{find.trim() ? "No project by that name" : "No projects"}</div>
+        )}
+      </div>
+      {/* Outside .rlist: they are not in the registry yet, so there is no order to drag them in. */}
+      {folders.map((f) => (
+        <div key={f.dir} className="pgrp">
+          <button
+            type="button"
+            className="proj pfolder"
+            title={`${f.path}\nNot used with kaizen yet. Click to open it.`}
+            onClick={() => void openFolder(f.dir, f.path)}
+          >
+            <RailLogo dir={f.dir} name={f.name} logo={false} />
+            <span className="pname">{f.name}</span>
+          </button>
+        </div>
       ))}
-      {read && !groups.length && <div className="none">No projects</div>}
-    </div>
+    </>
   );
 }

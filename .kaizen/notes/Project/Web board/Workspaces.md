@@ -2,7 +2,7 @@
 description: Projects list as workspaces, workspace cards, the workspace centre, terminals following their run
 tags: [project, web-board]
 sources: [web/lib/run/workspace.ts, web/lib/run/ws-derive.ts, web/lib/run/ws-store.ts, web/lib/run/ws-draw.ts, web/lib/run/ws-actions.ts, web/lib/run/kept.ts, web/lib/run/use-run-lifecycle.ts, web/lib/run/ws-tabs.ts, web/lib/rail/rail-boot.ts, cli/worktree.ts, cli/pty.ts, web/html/video.html]
-updated: 2026-11-13
+updated: 2026-12-22
 ---
 # Workspaces
 
@@ -34,3 +34,9 @@ Clicking a project bar in the sidebar only folds or unfolds it (`fold()` in `web
 ## Ranking projects by drag (2026-11-13-project-dnd-order)
 Projects in the sidebar are listed in the registry order (`~/.kaizen/projects`), no longer by their most urgent run. Pressing a project bar and dragging it (`useRankDrag` in `web/lib/rail/use-rank-drag.ts`; pointer events: a mouse after 5 px, a finger after a 300 ms hold so a swipe still scrolls) draws a 2 px line where it will land; letting go reorders `last.projects` at once and posts `POST /projects/order {dirs}` (state dirs, top first), which `reorderProjects()` in `cli/state.ts` applies: listed folders move to the top in that order, every other line stays after them, comments on top, nothing added, temp file + rename. Escape or `pointercancel` puts it back; the click that ends a drag does not fold. the list is not rebuilt under a drag in progress. The order is shared by every device, since it lives in the registry.
 - 2026-11-14 roadmap 2 phase 9b-3b: `workspace.ts` is split by what it is: `ws-derive.ts` (the tabs, pure, tested), `ws-store.ts` (the workspace shown, its shells and agents), `ws-draw.ts` (the redraw and the panel's pick), `ws-actions.ts` (open, close, split, move, keys, Run app), `kept.ts` (which workspaces keep their panes mounted: 4 workspaces and 12 terminals at most, pure, tested), `use-run-lifecycle.ts` (the Preview polling, the Ctrl+Space keys and the `/state` reaction, only while the run view shows); `workspace.ts` keeps the address, autostart (a shell in an empty workspace, a run's resumed agent), the Browser on a run's Preview, and the router's enter and leave. Every pane of a visited workspace stays mounted hidden, so a Browser page, notes iframes and a terminal's screen survive leaving and Back (see Terminals).
+
+## Folders without .kaizen (2026-12-22)
+The Projects list ends with the folders of the "Projects folder" setting that have no `.kaizen` yet (`/state` `fresh`, kept in the server store's `every.fresh`; `railFolders()` in `web/lib/rail/rules.ts`), dimmed and not draggable. Clicking one posts `/cd`, which makes its `.kaizen`, and opens it. Hidden while the list is narrowed to some projects. With no Projects folder set there are none.
+
+## Search in the Projects heading (2026-12-22)
+The heading is an input (`web/components/rail/rail-search.tsx`) drawn as plain text until pointed at or focused. It sets `find` in `rail-store.ts` (not kept), and `named()` in `rules.ts` narrows groups and folders. Hovering does not take the cursor, so typing in a terminal is never interrupted. Drag order is off while searching.

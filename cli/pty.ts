@@ -15,7 +15,8 @@ const killWinTree = (pid: number) => {
   try { Bun.spawnSync([join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"), "/T", "/F", "/PID", String(pid)], { stdin: "ignore", stdout: "ignore", stderr: "ignore", timeout: 3000, windowsHide: true }); } catch { /* already gone */ }
 };
 
-type Pty = { lastOut?: number; proc: Bun.Subprocess; out: string[]; size: number; listeners: Set<(d: string | null) => void>; exit: number | null; asking: boolean; busy: boolean; quiet?: Timer; total: number; since: number; askedSince: number; askedAt: number; askCheck: number; onChange?: () => void; tmux?: string; last: string; lastAt: number; typedAt: number; born: number; draft?: boolean };
+type Pty = { opened?: boolean; // a page has shown it
+  lastOut?: number; proc: Bun.Subprocess; out: string[]; size: number; listeners: Set<(d: string | null) => void>; exit: number | null; asking: boolean; busy: boolean; quiet?: Timer; total: number; since: number; askedSince: number; askedAt: number; askCheck: number; onChange?: () => void; tmux?: string; last: string; lastAt: number; typedAt: number; born: number; draft?: boolean };
 
 // What a page attaching late gets replayed. A full-screen tool redraws often, so the
 // tail of its output is enough to rebuild the screen.
@@ -226,12 +227,24 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
   return p.proc.pid;
 }
 
+// Questions a program asks its terminal: where the cursor is, what it is, which modes and settings it has. A page that opens
+// the session again would answer the ones in the replay a second time, and the shell shows those answers as typed text ("RR").
+const QUERY = /\x1b\[(?:[>=]?0?c|\??[56]n|>0?q|\??\d+\$p)|\x1bP[$+]q[^\x1b]*\x1b\\/g;
+export const withoutQueries = (s: string) => s.replace(QUERY, "");
+// What a page opening the session is sent. The first one still answers a question that is the last thing printed: that program
+// may be waiting for it (a login banner's `glow` waits seconds). Once anything was printed after it, it gave up or was answered.
+export function replayOf(out: string, first: boolean) {
+  const last = first ? [...out.matchAll(QUERY)].pop() : undefined;
+  return withoutQueries(out) + (last && last.index + last[0].length === out.length ? last[0] : "");
+}
+
 // Replays what the session has printed so far, then streams; null means it ended.
 // Returns the detach function, or null for an unknown session.
 export function attachPty(key: string, fn: (d: string | null) => void): (() => void) | null {
   const p = ptys.get(key);
   if (!p) return null;
-  if (p.out.length) fn(p.out.join(""));
+  if (p.out.length) fn(replayOf(p.out.join(""), !p.opened));
+  p.opened = true;
   if (p.exit !== null) { fn(null); return () => {}; }
   p.listeners.add(fn);
   return () => p.listeners.delete(fn);

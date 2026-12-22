@@ -23,6 +23,7 @@ const everyOf = (s: any): Every => ({
   cards: s.cards,
   projects: [...s.projects, ...(s.rail ?? [])],
   agents: s.agents ?? [],
+  fresh: s.fresh ?? [],
 });
 let generation = 0; // a newer all-projects snapshot makes a read still in flight stale
 function publish(every: Every, rest: object = {}) {

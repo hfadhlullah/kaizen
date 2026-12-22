@@ -15,6 +15,7 @@ import {
 import { ACCOUNT_EXTRA, ACCOUNT_VAR, accountDir, agyLogin, addAccount, loginStatus, readAccounts, renameAccount, removeAccount, resolveAccount, setDefaultAccount, type Login, type Tool } from "./accounts.ts";
 import { readReport, signalOf } from "./report.ts";
 import { MAX_FILE, MAX_IMAGE, saveFile, saveImage } from "./term-image.ts";
+import { copyToHost, sshOf } from "./term-ssh.ts";
 import { shellHistory } from "./term-history.ts";
 import { desktopStatus, installable, requestInstall } from "./desktop-update.ts";
 import { agentSetupNeeded, bundledSkills, repairSkill, setSkill, setupAgents, skillsHeld, skillsOff, skillStatus } from "./skills.ts";
@@ -1251,6 +1252,22 @@ export async function web(repoDir: string, opts: Opts = {}) {
       // workspace's + menu. Code execution, so local() as for every write, a registered
       // project, and an agent only from KNOWN_AGENTS: no argv ever comes from the page.
       // Its keys (sh-…) are /pty keys, so /pty's exact-origin check covers the socket.
+      // The saved file's path as the terminal's program reads it: ?key= names the terminal, and one
+      // that is inside `ssh host` gets the file copied there and that host's path.
+      const termHost = async () => {
+        const key = url.searchParams.get("key") ?? "";
+        const st = /^[\w-]+$/.test(key) ? ptyState(key) : null;
+        const tm = st?.alive ? ptyTmux(key) : null;
+        return st?.alive ? sshOf(tm ? panePid(tm) : st.pid) : null;
+      };
+      // Asked by Ctrl+V: is this terminal inside ssh, where the program cannot read this computer's clipboard?
+      if (req.method === "GET" && path === "/term-host") return json({ host: (await termHost())?.host ?? null });
+      const pasted = async (file: string) => {
+        const host = await termHost();
+        if (!host) return json({ path: file });
+        const r = await copyToHost(file, host);
+        return "path" in r ? json(r) : bad(r.error, 502);
+      };
       // An image pasted into a terminal: saved here so its path can be typed into the agent.
       // Raw bytes, so not strict()'s JSON, but an image content type still forces a preflight.
       if (req.method === "POST" && path === "/term-image") {
@@ -1260,7 +1277,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         const bytes = new Uint8Array(await req.arrayBuffer());
         if (bytes.length > MAX_IMAGE) return bad("image too large", 413);   // a chunked body has no content-length
         const saved = saveImage(bytes);
-        return saved ? json({ path: saved }) : bad("not an image", 415);
+        return saved ? pasted(saved) : bad("not an image", 415);
       }
       // The phone's Attach key: any file, saved on this computer under its own name, and its path typed into the terminal.
       if (req.method === "POST" && path === "/term-file") {
@@ -1270,7 +1287,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         try { name = decodeURIComponent(req.headers.get("x-file-name") ?? "file"); } catch {}
         const bytes = new Uint8Array(await req.arrayBuffer());
         const saved = saveFile(bytes, name);
-        return saved ? json({ path: saved }) : bad(bytes.length ? "file too large (25 MB at most)" : "empty file", bytes.length ? 413 : 400);
+        return saved ? pasted(saved) : bad(bytes.length ? "file too large (25 MB at most)" : "empty file", bytes.length ? 413 : 400);
       }
       if (req.method === "POST" && path === "/shell") {
         const refused = strict(req);

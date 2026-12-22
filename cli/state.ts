@@ -2034,8 +2034,9 @@ function fetchSoon(dir: string, remote: string) {
   const now = Date.now();
   if (now - (fetched.get(dir) ?? 0) < FETCH_MS) return;
   fetched.set(dir, now);
-  // BatchMode: a key with a passphrase fails quietly instead of popping an askpass window every minute.
-  const env = { ...gitOpts().env, GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND || "ssh -o BatchMode=yes" };
+  // Nobody asked for this fetch, so it never opens a window: BatchMode for a key with a passphrase, and an empty GIT_ASKPASS
+  // for an https remote with no saved login (unset, git falls back to SSH_ASKPASS, a login window for each project every minute).
+  const env = { ...gitOpts().env, GIT_ASKPASS: "", GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND || "ssh -o BatchMode=yes" };
   try { Bun.spawn(["git", "-C", dir, "fetch", "-q", "--no-tags", remote], { ...gitOpts(), env, stdout: "ignore", stderr: "ignore" }); } catch {}
 }
 

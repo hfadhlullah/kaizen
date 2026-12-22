@@ -1,9 +1,20 @@
-import { gutFrac, resizeAt, saveLayout, type Gut } from "@lib/run";
+import { gutFrac, type Gut } from "@lib/run";
 import { cn } from "@lib/core";
 
 // The bar between two panes. Dragging it resizes both; the pointer is captured and the body class keeps frames from
-// taking the moves, so the drag goes on over a frame. The sizes are saved when the drag ends.
-export function PaneGutter({ g, wsk, sid, box }: { g: Gut; wsk: string; sid: string; box: () => DOMRect }) {
+// taking the moves, so the drag goes on over a frame. `onSize` gets the share of the
+// first pane as it moves, `onDone` the end of the drag, where the sizes are saved.
+export function PaneGutter({
+  g,
+  box,
+  onSize,
+  onDone,
+}: {
+  g: Gut;
+  box: () => DOMRect;
+  onSize: (f: number) => void;
+  onDone: () => void;
+}) {
   const cols = g.dir === "cols",
     pct = (v: number) => `${v * 100}%`;
   return (
@@ -17,20 +28,14 @@ export function PaneGutter({ g, wsk, sid, box }: { g: Gut; wsk: string; sid: str
         // Listened on the window: the moves reach it whether or not the browser retargets them to the captured bar.
         const move = (m: PointerEvent) => {
             const b = box();
-            resizeAt(
-              wsk,
-              sid,
-              g.path,
-              g.i,
-              gutFrac(g, cols ? (m.clientX - b.left) / b.width : (m.clientY - b.top) / b.height),
-            );
+            onSize(gutFrac(g, cols ? (m.clientX - b.left) / b.width : (m.clientY - b.top) / b.height));
           },
           up = () => {
             removeEventListener("pointermove", move);
             removeEventListener("pointerup", up);
             removeEventListener("pointercancel", up);
             document.body.classList.remove("rdrag");
-            saveLayout();
+            onDone();
           };
         addEventListener("pointermove", move);
         addEventListener("pointerup", up);

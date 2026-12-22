@@ -561,7 +561,7 @@ test("the annotator is React plus one bundled page script, with no old board mod
 // other directly, which keeps barrels out of cycles). `import type` follows the same rule: no type-only exception is
 // needed. Exceptions, each for a reason:
 //  - web/ui takes lib/core/utils.ts directly (the layer rule above: ui never reaches into the feature folders);
-//  - a few bridge files run in the notebook and Video bundles or in tests with no DOM (rail-boot, search-rows, ws-tabs,
+//  - a few bridge files run in the notebook and Video bundles or in tests with no DOM (rail-boot, home-window, search-rows, ws-tabs,
 //    ws-board); a barrel would pull the board's stores (zustand + localStorage at import) into them, so they import the one
 //    small file they need. The board's main.ts and use-boot.ts (what it starts as effects of the App) are the places the engines meet and may reach any of them directly.
 const MAX_FILES = 25;
@@ -569,6 +569,7 @@ const BRIDGE_DIRECT = [
   "pages/board/main.ts",
   "pages/board/use-boot.ts",
   "lib/board/ws-board.ts",
+  "lib/home/home-window.ts",
   "lib/rail/rail-boot.ts",
   "lib/run/ws-tabs.ts",
   "lib/search/search-rows.ts",

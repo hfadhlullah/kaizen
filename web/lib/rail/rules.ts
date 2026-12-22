@@ -68,6 +68,16 @@ export const projName = (dir: string, projects?: any[]) => {
   const l = projects?.find((p) => p.dir === dir)?.label || dir.replace(/[\\/]\.kaizen$/, "");
   return l.split(/[\\/]/).pop() || l;
 };
+// The folders of the Projects folder setting not used with kaizen yet, listed under the projects. One that is a worktree of a
+// listed project is already a row there. Narrowed to some projects, the list shows only those.
+export const railFolders = (d: RailData, filt: RailFilt) => {
+  if (filt.dirs.length) return [];
+  const listed = new Set(d.projects.flatMap((p) => (p.workspaces ?? []).map((w) => w.path)));
+  return (d.fresh ?? [])
+    .map((f) => ({ dir: f.dir, path: f.dir.replace(/[\\/]\.kaizen$/, ""), name: projName(f.dir) }))
+    .filter((f) => !listed.has(f.path))
+    .sort((a, b) => a.name.localeCompare(b.name));
+};
 export const wsLabel = (w) => w.branch || (w.main ? "workspace" : w.path.split(/[\\/]/).pop());
 export const folderOf = (w) => w.path.split(/[\\/]/).pop() || w.path;
 // A card's workspace row: its own (a run's worktree) when the project lists it, else the main checkout's, so a run whose
@@ -211,6 +221,11 @@ export const filterOn = (filt: RailFilt, dirs: string[]) =>
   filt.dirs.some((d) => dirs.includes(d)) || !filt.running || filt.done;
 export const matchProjects = (dirs: string[], nameOf: (d: string) => string, q: string) =>
   dirs.filter((d) => nameOf(d).toLowerCase().includes(q.toLowerCase()));
+// The Projects heading's search over what the list shows (projects and folders alike).
+export const named = <T extends { name: string }>(list: T[], find: string) => {
+  const q = find.trim().toLowerCase();
+  return q ? list.filter((x) => x.name.toLowerCase().includes(q)) : list;
+};
 // The status chips of a workspace row's agents, most urgent first.
 export const chipGroups = (rows: ARow[]) =>
   (["conflict", "failed", "asking", "working", "done"] as const)

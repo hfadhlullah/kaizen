@@ -1,5 +1,30 @@
 [
   {
+    "version": "1.91.0",
+    "highlights": [
+      {
+        "title": "Paste pictures into an agent over SSH",
+        "text": "In a terminal where you ran ssh, Ctrl+V, Ctrl+Shift+V or a dropped picture copies it to that computer and types its path there, so Claude Code on a server can read it. It needs an SSH login that does not ask for a password. Text copied by a program on the server also reaches this computer's clipboard."
+      },
+      {
+        "title": "The Home window docks on the right",
+        "text": "Drag it to the right edge, or press its dock button, and it stands beside the page like a tiled window. Drag it back out by its top bar. Its terminals can also be split right and down."
+      },
+      {
+        "title": "Every project folder in the side menu",
+        "text": "Projects now lists all the folders in your Projects folder, also ones kaizen has not been used in yet: click one to start. Point at the Projects heading to search them by name."
+      },
+      {
+        "title": "Ctrl+Space works in the Home window too",
+        "text": "The pane keys (move, split, close, switch tab) act on the side your cursor is in, and the arrows cross between a workspace and the docked Home window."
+      }
+    ],
+    "fixes": [
+      "Going to another tab and back no longer types stray letters such as RR into a shell.",
+      "A project whose GitHub login is not saved no longer opens a login window every minute."
+    ]
+  },
+  {
     "version": "1.90.3",
     "highlights": [
       {

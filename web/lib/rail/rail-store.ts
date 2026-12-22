@@ -33,6 +33,7 @@ type Rail = {
   pins: string[];
   open: Record<string, true>;
   q: string; // the filter popup's search
+  find: string; // the Projects heading's search: narrows the list by name, not kept
   tick: number; // bumped when a held "working" agent may turn done
 };
 export const useRail = create<Rail>()(() => ({
@@ -41,11 +42,13 @@ export const useRail = create<Rail>()(() => ({
   pins: read<string[]>(K.pins, []),
   open: read<Record<string, true>>(K.open, {}),
   q: "",
+  find: "",
   tick: 0,
 }));
 
 export const bumpRail = () => useRail.setState((s) => ({ tick: s.tick + 1 }));
 export const setRailQuery = (q: string) => useRail.setState({ q });
+export const setRailFind = (find: string) => useRail.setState({ find });
 export function setRailFilter(f: Partial<RailFilt>) {
   const filt = { ...useRail.getState().filt, ...f };
   keep(K.filt, filt);

@@ -9,7 +9,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { SearchAddon } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { fontRead, fontSet, fontStep } from "../lib/terminal/term-font.ts";
-import { imageFiles, pathsText } from "./term-paste.ts";
+import { imageFiles, osc52Text, pathsText } from "./term-paste.ts";
 import { bindSpaceDrag, type CaretDir } from "../lib/phone/space-drag.ts";
 
 // Orca's defaults (its "Ghostty Default Style Dark" and "Builtin Tango Light"): a terminal's ANSI
@@ -116,6 +116,16 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void
       if (!replaying) send({ t: "i", d: `\x1b]${n};${rgb((dark() ? ORCA_DARK : ORCA_LIGHT)[k])}\x1b\\` });
       return true;
     });
+  // Text a program copies (Claude Code or tmux over ssh) goes to this computer's clipboard. Not from a
+  // replay, and only on the page being looked at, so an old or unseen copy never replaces what is there.
+  term.parser.registerOscHandler(52, (data) => {
+    const text = osc52Text(data);
+    if (text === null || replaying || !el.offsetWidth || !document.hasFocus()) return true;
+    const no = () => note("Not copied: the browser did not allow writing the clipboard");
+    if (!navigator.clipboard?.writeText) no();
+    else navigator.clipboard.writeText(text).catch(no);
+    return true;
+  });
   // Returning false lets xterm.js handle the sequence as usual. A replayed session repeats
   // the request on attach, which also corrects a theme changed while this view was closed.
   const schemeMode = (on: boolean) => (params: (number | number[])[]) => {
@@ -202,10 +212,11 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void
       onEnd?.();
     };
   };
-  // A terminal carries no pictures: an image is saved on the board's computer and its path
-  // typed in, which is how Claude Code and Codex take one. Used by desktop paste and drop, and
+  // A terminal carries no pictures: an image is saved on the board's computer (or, in a terminal that
+  // is inside ssh, on that host: the key tells the board which) and its path typed in, which is how Claude Code and Codex take one. Used by desktop paste and drop, and
   // by the phone's Paste and Pick image keys. A refused image says why instead of doing nothing.
   const note = (text: string) => {
+    el.querySelector(".termnote")?.remove();
     const n = document.createElement("div");
     n.className = "termnote";
     n.setAttribute("role", "status");
@@ -213,9 +224,17 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void
     n.style.cssText = "position:absolute;right:12px;bottom:12px;z-index:5;padding:6px 10px;border-radius:6px;font:12px system-ui,sans-serif;background:#000c;color:#fff;pointer-events:none";
     (el.querySelector(".xterm") ?? el).append(n); // .xterm is position:relative
     setTimeout(() => n.remove(), 4000);
+    return n;
   };
+  // Over ssh the copy can take seconds: say so rather than look dead.
+  const slow = async <T>(p: Promise<T>) => {
+    let n: HTMLElement | undefined;
+    const t = setTimeout(() => (n = note("Sending…")), 600);
+    try { return await p; } finally { clearTimeout(t); n?.remove(); }
+  };
+  const forKey = `?key=${encodeURIComponent(key)}`;
   const upload = async (b: Blob) => {
-    const r = await fetch("/term-image", { method: "POST", headers: { "content-type": b.type || "image/png" }, body: b }).catch(() => null);
+    const r = await slow(fetch(`/term-image${forKey}`, { method: "POST", headers: { "content-type": b.type || "image/png" }, body: b }).catch(() => null));
     if (r?.ok) return String((await r.json()).path ?? "");
     const why = r ? String((await r.json().catch(() => ({}))).error ?? r.status) : "the board did not answer";
     note(`Image not pasted: ${why}`);
@@ -228,7 +247,7 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void
   const sendImage = (b: Blob) => sendImages([b]);
   // Any other file (the phone's Attach key): saved on the board's computer under its own name, its path typed in.
   const uploadFile = async (f: File) => {
-    const r = await fetch("/term-file", { method: "POST", headers: { "content-type": f.type || "application/octet-stream", "x-file-name": encodeURIComponent(f.name) }, body: f }).catch(() => null);
+    const r = await slow(fetch(`/term-file${forKey}`, { method: "POST", headers: { "content-type": f.type || "application/octet-stream", "x-file-name": encodeURIComponent(f.name) }, body: f }).catch(() => null));
     if (r?.ok) return String((await r.json()).path ?? "");
     note(`${f.name} not attached: ${r ? String((await r.json().catch(() => ({}))).error ?? r.status) : "the board did not answer"}`);
     return "";
@@ -242,13 +261,41 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void
   // before xterm's own handler on its textarea. Text wins whenever there is any: Excel and Word
   // put a picture of the selection beside its text, and the text is what was meant.
   const pasteOff = new AbortController();
+  // The pictures on the clipboard, when it holds no text; null when the browser will not let it be read.
+  const clipImages = async (): Promise<Blob[] | null> => {
+    try {
+      const items = await navigator.clipboard.read();
+      if (items.some((i) => i.types.includes("text/plain"))) return [];
+      const pics = items.map((i) => [i, i.types.find((t) => t.startsWith("image/"))] as const).filter(([, t]) => t);
+      return await Promise.all(pics.map(([i, t]) => i.getType(t!)));
+    } catch { return null; }
+  };
+  // Ctrl+V reaches the program as a key (^V), and Claude Code then reads the clipboard of the computer it runs on. Over ssh
+  // that is not this one, so a picture is sent there instead. Anything else is still ^V (vim's block select, a shell's
+  // literal key): text is pasted with Ctrl+Shift+V, as in other Linux terminals. The picture comes from the browser's own
+  // paste event, which needs no permission: navigator.clipboard.read() asks first, and that first paste was lost.
+  let keyV: Timer | undefined;
+  const ctrlV = async (pics: Blob[]) => {
+    clearTimeout(keyV);
+    keyV = undefined;
+    const at = pics.length ? await fetch(`/term-host?key=${encodeURIComponent(key)}`).then((r) => r.json(), () => null) : null;
+    if (at?.host) return sendImages(pics);
+    send({ t: "i", d: "\x16" });
+  };
   el.addEventListener("paste", (e) => {
-    if (e.clipboardData?.getData("text/plain")) return;
+    const text = !!e.clipboardData?.getData("text/plain");
+    if (keyV) {
+      e.preventDefault();
+      e.stopPropagation();
+      return void ctrlV(text ? [] : imageFiles(e.clipboardData?.files));
+    }
+    if (text) return;
     const files = imageFiles(e.clipboardData?.files);
-    if (!files.length) return;
     e.preventDefault();
     e.stopPropagation();
-    void sendImages(files);
+    if (files.length) return void sendImages(files);
+    // Ctrl+Shift+V pastes as plain text, so the browser leaves a picture out of the event.
+    void clipImages().then((pics) => pics?.length && sendImages(pics));
   }, { capture: true, signal: pasteOff.signal });
   // Dropping image files onto the terminal does the same.
   el.addEventListener("dragover", (e) => {
@@ -651,6 +698,11 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void
       if (term.hasSelection()) navigator.clipboard?.writeText(term.getSelection()).catch(() => {});
       term.clearSelection();
       e.preventDefault();
+      return false;
+    }
+    if (e.type !== "keyup" && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey && e.code === "KeyV") {
+      // Not prevented: the browser's paste event follows. Should none come (an empty clipboard), the key is sent alone.
+      if (e.type === "keydown" && !keyV) keyV = setTimeout(() => void ctrlV([]), 300);
       return false;
     }
     if (e.type === "keydown" && (e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "KeyF") {

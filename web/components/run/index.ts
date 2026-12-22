@@ -1,6 +1,7 @@
 export * from "./file-viewer.tsx";
 export * from "./doc-body.tsx";
 export * from "./key-hint.tsx";
+export * from "./pane-gutter.tsx";
 export * from "./pane-header.tsx";
 export * from "./panel-grip.tsx";
 export * from "./panel-head.tsx";

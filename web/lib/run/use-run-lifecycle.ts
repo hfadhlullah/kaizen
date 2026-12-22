@@ -14,33 +14,39 @@ import { focusPane, setRunView } from "./index.ts";
 
 const POLL = 3000;
 const keyHint = (on: boolean) => setRunView({ hint: on });
-// Capture: xterm must not see these. Ctrl+B would reach an agent or a tmux inside the pane. While the prefix waits for its
-// key, a chip says so and lists the keys (components/run/key-hint.tsx).
-function paneKeys() {
+// The cursor is in the Home window: its terminals take the pane keys then (lib/home/use-home-keys.ts), not the workspace's.
+export const inHome = () => !!document.activeElement?.closest("[data-home]");
+// Ctrl+Space, then a key: `mine` says whether this side takes it, `focus` puts the cursor in its current pane and `key` gets the
+// key that follows. Capture: xterm must not see these. Ctrl+B would reach an agent or a tmux inside the pane. While the prefix
+// waits for its key, a chip says so and lists the keys (components/run/key-hint.tsx).
+export function prefixKeys(o: { mine: () => boolean; focus: () => void; key: (k: string) => void }) {
   let armed: ReturnType<typeof setTimeout> | undefined;
   const on = (e: KeyboardEvent) => {
+    const prefix = e.ctrlKey && !e.shiftKey && e.code === "Space";
     // A dialog or an open menu has the keyboard (Ctrl+Space may be an input-method switch there): the pane behind takes none.
-    if (!getWs().ctx || layerOpen()) return;
-    if (e.ctrlKey && !e.shiftKey && e.code === "Space") {
+    if ((!armed && !prefix) || layerOpen() || !o.mine()) return;
+    if (prefix) {
       e.preventDefault();
       e.stopPropagation();
-      focusPane(screens().find((x) => x.id === saved().on)?.focus);
+      o.focus();
       clearTimeout(armed);
       keyHint(true);
       armed = setTimeout(() => ((armed = undefined), keyHint(false)), 2000);
       return;
     }
-    if (!armed || ["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
+    if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
     e.preventDefault();
     e.stopPropagation();
     clearTimeout(armed);
     armed = undefined;
     keyHint(false);
-    paneKey(e.key);
+    o.key(e.key);
   };
   addEventListener("keydown", on, true);
   return () => (clearTimeout(armed), keyHint(false), removeEventListener("keydown", on, true));
 }
+export const focusWorkspace = () => focusPane(screens().find((x) => x.id === saved().on)?.focus);
+const paneKeys = () => prefixKeys({ mine: () => !!getWs().ctx && !inHome(), focus: focusWorkspace, key: paneKey });
 export function useRunLifecycle() {
   const shown = useRoute((s) => s.view === "run"),
     visit = useRoute((s) => s.visit);

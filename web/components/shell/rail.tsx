@@ -6,7 +6,7 @@ import { useRoute } from "@lib/router";
 import { useServer, iceNewCount, needYouCount } from "@lib/server";
 import { setHelp, toggleRail, toggleTheme, useShell } from "@lib/shell";
 import { useHiddenTerminals } from "@lib/terminal";
-import { RailDock, RailFilter, RailList } from "../rail/index.ts";
+import { RailDock, RailFilter, RailList, RailSearch } from "../rail/index.ts";
 import { IconButton } from "@components/shared";
 import { Wordmark } from "./wordmark.tsx";
 
@@ -174,7 +174,7 @@ export function Rail(p: { srcs?: ReactNode; before?: ReactNode }) {
         <span className="lbl">Setup</span>
       </a>
       <div className="psec">
-        <span className="lbl">Projects</span>
+        <RailSearch />
         <a
           className="pbd"
           href="/?view=board"

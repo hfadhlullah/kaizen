@@ -7,7 +7,9 @@ import {
   filterOn,
   landingSlot,
   matchProjects,
+  named,
   moveTo,
+  railFolders,
   railGroups,
   rankedOrder,
   stateOf,
@@ -209,7 +211,12 @@ test("dragging a project: the slot is before the first bar whose middle is below
 });
 
 test("Home (the global queue) heads the side menu; the projects keep their order", () => {
-  const home = { dir: "/h/.kaizen", label: "Home", home: true, workspaces: [{ path: "/h/.kaizen", branch: "", main: true }] };
+  const home = {
+    dir: "/h/.kaizen",
+    label: "Home",
+    home: true,
+    workspaces: [{ path: "/h/.kaizen", branch: "", main: true }],
+  };
   const g = railGroups(data({ projects: [proj("/a/.kaizen"), proj("/b/.kaizen"), home] }), o());
   expect(g.map((x) => x.dir)).toEqual(["/h/.kaizen", "/a/.kaizen", "/b/.kaizen"]);
 });
@@ -234,4 +241,22 @@ test("the collapsed rail: one button per project, its status rolled up from the 
   const t = { id: "t", dir: P, title: "T", attention: { category: "needs-you", reason: "r", action: "a" } };
   const g = railGroups(data({ tasks: [t as any] }), o());
   expect(dockItems(g, { dir: null })[0]!.wait).toBe(1);
+});
+
+test("folders not used with kaizen are listed by name, less worktrees already shown and a narrowed list", () => {
+  const f = (p: string) => ({ dir: p + "/.kaizen", label: p });
+  const d = data({ fresh: [f("/x/zed"), f("/x/app"), f(wt.path)] });
+  expect(railFolders(d, ALLF)).toEqual([
+    { dir: "/x/app/.kaizen", path: "/x/app", name: "app" },
+    { dir: "/x/zed/.kaizen", path: "/x/zed", name: "zed" },
+  ]);
+  expect(railFolders(d, { ...ALLF, dirs: [P] })).toEqual([]);
+  expect(railFolders(data(), ALLF)).toEqual([]);
+});
+
+test("the heading's search matches part of a name in any case, and blank shows all", () => {
+  const l = [{ name: "Quiz-Games" }, { name: "kaizen" }];
+  expect(named(l, " quiz ")).toEqual([l[0]!]);
+  expect(named(l, "  ")).toBe(l);
+  expect(named(l, "zzz")).toEqual([]);
 });

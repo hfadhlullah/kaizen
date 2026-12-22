@@ -2,10 +2,10 @@
 // all-projects cards and agents the side menu and the Terminal page list, the tasks' attention, the Icebox's /sources and
 // the live shells. One poller (poller.ts) is the only writer; components read the slice they draw.
 import { create } from "zustand";
-import type { Agent, RailTask } from "./types.ts";
+import type { Agent, Folder, RailTask } from "./types.ts";
 
 export type Shell = { key: string; dir: string; title: string; agent: string; run?: string };
-export type Every = { cards: any[]; projects: any[]; agents: Agent[] };
+export type Every = { cards: any[]; projects: any[]; agents: Agent[]; fresh?: Folder[] };
 export type Server = {
   state: any; // GET /state for the project this page is on (or all of them)
   loaded: boolean; // the first /state has come

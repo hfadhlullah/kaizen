@@ -9,7 +9,7 @@ import { startTerminalDictation } from "@lib/dictation";
 import { FONT_MAX, FONT_MIN, fontRead, fontSet } from "@lib/terminal";
 import { newTask, runPopup, via } from "@lib/board";
 import { cardHref, gitProjects, isHomeDir, wsHref } from "@lib/rail";
-import { openHomeTerm, startHomeFrom } from "@lib/home";
+import { focusHomeDock, openHomeTerm, startHomeFrom } from "@lib/home";
 import { navigateTask } from "@lib/task";
 import { pick as pickProject } from "@lib/project";
 import { setSettings } from "@lib/settings";
@@ -53,6 +53,7 @@ export function initHost() {
       tab: (a) => (openTabIn(a), true),
       task: (a) => (navigateTask(a), true),
       homeStart: (a) => (startHomeFrom(a), true),
+      homeFocus: focusHomeDock,
     },
     go: navigate,
     newTask: () => newTask(),

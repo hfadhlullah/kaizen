@@ -1,8 +1,8 @@
 // What the side menu's rows do: ask the page to open something, and the worktree menu's requests. Open-in-place goes
 // through host.open (the board answers it); when nobody does, the address changes.
-import { ask, host, toast } from "@lib/core";
+import { ask, host, post, toast } from "@lib/core";
 import { openAdd, type WsMenuItem } from "@lib/project";
-import { getServer } from "@lib/server";
+import { getServer, load } from "@lib/server";
 import { togglePin, useRail } from "./rail-store.ts";
 import { wsLabel } from "./rules.ts";
 
@@ -16,6 +16,12 @@ export const openWs = (dir: string, ws: string) => host.open.ws({ dir, ws });
 export const openTerm = (dir: string, ws: string, key: string) => {
   if (!host.open.term({ dir, ws, key })) host.navigate(host.wsHref(dir, ws));
 };
+// A folder kaizen was not used in yet: choosing it sets it up (/cd makes its .kaizen) and opens it, as the project picker does.
+export async function openFolder(dir: string, path: string) {
+  if (!(await post("/cd", { dir }))?.ok) return;
+  await load();
+  if (!openWs(dir, path)) host.navigate(host.wsHref(dir, path));
+}
 export const addWorkspace = (dir: string) => openAdd({ dir, start: "ws" });
 
 async function wsOp(dir: string, ws: string, op: "update" | "delete") {
