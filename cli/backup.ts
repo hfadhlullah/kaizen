@@ -11,8 +11,9 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync,
 import { createHash, randomInt } from "node:crypto";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { homedir, hostname, tmpdir } from "node:os";
+import { EVERY, canSchedule, dropTimer, inside, installedAs, isEvery, often, pathWith, runner, startTimer, timerRuns, timerUnits, TIME, type Every } from "./timer.ts";
+export { canSchedule, isEvery, runner, TIME, type Every };
 
-export type Every = "day" | "week" | "month";
 export type Config = { enabled: boolean; every?: Every; time: string; repo: string; include: string[] };
 // A process number is used again after a restart, so a mark also carries when its process started.
 type Mark = { pid: number; since: string; start?: string };
@@ -30,14 +31,6 @@ export type Status = {
 };
 
 const TAG = "kaizen", UNIT = "kaizen-backup";
-// How often: the days systemd runs it, what to call it, and after how many days without a good one it is late.
-const EVERY: Record<Every, { on: string; says: string; late: number }> = {
-  day: { on: "*-*-*", says: "every day", late: 3 },
-  week: { on: "Mon *-*-*", says: "every Monday", late: 9 },
-  month: { on: "*-*-01", says: "on the 1st of each month", late: 34 },
-};
-const often = (c: { every?: Every }) => EVERY[c.every ?? "day"];
-export const isEvery = (t: unknown): t is Every => typeof t === "string" && Object.hasOwn(EVERY, t);
 const SAMPLE = 20, BIG = 1024 ** 3, SAMPLE_MAX = 20 * 1024 ** 2;
 const KEEP = ["--keep-daily", "7", "--keep-weekly", "4", "--keep-monthly", "12"];
 // Names that are always rebuilt. dist, build, vendor and target can be someone's own work, so they stay
@@ -49,7 +42,6 @@ const configFile = () => join(stateDir(), "backup.json");
 const statusFile = () => join(stateDir(), "backup-status.json");
 const lockFile = () => join(stateDir(), "backup.lock");
 export const passwordFile = () => join(homedir(), ".config", "kaizen-backup", "password");
-const unitDir = () => join(homedir(), ".config", "systemd", "user");
 
 const json = (f: string) => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return null; } };
 function put(f: string, text: string, mode = 0o600) {
@@ -58,7 +50,6 @@ function put(f: string, text: string, mode = 0o600) {
   writeFileSync(tmp, text, { mode });
   renameSync(tmp, f);
 }
-export const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export function readConfig(): Config {
   const c = json(configFile()) ?? {};
   return { enabled: c.enabled === true, every: isEvery(c.every) ? c.every : "day", time: TIME.test(c.time) ? c.time : "12:30", repo: typeof c.repo === "string" ? c.repo : "", include: Array.isArray(c.include) ? c.include.filter((x: unknown) => typeof x === "string") : [] };
@@ -96,8 +87,6 @@ function repos(root: string, depth = 4): string[] {
     return readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory() && !e.name.startsWith(".") && !REBUILT.includes(e.name)).flatMap((e) => repos(join(root, e.name), depth - 1));
   } catch { return []; }
 }
-const inside = (p: string, dir: string) => p === dir || p.startsWith(dir.endsWith(sep) ? dir : dir + sep);
-
 // A project is backed up whole when no remote holds it: a repository with no remote, or a folder not in git.
 // One over 1 GB is named and left out until the user adds it, so a folder of video never fills their storage unasked.
 export function sources(o: { home: string; known: string[]; projectsDir: string; include: string[] }): { paths: string[]; skipped: string[] } {
@@ -165,7 +154,7 @@ function startOf(pid: number): string {
     return `${readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim()}:${stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19]}`;
   } catch { return ""; }
 }
-const mark = (): Mark => ({ pid: process.pid, since: new Date().toISOString(), start: startOf(process.pid) });
+export const mark = (): Mark => ({ pid: process.pid, since: new Date().toISOString(), start: startOf(process.pid) });
 const DAY = 86400_000;
 export const stillRuns = (m: Mark | null | undefined): boolean =>
   !!m && Number.isInteger(m.pid) && alive(m.pid) && startOf(m.pid) === (m.start ?? "") && Date.now() - Date.parse(m.since) < DAY;
@@ -317,48 +306,14 @@ export function health(c: Config, s: Status, now = Date.now(), setUp = isSetUp(c
 
 // ---- the timer (Linux)
 
-// The unit must outlive this process: not a copy under /tmp (the desktop app runs from one) and not an installed
-// kaizen that is too old to know `backup`.
-export function runner(o: { launcher: string; installed: string; self: string; bun: string }): string[] | null {
-  if (existsSync(o.launcher) && existsSync(join(o.installed, "cli", "backup.ts"))) return [o.launcher];
-  const temp = [tmpdir(), "/tmp", "/var/tmp"].some((t) => inside(o.self, t) || inside(o.bun, t));
-  return temp ? null : [o.bun, "run", o.self];
-}
-const q = (s: string) => `"${s.replace(/[\\"]/g, "\\$&").replace(/%/g, "%%").replace(/\$/g, "$$$$")}"`;
-// A missed week or month is long, so those try again every hour for two days; a missed day only waits for the next one.
-export function units(cmd: string[], time: string, path: string, every: Every = "day") {
-  return {
-    service: `[Unit]
-Description=kaizen: encrypted backup of the brain, chats and runs
-StartLimitIntervalSec=${every === "day" ? "2h" : "3d"}
-StartLimitBurst=${every === "day" ? 6 : 48}
-
-[Service]
-Type=oneshot
-Environment=${q(`PATH=${path}`)}
-ExecStart=${[...cmd, "backup", "now", "--scheduled"].map(q).join(" ")}
-Restart=on-failure
-RestartSec=${every === "day" ? "10min" : "1h"}
-Nice=10
-IOSchedulingClass=idle
-`,
-    timer: `[Unit]
-Description=kaizen: scheduled backup
-
-[Timer]
-OnCalendar=${EVERY[every].on} ${time}:00
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-`,
-  };
-}
-const systemctl = (...a: string[]) => {
-  try { const p = Bun.spawnSync(["systemctl", "--user", ...a], { stdout: "pipe", stderr: "pipe" }); return { ok: p.exitCode === 0, why: p.stderr.toString().trim() }; } catch { return { ok: false, why: "systemd is not available" }; }
+const RETRY = {
+  day: { every: "10min", times: 6, within: "2h" },
+  // A missed week or month is long, so those try again every hour for two days.
+  week: { every: "1h", times: 48, within: "3d" }, month: { every: "1h", times: 48, within: "3d" },
 };
+export const units = (cmd: string[], time: string, path: string, every: Every = "day") =>
+  timerUnits({ about: "encrypted backup of the brain, chats and runs", cmd: [...cmd, "backup", "now", "--scheduled"], time, path, every, retry: RETRY[every] });
 const NO_TIMER = "The backup timer works on Linux with systemd only. Elsewhere, schedule `kaizen backup now` yourself.";
-export const canSchedule = () => process.platform === "linux" && !!Bun.which("systemctl", { PATH: process.env.PATH });
 
 export function schedule(on: boolean, time = readConfig().time, every: Every = readConfig().every ?? "day"): string {
   const c = readConfig();
@@ -366,18 +321,10 @@ export function schedule(on: boolean, time = readConfig().time, every: Every = r
   if (!on) { removeTimer(); writeConfig({ ...c, enabled: false, every, time }); return ""; }
   if (!isSetUp(c)) return "Set it up first. In a terminal, run: kaizen backup setup";
   if (!canSchedule()) return NO_TIMER;
-  const home = homedir();
-  const cmd = runner({ launcher: join(home, ".local", "bin", "kaizen"), installed: process.env.KAIZEN_HOME || join(home, "kaizen"), self: join(import.meta.dir, "install.ts"), bun: process.execPath });
+  const cmd = runner(installedAs("backup.ts"));
   if (!cmd) return "Update kaizen first (kaizen upgrade): the installed one cannot run a backup yet.";
-  const found = ["restic", "rclone", "git", "bun", "notify-send"].flatMap((b) => { const w = Bun.which(b, { PATH: process.env.PATH }); return w ? [dirname(w)] : []; });
-  const path = [...new Set([...found, dirname(process.execPath), "/usr/local/bin", "/usr/bin", "/bin"])].filter((d) => !inside(d, "/tmp")).join(":");
-  const u = units(cmd, time, path, every);
-  put(join(unitDir(), `${UNIT}.service`), u.service, 0o644);
-  put(join(unitDir(), `${UNIT}.timer`), u.timer, 0o644);
-  systemctl("daemon-reload");
-  const r = systemctl("enable", `${UNIT}.timer`);
-  const s = r.ok ? systemctl("restart", `${UNIT}.timer`) : r;
-  if (!s.ok) return `The timer did not start: ${s.why}`;
+  const why = startTimer(UNIT, units(cmd, time, pathWith("restic", "rclone", "git", "bun", "notify-send"), every));
+  if (why) return why;
   writeConfig({ ...c, enabled: true, every, time });
   if (!c.enabled || !readStatus().since) patch({ since: new Date().toISOString() });
   return "";
@@ -398,14 +345,10 @@ export function setEvery(every: unknown): string {
   return "";
 }
 export function removeTimer(): boolean {
-  const had = existsSync(join(unitDir(), `${UNIT}.timer`)), c = readConfig();
+  const c = readConfig();
   // The page must not say "on" with no timer behind it.
   if (c.enabled) writeConfig({ ...c, enabled: false });
-  if (!had) return false;
-  systemctl("disable", "--now", `${UNIT}.timer`);
-  for (const x of ["service", "timer"]) rmSync(join(unitDir(), `${UNIT}.${x}`), { force: true });
-  systemctl("daemon-reload");
-  return true;
+  return dropTimer(UNIT);
 }
 
 // From the board: outside its process group, so closing the board does not stop a backup half way.
@@ -424,7 +367,7 @@ export function startInBackground(what: "now" | "test"): string {
 export function view() {
   const c = readConfig(), s = readStatus();
   if (!stillRuns(s.running)) s.running = null;
-  const timer = !canSchedule() || (existsSync(join(unitDir(), `${UNIT}.timer`)) && systemctl("is-active", `${UNIT}.timer`).ok);
+  const timer = !canSchedule() || timerRuns(UNIT);
   return { setUp: isSetUp(c), enabled: c.enabled, every: c.every, time: c.time, repo: hideLogin(c.repo), remotes: remotes(), canSchedule: canSchedule(), restic: !!Bun.which("restic", { PATH: process.env.PATH }), health: health(c, s, Date.now(), isSetUp(c), timer), ...s };
 }
 
@@ -487,7 +430,76 @@ export async function moveTo(to: string): Promise<string> {
   } finally { unlock(); }
 }
 
-// ---- setup, in the user's own terminal only
+// ---- what a person needs when this computer is gone
+
+export function recovery(repo: string, password: string) {
+  return {
+    kaizen: "backup recovery file",
+    warning: "Anyone with this file and access to the storage can read the backup. Keep it off this computer: a password manager or a USB stick.",
+    repository: repo, password, computer: hostname(), saved: new Date().toISOString(),
+    restore: [
+      "Install restic (https://restic.net)" + (repo.startsWith("rclone:") ? ` and rclone, and connect the same storage in rclone under the name "${repo.split(":")[1]}" (rclone config).` : "."),
+      `Run: restic -r ${JSON.stringify(repo)} restore latest --target ./restored`,
+      "Type the password above when it asks.",
+      `With kaizen: run kaizen backup setup, give ${repo} and this password, then kaizen backup restore <path> --to <empty folder>.`,
+    ],
+  };
+}
+export const savedRecovery = () => { const c = readConfig(); return isSetUp(c) ? recovery(c.repo, readFileSync(passwordFile(), "utf8").trim()) : null; };
+
+// ---- first setup from the board, on this computer only (cli/web.ts checks that)
+
+// A password that was made and shown, but not yet proven saved. Kept in memory: a page closed half way leaves nothing.
+let made: { repo: string; password: string; at: number } | null = null;
+const MADE_MS = 30 * 60_000;
+async function tryPassword(repo: string, password: string, args = ["cat", "config"]): Promise<Out> {
+  const f = `${passwordFile()}.${crypto.randomUUID()}.new`;   // its own file: two pages may ask at once
+  put(f, password + "\n");
+  try { return await restic(repo, args, { password: f }); } finally { rmSync(f, { force: true }); }
+}
+// A password file with no settings beside it may be all that opens an older backup.
+function keepOld(next: string) {
+  const old = (() => { try { return readFileSync(passwordFile(), "utf8").trim(); } catch { return ""; } })();
+  if (old && old !== next.trim()) renameSync(passwordFile(), `${passwordFile()}.old-${new Date().toISOString().replace(/[:.]/g, "-")}`);
+}
+// The schedule may fail to start; the backup is set up all the same, and the page says that the schedule is off.
+function keep(repo: string, password: string): string {
+  keepOld(password);
+  put(passwordFile(), password + "\n");
+  rmSync(statusFile(), { force: true });
+  writeConfig({ ...readConfig(), repo });
+  if (canSchedule()) schedule(true);
+  return "";
+}
+export async function beginSetup(to: string): Promise<{ error: string } | { repo: string; exists: true } | { repo: string; exists: false; password: string; file: ReturnType<typeof recovery> }> {
+  if (isSetUp()) return { error: "Backup is already set up." };
+  if (!Bun.which("restic", { PATH: process.env.PATH })) return { error: "restic is not installed. Install it with your package manager first." };
+  const at = await lookAt(to);
+  if ("error" in at) return at;
+  const there = await tryPassword(at.repo, "x"), is = lookedAt(there);
+  if (is === "locked") { made = null; return { repo: at.repo, exists: true }; }
+  if (is !== "none") return { error: `Could not reach it: ${reason(there)}` };
+  made = { repo: at.repo, password: newPassword(), at: Date.now() };
+  return { repo: at.repo, exists: false, password: made.password, file: recovery(made.repo, made.password) };
+}
+// `last5`: from the copy they saved, for a new backup. `password`: for one that is there already.
+export async function finishSetup(o: { to?: string; password?: string; last5?: string }): Promise<string> {
+  if (isSetUp()) return "Backup is already set up.";
+  if (o.password) {
+    const at = await lookAt(o.to ?? "");
+    if ("error" in at) return at.error;
+    const r = await tryPassword(at.repo, o.password.trim());
+    return r.code ? (lookedAt(r) === "locked" ? "That password does not open it." : `Could not open it: ${reason(r)}`) : keep(at.repo, o.password.trim());
+  }
+  if (!made || Date.now() - made.at > MADE_MS) { made = null; return "That took too long. Start again: you get a new password."; }
+  if ((o.last5 ?? "").trim().toLowerCase() !== made.password.slice(-5)) return "That does not match the last 5 characters of the password.";
+  const { repo, password } = made, r = await tryPassword(repo, password, ["init"]);
+  if (r.code) return `Could not create the backup: ${reason(r)}`;
+  made = null;
+  return keep(repo, password);
+}
+
+// ---- setup, in the user's own terminal
 
 const ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
 export const newPassword = () => Array.from({ length: 6 }, () => Array.from({ length: 5 }, () => ALPHABET[randomInt(ALPHABET.length)]).join("")).join("-");
@@ -541,6 +553,7 @@ and type this password.
       const made = await restic(repo, ["init"], { password: tmp });
       if (made.code) { console.log(`Could not create the backup: ${reason(made)}`); return 1; }
     } else { console.log(`Could not reach the destination: ${reason(there)}`); return 1; }
+    keepOld(readFileSync(tmp, "utf8"));
     renameSync(tmp, passwordFile());
     chmodSync(passwordFile(), 0o600);
   } finally { drop(); }

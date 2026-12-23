@@ -20,7 +20,7 @@ const scratch = (stub = "") => {
   mkdirSync(home); mkdirSync(bin);
   const exe = (n: string, t: string) => { writeFileSync(join(bin, n), `#!/bin/sh\n${t}\n`); chmodSync(join(bin, n), 0o755); };
   exe("systemctl", `echo "$@" >> ${root}/systemctl.log`);
-  exe("notify-send", `echo "$@" >> ${root}/notify.log`);
+  for (const n of ["notify-send", "osascript"]) exe(n, `echo "$@" >> ${root}/notify.log`);
   if (stub) exe("restic", stub);
   put(".config/kaizen-backup/password", PW + "\n");
   put(".kaizen/backup.json", JSON.stringify({ enabled: true, time: "12:30", repo }));
@@ -152,7 +152,7 @@ test("projects no remote holds go in whole; the rest only their .kaizen; a huge 
   expect(excludes(home)).toContain("**/.kaizen/wt");
 });
 
-test("the timer catches up, retries, and never points at a temporary copy", () => {
+test.skipIf(process.platform === "win32")("the timer catches up, retries, and never points at a temporary copy", () => {
   const u = units(["/home/a b/bin/kaizen"], "07:05", "/usr/bin");
   expect(u.timer).toContain("OnCalendar=*-*-* 07:05:00");
   expect(u.timer).toContain("Persistent=true");
@@ -270,3 +270,28 @@ test.skipIf(process.platform === "win32")("a restic from before exit codes 10 an
   expect(s.kz("to", join(s.root, "far")).out).toContain("Could not reach it");
   expect(s.kz("to", join(s.root, "empty")).code).toBe(0);
 });
+
+test.skipIf(!real)("setup from the page: a password proven saved, a recovery file that opens the backup, and one that is there already", () => {
+  const s = scratch(), config = join(s.home, ".kaizen/backup.json"), pw = join(s.home, ".config/kaizen-backup/password"), disk = join(s.root, "disk");
+  const fresh = () => { rmSync(config, { force: true }); rmSync(pw, { force: true }); };
+  fresh(); mkdirSync(disk);
+  mkdirSync(dirname(pw), { recursive: true }); writeFileSync(pw, "opens-an-older-one\n");
+  const js = (code: string) => { const r = s.run([process.execPath, "-e", `const b = await import(${JSON.stringify(join(dirname(import.meta.path), "backup.ts"))}); ${code}`]); return JSON.parse(r.out.trim().split("\n").at(-1)!); };
+  const one = js(`const a = await b.beginSetup(${JSON.stringify(disk)}); const early = b.isSetUp(); const wrong = await b.finishSetup({ last5: "zzzzz" }); const still = b.isSetUp(); const done = await b.finishSetup({ last5: a.password.slice(-5).toUpperCase() }); console.log(JSON.stringify({ a, early, wrong, still, done, again: await b.beginSetup(${JSON.stringify(disk)}), file: b.savedRecovery(), view: b.view() }))`);
+  expect(one).toMatchObject({ early: false, still: false, done: "", again: { error: expect.any(String) } });
+  expect(one.wrong).toContain("does not match");
+  expect(one.file).toMatchObject({ password: one.a.password, repository: join(disk, "kaizen-backup") });
+  expect(JSON.stringify(one.view)).not.toContain(one.a.password);
+  expect(statSync(pw).mode & 0o777).toBe(0o600);
+  // Nothing left over, and a password that was there before is kept aside.
+  const beside = readdirSync(dirname(pw)).sort(); expect(beside.length).toBe(2); expect(beside[1]).toStartWith("password.old-");
+  expect(readFileSync(join(dirname(pw), beside[1]!), "utf8")).toBe("opens-an-older-one\n");
+  // The file alone opens it.
+  writeFileSync(join(s.root, "from-file"), one.file.password + "\n");
+  expect(s.run(["restic", "-r", one.file.repository, "-p", join(s.root, "from-file"), "snapshots"]).code).toBe(0);
+  // A new computer: the backup is there, its password is asked.
+  fresh();
+  const two = js(`const to = ${JSON.stringify(disk)}; const a = await b.beginSetup(to); const wrong = await b.finishSetup({ to, password: "nope" }); const still = b.isSetUp(); console.log(JSON.stringify({ a, wrong, still, done: await b.finishSetup({ to, password: ${JSON.stringify(one.a.password)} }), set: b.isSetUp() }))`);
+  expect(two).toMatchObject({ a: { exists: true }, wrong: "That password does not open it.", still: false, done: "", set: true });
+  expect(two.a.password).toBeUndefined();
+}, 60_000);

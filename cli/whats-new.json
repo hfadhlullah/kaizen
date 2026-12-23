@@ -4,7 +4,7 @@
     "highlights": [
       {
         "title": "A brain any AI can read",
-        "text": "kaizen brain keeps what you know about your work as plain Markdown on your computer: servers, rules, projects and where you stopped. Claude and Codex start with a short index of it, and Gemini gets the same pointer. Settings, Brain shows which of your agents use it, updates it, and opens it in Notes."
+        "text": "kaizen brain keeps what you know about your work as plain Markdown on your computer: servers, rules, projects and where you stopped. Claude and Codex start with a short index of it, and Gemini gets the same pointer. Settings, Brain shows which of your agents use it, opens it in Notes, and can update it from Claude's memory by itself every day, week or month."
       },
       {
         "title": "The same brain on every computer",
@@ -12,7 +12,7 @@
       },
       {
         "title": "Encrypted backup",
-        "text": "kaizen backup sends your brain, chats, runs and projects that are not pushed anywhere to a folder, server or cloud drive through restic, encrypted. Each month it restores some files to prove it works. In Settings, Backup, pick a cloud drive or a folder, and every day, week or month; it warns when a backup fails. The schedule needs Linux."
+        "text": "kaizen backup sends your brain, chats, runs and projects that are not pushed anywhere to a folder, server or cloud drive through restic, encrypted. Each month it restores some files to prove it works. In Settings, Backup, set it up, pick a cloud drive or a folder, and every day, week or month, and save a recovery file with its password; it warns when a backup fails. The schedule needs Linux."
       }
     ],
     "fixes": [

@@ -269,6 +269,7 @@ export function genericSections(d: Data, env: Env): Map<string, Map<string, Item
   if (d.brain) {
     const w = "brain memory notes knowledge ";
     put("brain", "Your brain", item("br-row", "brain", w + "now update open", "notes"));
+    put("brain", "Your brain", item("br-auto", "brain", w + "auto update schedule every day week month itself", "auto"));
     put("brain", "Your other computers", item("br-sync", "brain", w + "sync git github repository private", "sync"));
     put("brain", "Your AI agents", item("br-agents", "brain", w + "claude codex gemini agents connect start", "agents"));
   }
@@ -278,6 +279,7 @@ export function genericSections(d: Data, env: Env): Map<string, Map<string, Item
     put("backup", "Status", item("bk-now", "backup", w + "now test", "run"));
     put("backup", "Schedule", item("bk-daily", "backup", w + "every day week month weekly monthly timer schedule often", "daily"));
     put("backup", "Schedule", item("bk-time", "backup", w + "time clock", "time"));
+    put("backup", "Status", item("bk-recovery", "backup", w + "password recovery file save download json", "recovery"));
     put("backup", "Contents", item("bk-where", "backup", w + "destination drive storage", "where"));
     put("backup", "Contents", item("bk-what", "backup", w + "folders projects brain chats", "what"));
   }

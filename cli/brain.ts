@@ -7,12 +7,19 @@
 // Lessons that hold across projects stay in knowledge.ts (`kaizen remember`); a project's own
 // documentation stays in its notebook. The index is built from the notes on each read, never stored.
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { credentialReason } from "./knowledge.ts";
 
 export const TYPES = ["rule", "server", "project", "reference"] as const;
-export type Note = { name: string; description: string; type: (typeof TYPES)[number]; updated: string; source: string; private: boolean; body: string };
+export type Note = { name: string; description: string; type: (typeof TYPES)[number]; updated: string; source: string; private: boolean; body: string; imported?: string; extra?: boolean };
+// What an import wrote, as a print in the header. It travels with the note to every computer, and stops matching the
+// moment anyone changes a word: from then on the note is the user's, and no update writes over it.
+const print = (n: Pick<Note, "description" | "type" | "body">) => createHash("sha256").update([n.description, n.type, n.body.replace(/\r\n/g, "\n").trim()].join("\0")).digest("hex").slice(0, 16);
+// A header line kaizen does not write (`tags:`) is the user's too.
+export const untouched = (n: Note) => !!n.imported && !n.extra && n.imported === print(n);
+const WRITES = ["name", "description", "type", "updated", "source", "imported", "private"];
 
 // Read at call time so a scratch HOME (tests) or KAIZEN_BRAIN_DIR applies.
 export const brainDir = () => process.env.KAIZEN_BRAIN_DIR || join(homedir(), ".kaizen", "brain");
@@ -37,20 +44,22 @@ export function parse(raw: string): { note?: Note; why?: string; saysPrivate?: b
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
   if (!m) return { why: "a note starts with a header between two lines of ---" };
   const h: Record<string, string> = {};
+  let extra = false;
   for (const line of m[1].split(/\r?\n/)) {
     const kv = /^([A-Za-z_]+):[ \t]*(.*)$/.exec(line);
+    if (line.trim() && !(kv && WRITES.includes(kv[1].toLowerCase()))) extra = true;
     if (kv) h[kv[1].toLowerCase()] = kv[2].trim().replace(/^(["'])(.*)\1$/, "$2");
   }
   if (!FILED.test(h.name ?? "")) return { why: NAMING };
   if (!h.description) return { why: "description is missing: one line on what the note says" };
   if (!TYPES.includes(h.type as any)) return { why: `type must be one of ${TYPES.join(", ")}` };
   if (!m[2].trim()) return { why: "the note has no text" };
-  return { saysPrivate: h.private !== undefined, note: { name: h.name, description: oneLine(h.description), type: h.type as Note["type"], updated: h.updated || today(), source: oneLine(h.source || "user"), private: /^(true|yes)$/i.test(h.private ?? ""), body: m[2].trim() } };
+  return { saysPrivate: h.private !== undefined, note: { name: h.name, description: oneLine(h.description), type: h.type as Note["type"], updated: h.updated || today(), source: oneLine(h.source || "user"), private: /^(true|yes)$/i.test(h.private ?? ""), body: m[2].trim(), ...(h.imported ? { imported: h.imported } : {}), ...(extra ? { extra } : {}) } };
 }
 
 // In the file the name is the file's own; printed, it carries its folder, so it can be saved back.
 const render = (n: Note, name = n.name.split("/").pop()!) =>
-  `---\nname: ${name}\ndescription: ${n.description}\ntype: ${n.type}\nupdated: ${n.updated}\nsource: ${n.source}\n${n.private ? "private: true\n" : ""}---\n\n${n.body}\n`;
+  `---\nname: ${name}\ndescription: ${n.description}\ntype: ${n.type}\nupdated: ${n.updated}\nsource: ${n.source}\n${n.imported ? `imported: ${n.imported}\n` : ""}${n.private ? "private: true\n" : ""}---\n\n${n.body}\n`;
 
 // A linked file is read like any other; a linked folder is named, not followed, since it may lead back here.
 // Every note by its path under notes/, folders included: Notes and Obsidian both make them.
@@ -106,7 +115,7 @@ function put(at: string, text: string) {
 }
 
 export type Saved = { ok: true; name: string; replaced: boolean } | { ok: false; why: string };
-// `ifNewer`: an import must not put an old copy over something saved here since.
+// `ifNewer`: an import. It writes only over what an import wrote and nobody changed, and never an old copy over a newer one.
 export function save(text: string, o: { ifNewer?: boolean } = {}): Saved {
   const bad = secrets(text);
   if (bad) return { ok: false, why: `not saved, it holds a credential: ${bad}` };
@@ -119,12 +128,18 @@ export function save(text: string, o: { ifNewer?: boolean } = {}): Saved {
   const had = read(file).trim(), old = parse(had).note;
   if (o.ifNewer && had && !old && had !== note.body)
     return { ok: false, why: `not saved: ${note.name} here was written by hand; compare them and save without --if-newer` };
+  if (o.ifNewer && old && !untouched(old)) {
+    if (old.body !== note.body) return { ok: false, why: `not saved: ${note.name} was written or changed here, and this one says something else; compare them and save without --if-newer` };
+    // The same text already. One imported before there was a print gets it now; anything the user changed stays.
+    if (old.source !== "claude-memory" || old.imported || old.extra || print(old) !== print(note)) return { ok: true, name: note.name, replaced: true };
+  }
   if (o.ifNewer && old && old.updated >= note.updated && old.body !== note.body)
     return { ok: false, why: `not saved: ${note.name} here is from ${old.updated}, not older than this one (${note.updated}); compare them and save without --if-newer` };
   // A save that leaves the flag out must not make a private note public.
   if (old?.private && !saysPrivate) note.private = true;
   // Nor may one over a header nobody can read, which may have said private.
   if (had.startsWith("---") && !old && !saysPrivate && /^private:[ \t]*["']?(true|yes)/im.test(had)) note.private = true;
+  if (o.ifNewer && note.source === "claude-memory") note.imported = print(note); else delete note.imported;
   put(file, render(note));
   return { ok: true, name: note.name, replaced: !!old };
 }
@@ -161,6 +176,8 @@ function overview(max: number, withNow: boolean): string {
 }
 export const load = () => overview(LOAD_MAX, true);
 export const sessionBrain = () => overview(SESSION_MAX, false);
+
+export const noteText = (name: string) => read(join(notesDir(), ...`${name}.md`.split("/")));
 
 export function exportText(): string {
   const { notes } = readNotes();
@@ -227,10 +244,11 @@ export function meets(a: { cmd: string; dir: string }, home = homedir()): Meets 
 const USAGE = `kaizen brain                       where you stopped, and an index of your notes
 kaizen brain read <name|now>       one note (a private one needs --private)
 kaizen brain list                  every note, one line each
-kaizen brain save --file <path>    save a note (--if-newer: only over an older one)
+kaizen brain save --file <path>    save a note (--if-newer: an import; only over an older import nobody changed)
 kaizen brain now --file <path>     replace the "now" page
 kaizen brain remove <name>         take a note out (a copy stays in .trash)
 kaizen brain sync [address]        same brain on every computer, through a private git repository
+kaizen brain update [on [day|week|month] [HH:MM] | off]   bring it up to date from Claude's memory, now or on a schedule
 kaizen brain export [path]         everything not private, in one file
 kaizen brain connect | disconnect  let every new session start with the index, or stop`;
 
@@ -253,6 +271,7 @@ export async function cli(argv: string[]): Promise<number> {
       sy.remoteUrl() && s.ok && s.apart?.length ? `Not the same on every computer: ${s.apart.join("; ")}` : "",
       twice.length ? `Changed on two computers, both versions kept. Ask the user which is right, save that one, then delete the other: ${twice.join(", ")}` : ""].filter(Boolean).join("\n\n"));
   }
+  if (op === "update") { const r = await (await import("./brain-update.ts")).updateCli(rest); return say(r.text, r.code); }
   if (op === "list") {
     const { notes, broken } = readNotes();
     const hidden = notes.filter((n) => n.private).length;
@@ -278,6 +297,7 @@ export async function cli(argv: string[]): Promise<number> {
     if (!noteFiles().includes(name)) return say(`No note called "${name}". See: kaizen brain list`, 1);
     toTrash(file);
     rmSync(file);
+    (await import("./brain-update.ts")).keepOut(name);
     sy.syncSoon();
     return say(`Removed: ${name}. A copy is in ${join(brainDir(), ".trash")}`);
   }

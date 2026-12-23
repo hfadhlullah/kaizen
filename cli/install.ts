@@ -647,7 +647,7 @@ async function removeEverything() {
   // Loaded now: the launcher runs this file from ~/kaizen, which is deleted below.
   const { removeSessionHook } = await import("./knowledge.ts");
   const { disconnect } = await import("./brain.ts");
-  const { removeTimer } = await import("./backup.ts");
+  const { removeTimer } = await import("./backup.ts"), { removeUpdateTimer } = await import("./brain-update.ts");
   step("looking for project installs");
   const roots = [home, process.cwd(), ...knownProjects(),
     ...searchRoots([process.cwd()]).flatMap((r) => findProjects(r))]
@@ -695,6 +695,7 @@ async function removeEverything() {
     if (removeSessionHook(join(home, ".claude", "settings.json"))) gone.push("the kaizen recall hook in ~/.claude/settings.json");
     for (const f of disconnect()) gone.push(`the brain pointer in ${tilde(f)}`);
     if (removeTimer()) gone.push("the backup timer (the backups themselves stay where they are)");
+    if (removeUpdateTimer()) gone.push("the brain update timer");
   }
   await clearBunxCache();
 

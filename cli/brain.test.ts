@@ -119,12 +119,22 @@ test.skipIf(process.platform === "win32")("a linked note is read, and stays a li
 });
 
 test("--if-newer never puts an older copy over a newer one", () => {
-  const s = scratch();
-  s.save(note("fact", "Newer."));
-  const old = note("fact", "Older.").replace("2026-12-01", "2026-11-01");
+  const s = scratch(), from = (t: string) => note("fact", t).replace(/^source: .*\n/m, "").replace("\n---\n", "\nsource: claude-memory\n---\n");
+  s.save(from("Newer."), "--if-newer");
+  const old = from("Older.").replace("2026-12-01", "2026-11-01");
   expect(s.save(old, "--if-newer").code).toBe(1);
   expect(s.kz("brain", "read", "fact").out).toContain("Newer.");
-  expect(s.save(note("fact", "Newest.").replace("2026-12-01", "2026-12-09"), "--if-newer").code).toBe(0);
+  expect(s.save(from("Newest.").replace("2026-12-01", "2026-12-09"), "--if-newer").code).toBe(0);
+  // The user's own, and an import they changed or gave a property, are never written over, however new the other one is.
+  const file = join(s.brain, "notes", "fact.md"), late = from("Claude's.").replace("2026-12-01", "2026-12-20"), was = readFileSync(file, "utf8");
+  for (const mine of [was.replace("Newest.", "Newest!"), was.replace("\ntype:", "\ntags: [a]\ntype:"), note("fact", "Mine.")]) {
+    writeFileSync(file, mine);
+    expect(s.save(late, "--if-newer").code).toBe(1); expect(readFileSync(file, "utf8")).toBe(mine);
+  }
+  // Imported before there was a print: the same text again gives it one, and from then on it follows the memory.
+  writeFileSync(file, was.replace(/^imported: .*\n/m, ""));
+  expect(s.save(from("Newest.").replace("2026-12-01", "2026-12-09"), "--if-newer").code).toBe(0);
+  expect(s.save(late, "--if-newer").code).toBe(0); expect(readFileSync(file, "utf8")).toContain("Claude's.");
 });
 
 test("a note with a broken header is named, not dropped", () => {

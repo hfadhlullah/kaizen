@@ -1,21 +1,18 @@
 import { useEffect, useState } from "react";
-import { backupOp, moveBackup, refreshBackup, useSettings } from "@lib/settings";
+import { backupOp, moveBackup, refreshBackup, askRecovery, useSettings } from "@lib/settings";
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from "@web/ui";
 import { Field } from "@components/shared";
 import { CommitInput } from "./commit-input.tsx";
+import { BackupSetup, SaveRecovery } from "./backup-setup.tsx";
+import { EVERY, EveryPick } from "./every-pick.tsx";
 
 const when = (t: string) =>
   new Date(t).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const DOT: Record<string, string> = { ok: "bg-success", warn: "bg-warning", bad: "bg-danger", off: "bg-muted-foreground" };
 const POLL_MS = 4000;
-const EVERY: Record<string, { label: string; when: string }> = {
-  day: { label: "day", when: "" },
-  week: { label: "week", when: "On Mondays." },
-  month: { label: "month", when: "On the 1st." },
-};
 
-// Settings → Backup, one row per kind. Setting it up is a terminal job: it shows a password, which this page never
-// has, so a board open on a phone or shared over the network cannot show it either.
+// Settings → Backup, one row per kind. The password is shown once, at setup, and goes into the recovery file: both only
+// on the computer itself (`here`), so a board open on a phone or shared over the network never has it.
 export function BackupRow({ which }: { which: string }) {
   const b = useSettings((s) => s.data?.backup);
   const running = !!b?.running;
@@ -40,16 +37,34 @@ export function BackupRow({ which }: { which: string }) {
             </>
           ) : b.restic ? (
             <>
-              Run <code>kaizen backup setup</code> in a terminal. It asks where the backup goes and shows you its
-              password once. Keep that password somewhere other than this computer: without it nobody can open the backup.
+              Pick where it goes, and save the password you are shown somewhere other than this computer: without it
+              nobody can open the backup.
             </>
           ) : (
             <>
-              Install restic with your package manager, then run <code>kaizen backup setup</code> in a terminal.
+              Install restic with your package manager, then open this page again.
             </>
           )}
         </p>
+        {!b.setUp && b.restic && <BackupSetup b={b} />}
       </div>
+    );
+  if (which === "recovery")
+    return (
+      <Field
+        row
+        id="bk-recovery"
+        label="Recovery file"
+        help={
+          b.here
+            ? "Your password, where the backup is, and how to restore it. Keep it off this computer."
+            : "Open this page on the computer that is backed up to save it."
+        }
+      >
+        {(p) => (
+          <SaveRecovery id={p.id} aria-describedby={p["aria-describedby"]} disabled={!b.setUp || !b.here} get={askRecovery} />
+        )}
+      </Field>
     );
   if (which === "daily")
     return (
@@ -59,27 +74,12 @@ export function BackupRow({ which }: { which: string }) {
         label={
           <span className="inline-flex items-center gap-1">
             Back up every
-            <Select
+            <EveryPick
+              id="bk-every"
               value={b.every}
               disabled={!b.enabled || !b.canSchedule}
-              onValueChange={(every) => void backupOp({ op: "every", every })}
-            >
-              <SelectTrigger
-                id="bk-every"
-                size="sm"
-                aria-label="How often"
-                className="gap-1 border-transparent bg-transparent px-1 font-semibold text-strong"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {Object.entries(EVERY).map(([k, v]) => (
-                  <SelectItem key={k} value={k}>
-                    {v.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              onPick={(every) => void backupOp({ op: "every", every })}
+            />
           </span>
         }
         help={
@@ -176,7 +176,7 @@ function WhereRow({ b }: { b: any }) {
             Encrypted before it leaves this computer. Now: <code className="[overflow-wrap:anywhere]">{b.repo}</code>
           </>
         ) : (
-          "Pick a place with kaizen backup setup first. After that you can change it here."
+          "Set it up above first. After that you can change it here."
         )
       }
     >

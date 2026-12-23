@@ -436,6 +436,12 @@ export async function web(repoDir: string, opts: Opts = {}) {
       return h === "127.0.0.1" || h === "localhost" || h === "[::1]" || h === "::1" || extraHosts.has(h);
     } catch { return false; }
   };
+  // The viewer sits at this machine: not a tailnet host, a phone, or anything that came through a proxy.
+  const onThisComputer = (req: Request, srv: { requestIP(r: Request): { address: string } | null }) => {
+    const host = (() => { try { return new URL(req.url).hostname; } catch { return ""; } })();
+    return (host === "127.0.0.1" || host === "localhost") && /^(127\.|::1$|::ffff:127\.)/.test(srv.requestIP(req)?.address ?? "")
+      && !["x-forwarded-for", "x-forwarded-host", "forwarded", "tailscale-user-login", "tailscale-user-name"].some((h) => req.headers.has(h));
+  };
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   const bad = (why: string, status = 400) => json({ error: why }, status);
@@ -1968,9 +1974,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
             && (!isGroup(p) || filled(d) || fold(dirname(p)) !== fold(root)));
         });
         // What an agent printed goes only to a viewer on this machine, not to a tailnet host or a phone.
-        const ip = srv.requestIP(req)?.address ?? "";
-        const loopback = (hostname === "127.0.0.1" || hostname === "localhost") && /^(127\.|::1$|::ffff:127\.)/.test(ip)
-          && !["x-forwarded-for", "x-forwarded-host", "forwarded", "tailscale-user-login", "tailscale-user-name"].some((h) => req.headers.has(h));
+        const loopback = onThisComputer(req, srv);
         // Agents' status and last line change without an event, so they are part of what a reply is valid for.
         const gen = `${stateGen} ${ptyKeys().map((k) => { const s = ptyState(k)!; return `${k}:${s.alive}:${s.asking}:${s.busy}:${s.at}`; }).join()}`;
         const cacheKey = `${all}\0${state}\0${loopback}`, hit = stateCache.get(cacheKey);
@@ -2217,17 +2221,21 @@ export async function web(repoDir: string, opts: Opts = {}) {
             const [out, code] = await Promise.all([new Response(p.stdout).text(), p.exited]);
             // A held note also ends in 1, but the rest is in sync: the page shows that from the state.
             if (code && (to ? !brainSync.syncState().ok : !brainSync.syncState().at)) return bad(out.trim().slice(0, 300) || "The sync did not finish.");
+          } else if (body.op === "auto") {
+            const why = (await import("./brain-update.ts")).setUpdate({ enabled: body.enabled, every: body.every, time: body.time });
+            if (why) return bad(why);
           } else return bad("unknown op");
         }
         const url = brainSync.remoteUrl().replace(/\/\/[^/@]*@/, "//");
         return json({
           dir: existsSync(BRAIN) ? BRAIN : "", notes: brain.readNotes().notes.length, claude: agentUsable("claude") && !!onPath("claude"),
-          sync: url ? brainSync.syncState() : null, url, connected: brain.connected(),
+          sync: url ? brainSync.syncState() : null, url, auto: (await import("./brain-update.ts")).updateView(), connected: brain.connected(),
           agents: KNOWN_AGENTS.filter((a) => agentUsable(a.cmd)).map((a) => ({ cmd: a.cmd, name: a.name, meets: brain.meets(a, home) })),
         });
       }
 
-      // Settings → Backup. Set up and its password stay in the terminal; the page switches, times, starts and picks another place.
+      // Settings → Backup. The password leaves this route in two answers only, "begin" and "recovery", and only to a page
+      // on this computer.
       if (path === "/backup" && (req.method === "GET" || req.method === "POST")) {
         const bk = await import("./backup.ts");
         if (req.method === "POST") {
@@ -2235,6 +2243,14 @@ export async function web(repoDir: string, opts: Opts = {}) {
           if (refused) return refused;
           let body: any;
           try { body = await req.json(); } catch { return bad("json body expected"); }
+          if (["begin", "finish", "recovery"].includes(body.op)) {
+            if (!onThisComputer(req, srv)) return bad("This works only on the computer that is backed up.", 403);
+            const secret = (v: unknown) => new Response(JSON.stringify(v), { headers: { "content-type": "application/json", "cache-control": "no-store" } });
+            if (body.op === "recovery") { const f = bk.savedRecovery(); return f ? secret(f) : bad("Backup is not set up."); }
+            if (body.op === "begin") { const b = await bk.beginSetup(String(body.to ?? "")); return "error" in b ? bad(b.error) : secret(b); }
+            const no = await bk.finishSetup({ to: String(body.to ?? ""), password: String(body.password ?? ""), last5: String(body.last5 ?? "") });
+            return no ? bad(no) : json({ ...bk.view(), here: true });
+          }
           if (body.op === "look") { const at = await bk.lookAt(String(body.to ?? "")); return "error" in at ? bad(at.error) : json(at); }
           const why = body.op === "to" ? await bk.moveTo(String(body.to ?? ""))
             : body.op === "on" || body.op === "off" ? bk.schedule(body.op === "on")
@@ -2244,7 +2260,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
             : "unknown op";
           if (why) return bad(why);
         }
-        return json(bk.view());
+        return json({ ...bk.view(), here: onThisComputer(req, srv) });
       }
 
       if (path === "/automations" && (req.method === "GET" || req.method === "POST")) {

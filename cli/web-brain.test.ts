@@ -38,6 +38,16 @@ test.skipIf(process.platform === "win32")("Notes can list, save, rename and dele
     for (const to of ["", "/srv/brain.git", "file:///srv/x", "ext::sh -c touch% x", "--upload-pack=x", "git@-oProxyCommand=x:y", "git@-x:y", "git@host/path"]) expect([to, (await post("/brain", { op: "sync", to })).status]).toEqual([to, 400]);
     expect((await fetch(base + "/brain", { method: "POST", headers: { origin: "https://evil.example", "content-type": "application/json" }, body: '{"op":"connect"}' })).ok).toBe(false);
     expect((await page()).url).toBe("");
+    // The backup password: only to a page on this computer, never to one that came through a proxy, and not in the view.
+    mkdirSync(join(home, ".config", "kaizen-backup"), { recursive: true }); writeFileSync(join(home, ".config", "kaizen-backup", "password"), "sesame-zz9\n");
+    writeFileSync(join(home, ".kaizen", "backup.json"), JSON.stringify({ repo: "/somewhere/kaizen-backup" }));
+    const ask = (h: Record<string, string>, op = "recovery") => fetch(base + "/backup", { method: "POST", headers: { origin: base, "content-type": "application/json", ...h }, body: JSON.stringify({ op }) });
+    const mine = await ask({});
+    expect(mine.headers.get("cache-control")).toBe("no-store"); expect(await mine.text()).toContain("sesame-zz9");
+    for (const h of [{ "x-forwarded-for": "100.64.0.9" }, { "tailscale-user-login": "me" }, { origin: "https://evil.example" }] as Record<string, string>[]) for (const op of ["recovery", "begin", "finish"]) {
+      const r = await ask(h, op); expect([op, r.status]).toEqual([op, 403]); expect(await r.text()).not.toContain("sesame");
+    }
+    const seen = await (await fetch(base + "/backup")).text(); expect(seen).not.toContain("sesame"); expect(JSON.parse(seen).here).toBe(true);
     expect((await post("/cd", {})).status).toBe(404);
     expect((await fetch(`${base}/preview?dir=${encodeURIComponent(brain)}`)).status).toBe(404);
   } finally { p.kill(); await p.exited; rmSync(home, { recursive: true, force: true }); }

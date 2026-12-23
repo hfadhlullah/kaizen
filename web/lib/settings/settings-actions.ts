@@ -431,7 +431,7 @@ export async function cleanup(what: "records" | "runs") {
 const UPDATE_BRAIN =
   "Use the kaizen-brain skill to update my brain: sync your memory into it, then refresh my now page from what I worked on lately (git history and kaizen runs). Keep what I wrote myself. End with a short list of what changed.";
 export const updateBrain = () => void host.open.homeStart({ agent: "claude", prompt: UPDATE_BRAIN });
-export async function brainOp(body: { op: "sync" | "connect" | "disconnect"; to?: string }): Promise<boolean> {
+export async function brainOp(body: { op: "sync" | "connect" | "disconnect" | "auto"; to?: string; enabled?: boolean; every?: string; time?: string }): Promise<boolean> {
   const j = await post("/brain", body);
   if (j.error) {
     toast(j.error);
@@ -463,6 +463,33 @@ export async function backupOp(body: { op: string; time?: string; every?: string
     return;
   }
   showBackup(j);
+}
+// The recovery file. Its text is never kept on the page: components/settings/backup-setup.tsx hands it to the browser.
+export async function askRecovery(): Promise<unknown> {
+  const yes = await ask({
+    title: "Save the recovery file?",
+    description:
+      "It holds your backup password. Anyone who has it and can reach your storage can read the backup. Move it off this computer, to a password manager or a USB stick, then delete it from Downloads.",
+    confirmLabel: "Save file",
+  });
+  if (!yes) return null;
+  const j = await post("/backup", { op: "recovery" });
+  if (j.password) return j;
+  toast(j.error || "That did not work. Try again.");
+  return null;
+}
+export const pickPlace = async (): Promise<string> => {
+  const j = await post("/pick-folder", {});
+  if (j.error) toast(j.error);
+  return j.path ?? "";
+};
+export const beginBackup = (to: string) => post("/backup", { op: "begin", to });
+export async function finishBackup(body: { to?: string; password?: string; last5?: string }): Promise<string> {
+  const j = await post("/backup", { op: "finish", ...body });
+  if (j.error || !("setUp" in j)) return j.error || "That did not work. Try again.";
+  showBackup(j);
+  toast("Backup is set up. Press Back up now to make the first copy.");
+  return "";
 }
 // Another place for the backup: a cloud drive (its address), or a folder picked in the system's own dialog.
 export async function moveBackup(to?: string) {

@@ -1,7 +1,7 @@
 ---
 description: kaizen brain (the user's notes for any AI) and kaizen backup (daily encrypted restic copy)
 tags: [project, cli]
-sources: [cli/brain.ts, cli/brain.test.ts, cli/brain-sync.ts, cli/brain-sync.test.ts, cli/web-brain.test.ts, cli/backup.ts, cli/backup.test.ts, skills/kaizen-brain/SKILL.md, web/components/settings/backup-rows.tsx, web/components/settings/brain-row.tsx]
+sources: [cli/brain.ts, cli/brain.test.ts, cli/brain-sync.ts, cli/brain-sync.test.ts, cli/brain-update.ts, cli/brain-update.test.ts, cli/timer.ts, cli/web-brain.test.ts, cli/backup.ts, cli/backup.test.ts, skills/kaizen-brain/SKILL.md, web/components/settings/backup-rows.tsx, web/components/settings/brain-row.tsx, web/components/settings/backup-setup.tsx, web/components/settings/every-pick.tsx]
 updated: 2026-12-23
 ---
 # Brain and backup
@@ -29,7 +29,9 @@ The brain is a folder of plain notes about the user's own work that Claude, Code
 - Settings → Backup: [[Web board/Settings]]. Commands: [[CLI]]. Lessons across projects stay in `kaizen remember`.
 
 ## Watch out
-- `setup` refuses without a terminal, so an agent never sees the password. Never add a way to show it to the board.
+- `setup` refuses without a terminal, so an agent does not see the password by running it. The page can show it at first setup (`beginSetup`, `finishSetup`) and save the recovery file (`savedRecovery`): both only through `onThisComputer()` in `cli/web.ts`, never to a phone, a tailnet host or a proxy, and never in `view()`.
+- `cli/timer.ts` holds the systemd timer both the backup and the brain update use.
+- `cli/brain-update.ts`: `claude -p` in the home folder and in each project used since (memory is per folder) returns notes as JSON; kaizen saves them with `ifNewer`. It writes over a note only while the `imported:` print in its header still matches the text (`untouched()`), and never brings back a name in `known` whose file is gone. The guard is a PreToolUse hook that refuses every tool but `memory_list` and `memory_read`. Do not swap it for `--tools ""` or a deny rule on Read: both take the memory tools away too (tried with Claude Code 2.1.357).
 - `moveTo()` changes the destination from the page or `kaizen backup to`, with the password already on disk. It takes only an rclone remote from `rclone listremotes` or a folder: a free restic or rclone address can name a command to run. Setup, in the user's terminal, takes any.
 - `every` (day, week, month) sets the timer's days and after how many days a backup counts as late; both live in `EVERY`.
 - `forget` groups by host only: the list of paths changes, and restic's default grouping would keep every old list's copies forever.

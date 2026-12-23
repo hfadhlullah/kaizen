@@ -732,6 +732,11 @@ with, and each installed AI agent with whether it starts with your brain.
   index, and `kaizen brain read <name>` one note.
 - **Bring Claude's memory in.** Say "sync my brain" in a Claude session: its memory lives on
   Anthropic's servers, per folder, and only Claude can read it.
+- **By itself.** Turn on **Update by itself** in Settings → Brain, or run
+  `kaizen brain update on week 09:00`: a Claude in the background reads its own memory, for your
+  home folder and the projects you used it in, and kaizen saves what is new and refreshes the now
+  page. It can do nothing but read that memory. A note you wrote or changed stays yours: the
+  update says Claude remembers it differently and leaves it. One you removed stays out. Off at first; needs Linux, and uses a little of your Claude plan.
 - **Every session.** `kaizen brain connect` starts each new Claude, Codex and Gemini session
   with the index (a session hook for Claude; a marked block in `~/.codex/AGENTS.md` and
   `~/.gemini/GEMINI.md`). `kaizen brain disconnect` undoes it.
@@ -751,13 +756,16 @@ with, and each installed AI agent with whether it starts with your brain.
 Settings → Backup, or `kaizen backup`. It needs [restic](https://restic.net), and rclone for
 Google Drive and similar.
 
-1. In your own terminal, run `kaizen backup setup`. It asks where the backup goes and shows a
-   password once. **Keep that password somewhere other than this computer**: without it nobody
-   can open the backup. An agent cannot run this step.
+1. On that page, pick where the backup goes: a cloud drive rclone is connected to, or a folder. It
+   shows a password once, with **Save recovery file**. **Keep the file or the password somewhere
+   other than this computer**: without it nobody can open the backup. `kaizen backup setup` does
+   the same in your own terminal. Both work only on the computer itself, not from a phone.
 2. It then runs every day at 12:30, with kaizen closed, and catches up when the computer was off.
    In Settings, pick another time, or every week (Mondays) or month (the 1st). This timer needs Linux with systemd; on macOS and Windows,
    schedule `kaizen backup now` yourself.
 
+- **Recovery file:** a JSON file with the password, where the backup is and how to restore it. Save
+  it again any time in Settings → Backup, move it off this computer, then delete the download.
 - **Another place:** pick it under **Goes to** in Settings (a cloud drive rclone is connected to, or
   a folder, best on another disk), or `kaizen backup to <folder>`. The password stays the same, the
   copies in the old place stay there, and backups go to one place at a time.

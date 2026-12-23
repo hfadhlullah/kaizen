@@ -72,10 +72,14 @@ Claude session copies it here when the user says "sync my brain":
 1. List the memories with the memory tools and read each one.
 2. Turn each into a note: same name; map its type (`feedback` and rules about how to work
    become `rule`; hosts and deploys `server`; `project` and `reference` stay), `updated` from
-   the memory's own date, `source: claude-memory`. Keep the text whole, without the
-   header lines the server wrote.
-3. Save with `--if-newer`. When it is refused because the note here is not older, compare
-   the two and ask the user which is right.
+   the memory's own date, `source: claude-memory`. Leave out the header lines
+   the server wrote.
+   In a project folder, put the folder's name before it (`my-app-deploy`), so two projects can each
+   have a `deploy`.
+   Write the text so any AI gets it fast: the fact in the first line, then short bullets, exact
+   commands and paths, why it matters, `[[name]]` for a related note. Leave no fact out.
+3. Save with `--if-newer`. It writes only over a note that an import made and nobody changed since.
+   When it is refused, compare the two and ask the user which is right; never save over it unasked.
 4. A note whose memory is gone is reported to the user, not deleted.
 5. Claude's memory is kept per folder: this copies the memories of the folder the session
    runs in. Say which folder that was, and that a project with its own memories needs the

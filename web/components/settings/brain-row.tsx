@@ -2,6 +2,8 @@ import { useState } from "react";
 import { brainOp, openBrain, updateBrain, useSettings } from "@lib/settings";
 import { Button, Input, Switch } from "@web/ui";
 import { Field } from "@components/shared";
+import { CommitInput } from "./commit-input.tsx";
+import { EVERY, EveryPick } from "./every-pick.tsx";
 
 const when = (t: string) =>
   new Date(t).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -16,6 +18,7 @@ const MEETS: Record<string, { dot: string; text: string }> = {
 export function BrainRow({ which }: { which: string }) {
   const b = useSettings((s) => s.data?.brain);
   if (!b) return null;
+  if (which === "auto") return <AutoRow b={b} />;
   if (which === "sync") return <SyncRow b={b} />;
   if (which === "agents") return <AgentsRow b={b} />;
   return (
@@ -37,6 +40,67 @@ export function BrainRow({ which }: { which: string }) {
           <Button {...p} disabled={!b.claude} onClick={updateBrain}>
             Update brain
           </Button>
+        </span>
+      )}
+    </Field>
+  );
+}
+
+function AutoRow({ b }: { b: any }) {
+  const a = b.auto;
+  const off = !a.canSchedule || !b.claude;
+  return (
+    <Field
+      row
+      id="br-auto"
+      label={
+        <span className="inline-flex items-center gap-1">
+          Update by itself every
+          <EveryPick
+            id="br-every"
+            value={a.every}
+            disabled={off}
+            onPick={(every) => void brainOp({ op: "auto", every })}
+          />
+        </span>
+      }
+      help={
+        !b.claude ? (
+          "Needs Claude Code."
+        ) : !a.canSchedule ? (
+          "The timer needs Linux with systemd. Elsewhere, schedule `kaizen brain update` yourself."
+        ) : (
+          <>
+            {EVERY[a.every]?.when} Runs with kaizen closed. Claude only reads its memory; it uses a little of your plan.
+            Your own edits stay.
+            {a.enabled && !a.timer && <span className="text-warning"> The timer is not running: turn this off and on.</span>}
+            {(a.running || a.last) && (
+              <>
+                <br />
+                {a.running ? "Updating now…" : `${a.last.ok ? "Last update" : "Last update failed"}, ${when(a.last.at)}: ${a.last.note}`}
+              </>
+            )}
+          </>
+        )
+      }
+    >
+      {(p) => (
+        <span className="flex items-center gap-3">
+          <CommitInput
+            type="time"
+            aria-label="Time"
+            className="w-28"
+            value={a.time}
+            disabled={off}
+            onCommit={(time: string) => brainOp({ op: "auto", time })}
+          />
+          <Switch
+            {...p}
+            aria-label="Update by itself"
+            checked={a.enabled}
+            disabled={off}
+            onCheckedChange={(enabled) => void brainOp({ op: "auto", enabled })}
+          />
         </span>
       )}
     </Field>
@@ -80,7 +144,20 @@ function SyncRow({ b }: { b: any }) {
       row
       id="br-sync"
       label="Git repository"
-      help="Give the same private repository on each computer, and they share one brain. A public one on GitHub is refused; anywhere else, make sure it is private."
+      help={
+        <>
+          <a
+            className="underline"
+            href="https://github.com/new?name=kaizen-brain&visibility=private"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Make an empty private repository
+          </a>
+          , then paste its SSH address here. Use the same one on each computer, and they share one brain. A public one on
+          GitHub is refused; anywhere else, make sure it is private.
+        </>
+      }
     >
       {(p) => (
         <form
