@@ -3,6 +3,7 @@ import { afterAll, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { tmpdir } from "node:os";
+import { deleteNote } from "./notes.ts";
 
 const script = join(dirname(import.meta.path), "install.ts"), posix = process.platform !== "win32";
 const roots: string[] = [];
@@ -72,9 +73,14 @@ test.skipIf(!posix)("a note the user took out stays out, however it was removed"
 
 test.skipIf(!posix)("a note taken out while Claude works, or in Notes before the first update, stays out", () => {
   const w = world({ home: { memory: true, notes: [memo("one", "1."), memo("two", "2.")], now: "" } }, `rm -f "$HOME/.kaizen/brain/notes/one.md"`);
-  writeFileSync(join(w.notes, "one.md"), "Here first."); mkdirSync(join(w.notes, ".trash")); writeFileSync(join(w.notes, ".trash", "two.md"), "2.");
+  writeFileSync(join(w.notes, "one.md"), "Here first."); writeFileSync(join(w.notes, "two.md"), "2.");
+  expect(deleteNote(join(w.home, ".kaizen/brain"), "two")).toBe(null);
   for (let i = 0; i < 2; i++) expect(w.kz("update").out).toContain("Nothing new.");
   expect(w.read("one") + w.read("two")).toBe("");
+  // The page's button and the skill save one by one: refused as well, until the user wants it back.
+  const f = join(w.root, "two"); writeFileSync(f, "---\nname: two\ndescription: d\ntype: project\nsource: claude-memory\n---\n\n2.\n");
+  const no = w.kz("save", "--file", f, "--if-newer"); expect(no.code).toBe(1); expect(no.out).toContain("taken out");
+  expect(w.kz("save", "--file", f).code).toBe(0); expect(w.kz("save", "--file", f, "--if-newer").out).not.toContain("taken out");
 }, 30_000);
 
 test.skipIf(!posix)("a project whose memory cannot be read is named, and asked again", () => {

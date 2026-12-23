@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writ
 import { basename, dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { mark, stillRuns } from "./backup.ts";
-import { brainDir, noteFiles, noteText, readNotes, save, saveNow, TYPES } from "./brain.ts";
+import { noteFiles, noteText, readNotes, save, saveNow, takenOut, TYPES, updateStatus as statusFile } from "./brain.ts";
 import { remoteUrl, sync } from "./brain-sync.ts";
 import { commandOf } from "./agent-prefs.ts";
 import { agentUsable, CHILD_ENV, knownProjects, onPath, readRuns } from "./state.ts";
@@ -21,7 +21,7 @@ type Config = { enabled: boolean; every: Every; time: string };
 type Status = { last?: { at: string; ok: boolean; note: string }; seen?: Record<string, number>; known?: string[] };
 
 const dir = () => join(homedir(), ".kaizen");
-const configFile = () => join(dir(), "brain-update.json"), statusFile = () => join(dir(), "brain-update-status.json"), lockFile = () => join(dir(), "brain-update.lock");
+const configFile = () => join(dir(), "brain-update.json"), lockFile = () => join(dir(), "brain-update.lock");
 const json = (f: string) => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return {}; } };
 const put = (f: string, v: unknown) => { mkdirSync(dirname(f), { recursive: true, mode: 0o700 }); writeFileSync(`${f}.${process.pid}.tmp`, JSON.stringify(v, null, 2) + "\n", { mode: 0o600 }); renameSync(`${f}.${process.pid}.tmp`, f); };
 export function readConfig(): Config { const c = json(configFile()); return { enabled: c.enabled === true, every: isEvery(c.every) ? c.every : "week", time: TIME.test(c.time) ? c.time : "09:00" }; }
@@ -145,9 +145,9 @@ export async function update(): Promise<{ ok: boolean; text: string }> {
   let pageDone = false, why = "", began: string[] = [];
   try {
     if (remoteUrl()) sync();
-    // Taken out by the user: known from an earlier update, there when this one began, or in the trash of Notes.
+    // Taken out by the user, before this update or while it runs.
     began = noteFiles();
-    const out = (n: string) => !noteFiles().includes(n) && ([...known, ...began, ...(status().known ?? [])].includes(n) || existsSync(join(brainDir(), "notes", ".trash", `${n}.md`)));
+    const out = (n: string) => takenOut(n) || (began.includes(n) && !noteText(n));
     for (const folder of folders(seen)) {
       const home = folder === homedir(), page = noteText("now"), started = Date.now();
       const { reply, why: failed } = await askClaude(folder, prompt(folder, home, known.filter(out)), home);
@@ -158,7 +158,7 @@ export async function update(): Promise<{ ok: boolean; text: string }> {
         const name = nameFor(folder, n.name), had = noteText(name);
         if (out(name)) continue;
         const r = save(`---\nname: ${name}\ndescription: ${n.description.replace(/\s+/g, " ")}\ntype: ${n.type}\nupdated: ${/^\d{4}-\d\d-\d\d$/.test(n.updated) ? n.updated : at.slice(0, 10)}\nsource: claude-memory\n---\n\n${n.body}\n`, { ifNewer: true });
-        if (!r.ok) left.push(r.why.startsWith("not saved, it holds") ? `${name}: ${r.why.slice(11)}` : `${name}: it was written or changed here, and Claude remembers it differently`); else if (!had) added.push(name); else if (noteText(name) !== had) changed.push(name);
+        if (!r.ok) left.push(`${name}: ${r.why.replace(/^not saved[:,] /, "").replace(/; compare them.*/, "").replace(`${name} `, "")}`); else if (!had) added.push(name); else if (noteText(name) !== had) changed.push(name);
       }
       if (home && reply.now?.trim() && reply.now.trim() !== page.trim()) {
         // Edited while Claude was thinking: the user's text stays.

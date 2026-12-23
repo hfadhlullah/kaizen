@@ -114,7 +114,16 @@ function put(at: string, text: string) {
   renameSync(tmp, file);
 }
 
-export type Saved = { ok: true; name: string; replaced: boolean } | { ok: false; why: string };
+// Notes the user took out, which no import brings back: `kaizen brain remove` and each update keep their names
+// (cli/brain-update.ts), and Notes and Obsidian leave the file in notes/.trash, Notes with the time before the name.
+export const updateStatus = () => join(homedir(), ".kaizen", "brain-update-status.json");
+export function takenOut(name: string): boolean {
+  if (existsSync(join(notesDir(), ...`${name}.md`.split("/")))) return false;
+  try { if (JSON.parse(readFileSync(updateStatus(), "utf8")).known?.includes(name)) return true; } catch { /* no update yet */ }
+  const f = `${name.replace(/\//g, "~")}.md`;
+  try { return readdirSync(join(notesDir(), ".trash")).some((t) => t === f || (t.endsWith(`-${f}`) && /^[0-9a-z]{8}$/.test(t.slice(0, -f.length - 1)))); } catch { return false; }
+}
+export type Saved = { ok: true; name: string; replaced: boolean; same?: boolean } | { ok: false; why: string };
 // `ifNewer`: an import. It writes only over what an import wrote and nobody changed, and never an old copy over a newer one.
 export function save(text: string, o: { ifNewer?: boolean } = {}): Saved {
   const bad = secrets(text);
@@ -126,12 +135,13 @@ export function save(text: string, o: { ifNewer?: boolean } = {}): Saved {
   if (!SLUG.test(note.name) && !noteFiles().includes(note.name)) return { ok: false, why: `not saved: ${NAMING}` };
   const file = join(notesDir(), ...`${note.name}.md`.split("/"));
   const had = read(file).trim(), old = parse(had).note;
+  if (o.ifNewer && takenOut(note.name)) return { ok: false, why: `not saved: ${note.name} was taken out of the brain; to bring it back, save without --if-newer` };
   if (o.ifNewer && had && !old && had !== note.body)
     return { ok: false, why: `not saved: ${note.name} here was written by hand; compare them and save without --if-newer` };
   if (o.ifNewer && old && !untouched(old)) {
     if (old.body !== note.body) return { ok: false, why: `not saved: ${note.name} was written or changed here, and this one says something else; compare them and save without --if-newer` };
     // The same text already. One imported before there was a print gets it now; anything the user changed stays.
-    if (old.source !== "claude-memory" || old.imported || old.extra || print(old) !== print(note)) return { ok: true, name: note.name, replaced: true };
+    if (old.source !== "claude-memory" || old.imported || old.extra || print(old) !== print(note)) return { ok: true, name: note.name, replaced: true, same: true };
   }
   if (o.ifNewer && old && old.updated >= note.updated && old.body !== note.body)
     return { ok: false, why: `not saved: ${note.name} here is from ${old.updated}, not older than this one (${note.updated}); compare them and save without --if-newer` };
@@ -290,7 +300,7 @@ export async function cli(argv: string[]): Promise<number> {
     if (!file || !existsSync(file)) return say(file ? `No such file: ${file}` : USAGE, 1);
     const r = op === "now" ? saveNow(read(file)) : save(read(file), { ifNewer: rest.includes("--if-newer") });
     if (r.ok) sy.syncSoon();
-    return r.ok ? say(`${r.replaced ? "Updated" : "Saved"}: ${r.name}`) : say(r.why, 1);
+    return r.ok ? say(`${r.same ? "Unchanged" : r.replaced ? "Updated" : "Saved"}: ${r.name}`) : say(r.why, 1);
   }
   if (op === "remove") {
     const name = rest[0] ?? "", file = join(notesDir(), `${name}.md`);

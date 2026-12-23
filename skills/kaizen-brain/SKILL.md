@@ -80,6 +80,7 @@ Claude session copies it here when the user says "sync my brain":
    commands and paths, why it matters, `[[name]]` for a related note. Leave no fact out.
 3. Save with `--if-newer`. It writes only over a note that an import made and nobody changed since.
    When it is refused, compare the two and ask the user which is right; never save over it unasked.
+   A note the user took out is refused too: leave it out unless they ask for it back.
 4. A note whose memory is gone is reported to the user, not deleted.
 5. Claude's memory is kept per folder: this copies the memories of the folder the session
    runs in. Say which folder that was, and that a project with its own memories needs the
