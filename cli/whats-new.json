@@ -12,7 +12,7 @@
       },
       {
         "title": "Encrypted backup",
-        "text": "kaizen backup sends your brain, chats, runs and projects that are not pushed anywhere to a folder, server or cloud drive through restic, encrypted. Each month it restores some files to prove it works. In Settings, Backup, set it up, pick a cloud drive or a folder, and every day, week or month, and save a recovery file with its password; it warns when a backup fails. The schedule needs Linux."
+        "text": "kaizen backup sends your brain, chats, runs and projects that are not pushed anywhere to a folder, server or cloud drive through restic, encrypted. Each month it restores some files to prove it works. In Settings, Backup, you set it up: a cloud drive or a folder, every day, week or month, and a recovery file with the password to keep somewhere safe; it warns when a backup fails. The schedule needs Linux."
       }
     ],
     "fixes": [
