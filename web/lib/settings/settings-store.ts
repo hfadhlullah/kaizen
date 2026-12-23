@@ -92,7 +92,7 @@ export async function loadSettings(skeleton = false, stale?: () => boolean): Pro
   if (skeleton) setSettings({ data: null });
   const { scope } = getSettings();
   const h = { headers: host.dirHeader() };
-  const [cfg, google, research, agents, accounts, skills, automations, cleanup] = await Promise.all([
+  const [cfg, google, research, agents, accounts, skills, automations, cleanup, backup, brain] = await Promise.all([
     get("/settings?scope=" + encodeURIComponent(scope)),
     get("/google"),
     get("/research-key"),
@@ -101,6 +101,8 @@ export async function loadSettings(skeleton = false, stale?: () => boolean): Pro
     get("/skills"),
     get("/automations", h),
     get("/cleanup", h),
+    get("/backup"),
+    get("/brain"),
   ]);
   // A project the board no longer knows: fall back to All projects.
   if (!cfg && scope !== "all") {
@@ -110,7 +112,7 @@ export async function loadSettings(skeleton = false, stale?: () => boolean): Pro
   }
   if (mine !== gen || stale?.()) return;
   setSettings({
-    data: { cfg, google: google ?? {}, research, agents, accounts, skills, automations, cleanup },
+    data: { cfg, google: google ?? {}, research, agents, accounts, skills, automations, cleanup, backup, brain },
     prefs: readPrefs(),
     local: {},
   });

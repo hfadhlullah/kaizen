@@ -36,6 +36,7 @@ kaizen is a staged workflow for AI agents (plan, approval, build, independent re
 - [[Web board]] — `kaizen web`: the browser board — a hub; open its topic notes (Cards, Run workspace, Settings, Server and routes, …)
 - [[Notebook]] — The Notes tab: an Obsidian-compatible markdown folder under .kaizen/notes/
 - [[Sources and icebox]] — Request sources, gather, the icebox, kaizen's browser for social posts, and ChatGPT judging them
+- [[Brain and backup]] — The user's notes for any AI, and the daily encrypted backup
 - [[Kaizen bot]] — Kaizen Bot: a chat front end with division agents over the board
 - [[Release and testing]] — How to test, build the web bundles, and publish a release
 - [[Conventions and gotchas]] — How work is done in this repo, and the traps that have bitten before

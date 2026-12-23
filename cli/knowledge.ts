@@ -13,6 +13,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from "node:fs";
 import { join, basename, dirname } from "node:path";
 import { homedir } from "node:os";
+import { connected, sessionBrain } from "./brain.ts";
+import { syncSoon } from "./brain-sync.ts";
 
 export const TRACKS = ["code", "writing", "communication", "operations", "research", "preferences"];
 // preferences.md is the user's to write by hand in v1: taste is never inferred from work.
@@ -41,12 +43,63 @@ export const knowledgeDir = () => process.env.KAIZEN_KNOWLEDGE_DIR || join(homed
 const fileOf = (track: string) => join(knowledgeDir(), `${track}.md`);
 const read = (f: string) => { try { return readFileSync(f, "utf8"); } catch { return ""; } };
 
+// Real credentials only. The brain (brain.ts) uses this alone: its server notes need hosts and addresses.
+// A name alone proves nothing ("the token is $GITHUB_TOKEN"), so each pattern hands its value to a test. It cannot
+// know every form: it catches the common ones.
+const bare = (v: string) => v.replace(/^["'`]+/, "").replace(/["'`]+[.,;:)]*$|[,;]+$/g, "");
+const PLACEHOLDER = /^(?:\$\{?[A-Z_][A-Z0-9_]*\}?|\$\(.*|\$\{\{.*|\{\{.*|%[A-Z_]+%|<.*|\*{3,}.*|\.{3}.*|….*|x{4,}|process\.env\b.*)$/;
+// Words and code that stand where a value would: `password: required`, `$request->password`, `env("X")`, `your-api-key`.
+const STAND_IN = /^(?:required|optional|none|null|nil|undefined|string|empty|unset|missing|hidden|redacted|true|false|your[-_].*|\$[a-z_]+|\$\w+->.*|[a-z_][\w.:>-]*\(.*)[;,)]*$/i;
+const PATH = /^(?:~\/|\.{1,2}\/|\/(?:home|Users|root|var|etc|opt|usr|srv|tmp|run|mnt|app|data)\/|[A-Za-z]:\\)/;
+const COUNT = /^(?:\d{1,5}|\d+(?:[.,:/%-]\d*)+)$/;
+const isValue = (v: string) => v.length >= 4 && !PLACEHOLDER.test(v) && !STAND_IN.test(v) && !PATH.test(v);
+// Where the words around it are ordinary, the value has to look like a password: a digit or a symbol, and not a count,
+// a date, an environment's name or a hyphenated word (base64-encoded, 32-byte).
+const looksSecret = (v: string) => isValue(v) && /[\d!@#$%^&*]/.test(v) && !COUNT.test(v) && !/^https?:\/\//i.test(v)
+  && !/^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/.test(v) && !/^(?:[a-z]+\d*|\d+)(?:-[a-z]+)+[.)]?$/i.test(v);
+
+const NAME = String.raw`(?:(?:api|app|access|account|private|auth|encryption|signing|master)[_-]?keys?|token|secret(?:key)?|password|passwd|passphrase|passwort|(?<!old)pwd)`;
+const WORD = String.raw`(?:password|passphrase|passwd|token|secret)`;
+const VALUE = String.raw`("[^"\n]*"|'[^'\n]*'|${"`[^`\\n]*`"}|\S+)`;
+const re = (s: string) => new RegExp(s, "gi");
+// The quotes, stars or underscores around a name: "password": and **Password:**
+const STARS = String.raw`(?:\*{1,2}|_{1,2})?`;
+const MARK = String.raw`(?:["'${"`"}]|\*{1,2}|_{1,2})?`;
+// "Token: stored in the server's .env" is a sentence. A passphrase is itself words, so it gets no such pass.
+const prose = (v: string, m: RegExpMatchArray) => m[3] === ":" && !/^passphrase/i.test(m[1]) && /^[a-z'’-]+$/i.test(v) && /^\s+[a-z]/.test(m.input!.slice(m.index! + m[0].length));
+// About a credential, not one: TOKEN_URL, RESTIC_PASSWORD_FILE, token_type.
+const ABOUT = /^_(?:.*_)?(?:url|uri|file|path|dir|expiry|expires|expires_in|ttl|name|id|type|length|len|limit|count|host|policy|field|env)$/i;
+const KNOWN: [RegExp, string][] = [
+  [/\b(sk-[A-Za-z0-9_-]{8,}|[sr]k_(?:live|test)_\w{8,}|gh[opsur]_[A-Za-z0-9]{8,}|github_pat_\w{8,}|glpat-[\w-]{8,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{12,}|xox[abeprs]-[\w-]{8,}|AIza[\w-]{20,}|SG\.[\w-]{10,}\.[\w-]{10,})/, "looks like an API key"],
+  [/\beyJ[\w-]{8,}\.[\w-]{8,}/, "looks like a sign-in token"],
+  [/-----BEGIN [A-Z ]*PRIVATE KEY|AGE-SECRET-KEY-/, "contains a private key"],
+];
+// The last group is the value.
+const FORMS: [RegExp, (v: string, m: RegExpMatchArray) => boolean, string][] = [
+  // DB_PASSWORD=, PGPASSWORD=, "password": "…", DB_PASSWORD_PROD=
+  [re(String.raw`(${NAME})(_\w{1,24}|\d{1,3})?${MARK}\s*([:=])\s*${STARS}\s*${VALUE}`), (v, m) => prose(v, m) ? false : m[2]?.startsWith("_") ? !ABOUT.test(m[2]) && looksSecret(v) : isValue(v) && !(/token/i.test(m[1]) && COUNT.test(v)), "assigns a credential"],
+  [re(String.raw`(?:^|[^a-z])pass${MARK}\s*[:=]\s*${STARS}\s*${VALUE}`), looksSecret, "assigns a credential"],
+  [re(String.raw`\b${WORD}\s+is\s*:?\s*${VALUE}`), looksSecret, "says a credential"],
+  [re(String.raw`\b${WORD}\s*:?\s+(${"`[^`\\n]+`"})`), looksSecret, "says a credential"],
+  [/\bpin\s+is\s*:?\s*["'`]?(\d{4,12})\b/gi, () => true, "says a credential"],
+  [re(String.raw`\|\s*[\w *-]*${WORD}[\s*]*\|\s*([^\s|]+)\s*(?:\||$)`), looksSecret, "has a credential in a table"],
+  [re(String.raw`\bsshpass\s+-p\s*${VALUE}`), isValue, "contains a credential"],
+  [new RegExp(String.raw`\b(?:mysql\w*|mariadb[\w-]*)\s(?:[^|;\n]*\s)?-p${VALUE}`, "g"), (v) => isValue(v) && !COUNT.test(v), "contains a credential"],
+  [/\bcurl\s[^|;\n]*?(?:-u|--user)[\s=]*["']?[^\s:"']+:([^\s"']+)/g, isValue, "contains a credential"],
+  [/\bBearer\s+["']?([\w.~+/=-]{12,})/gi, (v) => /\d/.test(v) && looksSecret(v), "contains a credential"],
+  [/\bAuthorization["']?\s*:\s*["']?Basic\s+([\w+/=]{8,})/gi, isValue, "contains a credential"],
+];
+export function credentialReason(text: string): string {
+  for (const [r, why] of KNOWN) if (r.test(text)) return why;
+  for (const [r, test, why] of FORMS) for (const m of text.matchAll(r)) if (test(bare(m[m.length - 1]), m)) return why;
+  return "";
+}
+
 // Rejects, never redacts: a lesson that needs editing is the reviewer's to reword.
 export function secretReason(text: string): string {
+  const cred = credentialReason(text);
+  if (cred) return cred;
   const checks: [RegExp, string][] = [
-    [/\b(sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|github_pat_\w{8,}|AKIA[0-9A-Z]{12,}|xox[bp]-[\w-]{8,}|AIza[\w-]{20,})/, "looks like an API key"],
-    [/-----BEGIN [A-Z ]*PRIVATE KEY/, "contains a private key"],
-    [/\b(api[_-]?key|token|secret|password|passwd)\s*[:=]\s*\S{4,}/i, "assigns a credential"],
     [/[A-Za-z0-9+/=_-]{32,}/, "contains a long key-like string"],
     [/[\w.+-]+@[\w-]+(\.[\w-]+)*\.[A-Za-z]{2,}\b/, "contains an email address"],
     [/\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)(\d{1,3}\.){3}\d{1,3}\b/, "contains an IP address"],
@@ -206,7 +259,13 @@ export function cli(argv: string[], cwd = process.cwd()): number {
   const [cmd, ...rest] = argv;
   const flag = (name: string) => { const i = rest.indexOf(name); return i >= 0 ? rest.splice(i, 2)[1] : undefined; };
   if (cmd === "recall") {
-    if (rest.includes("--session")) { process.stdout.write(sessionText(cwd)); return 0; }
+    if (rest.includes("--session")) {
+      const brain = connected() ? sessionBrain() : "";
+      // In the background: a session start never waits for the network.
+      if (brain) syncSoon();
+      process.stdout.write([brain, sessionText(cwd)].filter(Boolean).join("\n"));
+      return 0;
+    }
     const track = flag("--track"), tags = flag("--tags"), query = flag("--query"), limit = Number(flag("--limit") ?? 20);
     if (!Number.isInteger(limit) || limit < 1) { console.log("--limit must be a whole number above 0"); return 1; }
     if (track && !TRACKS.includes(trackOf(track))) { console.log(`unknown track "${track}"`); return 1; }

@@ -363,6 +363,15 @@ export async function web(repoDir: string, opts: Opts = {}) {
     : [cur]
   ).filter((d, i, arr) => arr.indexOf(d) === i && existsSync(d));
 
+  // The brain is a folder of notes and nothing else: the Notes page may open it, no other route takes it as a project.
+  const BRAIN = join(home, ".kaizen", "brain");
+  let brainAsked = 0;
+  // A backup that stopped cannot say so itself: the board looks too (at most one notice a day, whoever sees it first).
+  const lateCheck = () => void import("./backup.ts").then((m) => m.warnIfLate()).catch(() => {});
+  setTimeout(lateCheck, 60_000).unref?.();
+  setInterval(lateCheck, 3600_000).unref?.();
+  const vaultDirs = () => (existsSync(BRAIN) ? [...states(true), BRAIN] : states(true));
+
   // A run's decision sent to its agent: the agent already open in this run's card takes it
   // there, as it takes a fix: no second tab of the same conversation. With none, the run's
   // conversation continues in one new window, and then the idle one ends. A failed launch
@@ -1757,7 +1766,9 @@ export async function web(repoDir: string, opts: Opts = {}) {
       // Every note of one project, text included: search, tags and backlinks are the page's.
       if (req.method === "GET" && path === "/vault") {
         const dir = qdir() ?? state ?? join(home, ".kaizen");
-        if (!states(true).includes(dir)) return bad("unknown state dir", 404);
+        if (!vaultDirs().includes(dir)) return bad("unknown state dir", 404);
+        // At most once a minute: a sync writes in this folder, and the page asks again on every change there.
+        if (dir === BRAIN && Date.now() - brainAsked > 60_000) { brainAsked = Date.now(); (await import("./brain-sync.ts")).syncSoon(); }
         return json({ dir, notes: listNotes(dir) });
       }
 
@@ -1885,7 +1896,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
       // What a note can link to on this project's board: runs, findings, backlog, tasks.
       if (req.method === "GET" && path === "/links") {
         const dir = qdir() ?? state ?? join(home, ".kaizen");
-        if (!states(true).includes(dir)) return bad("unknown state dir", 404);
+        if (!vaultDirs().includes(dir)) return bad("unknown state dir", 404);
         return json(boardIndex(dir));
       }
 
@@ -2183,6 +2194,57 @@ export async function web(repoDir: string, opts: Opts = {}) {
         for (const r of pruneSessions(state)) records[r.reason]++;
         const runs = pruneRuns(state, keep);
         return json({ project, keep, records, runs: runs.length, rescued: runs.reduce((n, r) => n + r.rescued, 0) });
+      }
+
+      // Settings → Brain: where it is, for the Open button, and whether there is anything in it.
+      // Settings → Brain. A sync waits for the network, so it runs in its own process and the board goes on.
+      if (path === "/brain" && (req.method === "GET" || req.method === "POST")) {
+        const brain = await import("./brain.ts"), brainSync = await import("./brain-sync.ts");
+        if (req.method === "POST") {
+          const refused = strict(req);
+          if (refused) return refused;
+          let body: any;
+          try { body = await req.json(); } catch { return bad("json body expected"); }
+          const to = String(body.to ?? "").trim();
+          if (body.op === "connect" || body.op === "disconnect") {
+            mkdirSync(BRAIN, { recursive: true, mode: 0o700 });
+            brain[body.op as "connect" | "disconnect"](home);
+          } else if (body.op === "sync") {
+            // From a page only a network address: a path or another git transport is for the user's own terminal.
+            if (to && !/^((https:\/\/|ssh:\/\/(\w[\w.-]*@)?)\w[\w.-]*(:\d+)?\/|\w[\w.-]*@\w[\w.-]*:)[\w./~-]+$/.test(to)) return bad("Give the address of a private git repository, like git@github.com:you/brain.git");
+            if (!to && !brainSync.remoteUrl()) return bad("Give the address of a private git repository first.");
+            const p = Bun.spawn([process.execPath, "run", join(import.meta.dir, "install.ts"), "brain", "sync", ...(to ? [to] : [])], { stdin: "ignore", stdout: "pipe", stderr: "ignore", windowsHide: true });
+            const [out, code] = await Promise.all([new Response(p.stdout).text(), p.exited]);
+            // A held note also ends in 1, but the rest is in sync: the page shows that from the state.
+            if (code && (to ? !brainSync.syncState().ok : !brainSync.syncState().at)) return bad(out.trim().slice(0, 300) || "The sync did not finish.");
+          } else return bad("unknown op");
+        }
+        const url = brainSync.remoteUrl().replace(/\/\/[^/@]*@/, "//");
+        return json({
+          dir: existsSync(BRAIN) ? BRAIN : "", notes: brain.readNotes().notes.length, claude: agentUsable("claude") && !!onPath("claude"),
+          sync: url ? brainSync.syncState() : null, url, connected: brain.connected(),
+          agents: KNOWN_AGENTS.filter((a) => agentUsable(a.cmd)).map((a) => ({ cmd: a.cmd, name: a.name, meets: brain.meets(a, home) })),
+        });
+      }
+
+      // Settings → Backup. Set up and its password stay in the terminal; the page switches, times, starts and picks another place.
+      if (path === "/backup" && (req.method === "GET" || req.method === "POST")) {
+        const bk = await import("./backup.ts");
+        if (req.method === "POST") {
+          const refused = strict(req);
+          if (refused) return refused;
+          let body: any;
+          try { body = await req.json(); } catch { return bad("json body expected"); }
+          if (body.op === "look") { const at = await bk.lookAt(String(body.to ?? "")); return "error" in at ? bad(at.error) : json(at); }
+          const why = body.op === "to" ? await bk.moveTo(String(body.to ?? ""))
+            : body.op === "on" || body.op === "off" ? bk.schedule(body.op === "on")
+            : body.op === "time" ? bk.setTime(String(body.time ?? ""))
+            : body.op === "every" ? bk.setEvery(body.every)
+            : body.op === "now" || body.op === "test" ? bk.startInBackground(body.op)
+            : "unknown op";
+          if (why) return bad(why);
+        }
+        return json(bk.view());
       }
 
       if (path === "/automations" && (req.method === "GET" || req.method === "POST")) {
@@ -2820,7 +2882,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
           remember(dirname(dir));
           dir = canonState(dir);
         }
-        if (!dir || !states(true).includes(dir)) return bad("unknown state dir", 404);
+        if (!dir || !(path === "/vault" ? vaultDirs() : states(true)).includes(dir)) return bad("unknown state dir", 404);
 
         if (path === "/task") {
           try {
@@ -3123,6 +3185,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         // A save names the mtime it loaded; a different one on disk is a 409 carrying
         // what is there, so the page can keep the typed text and let the user choose.
         if (path === "/vault") {
+          if (dir === BRAIN) (await import("./brain-sync.ts")).syncSoon();
           if (body.op === "save") {
             if (typeof body.text !== "string") return bad("text required");
             const r = saveNote(dir, body.name, body.text, Number(body.base) || 0);

@@ -1,6 +1,6 @@
 // Every request Settings makes, with the same routes and payloads the old page sent. A save toasts the server's words
 // and reads the page again, so what shows is what the server kept.
-import { ask, post, host, toast } from "@lib/core";
+import { ask, leave, post, host, toast } from "@lib/core";
 import { setColor, setMotion, setTheme } from "@lib/shell";
 import { getSettings, loadSettings, setSettings } from "./settings-store.ts";
 
@@ -425,6 +425,71 @@ export async function cleanup(what: "records" | "runs") {
   const j = await post("/cleanup", { what });
   toast(j.error ?? `Removed ${j.removed}`);
   await reload();
+}
+
+// ---- Brain (/brain)
+const UPDATE_BRAIN =
+  "Use the kaizen-brain skill to update my brain: sync your memory into it, then refresh my now page from what I worked on lately (git history and kaizen runs). Keep what I wrote myself. End with a short list of what changed.";
+export const updateBrain = () => void host.open.homeStart({ agent: "claude", prompt: UPDATE_BRAIN });
+export async function brainOp(body: { op: "sync" | "connect" | "disconnect"; to?: string }): Promise<boolean> {
+  const j = await post("/brain", body);
+  if (j.error) {
+    toast(j.error);
+    return false;
+  }
+  setSettings((s) => (s.data ? { data: { ...s.data, brain: j } } : {}));
+  if (body.op === "sync") toast(j.sync?.ok ? "Brain synced" : j.sync?.note || "Not synced");
+  return true;
+}
+export const openBrain = (dir: string) => leave("/notebook?dir=" + encodeURIComponent(dir) + "&note=now");
+
+// ---- Backup (/backup)
+const showBackup = (backup: unknown) => setSettings((s) => (s.data ? { data: { ...s.data, backup } } : {}));
+export async function refreshBackup() {
+  const r = await fetch("/backup").catch(() => null);
+  if (r?.ok) showBackup(await r.json());
+}
+export async function backupOp(body: { op: string; time?: string; every?: string }) {
+  const j = await post("/backup", body);
+  if (j.error) {
+    toast(j.error);
+    return refreshBackup();
+  }
+  if (body.op === "now" || body.op === "test") {
+    toast(body.op === "now" ? "Backup started" : "Restore test started");
+    // The run writes its own state; the first look comes once it has had time to.
+    setTimeout(() => void refreshBackup(), 1500);
+    setTimeout(() => void refreshBackup(), body.op === "test" ? 20_000 : 6000);
+    return;
+  }
+  showBackup(j);
+}
+// Another place for the backup: a cloud drive (its address), or a folder picked in the system's own dialog.
+export async function moveBackup(to?: string) {
+  if (!to) {
+    const j = await post("/pick-folder", {});
+    if (j.error) toast(j.error);
+    if (!j.path) return;
+    to = j.path as string;
+  }
+  const at = await post("/backup", { op: "look", to });
+  if (at.error) return void toast(at.error);
+  const yes = await ask({
+    title: "Back up to this place?",
+    description:
+      `Backups will go to ${at.repo}, with the password you already saved. ` +
+      "The copies in the old place stay there but get no new ones." +
+      (at.sameDisk
+        ? " This folder is on the same disk as your files: if that disk fails or the computer is lost, the backup is lost too. An external disk or a cloud drive is safer."
+        : ""),
+    confirmLabel: at.sameDisk ? "Use it anyway" : "Use this place",
+  });
+  if (!yes) return;
+  toast("Checking the new place…");
+  const j = await post("/backup", { op: "to", to });
+  if (j.error) return void toast(j.error);
+  showBackup(j);
+  toast("Place changed. Press Back up now to make the first copy there.");
 }
 
 // ---- Google and Firecrawl

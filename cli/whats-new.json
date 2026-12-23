@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.92.0",
+    "highlights": [
+      {
+        "title": "A brain any AI can read",
+        "text": "kaizen brain keeps what you know about your work as plain Markdown on your computer: servers, rules, projects and where you stopped. Claude and Codex start with a short index of it, and Gemini gets the same pointer. Settings, Brain shows which of your agents use it, updates it, and opens it in Notes."
+      },
+      {
+        "title": "The same brain on every computer",
+        "text": "Give the address of an empty private git repository in Settings, Brain, once on each computer. A note changed on two of them keeps both versions, and a note that seems to hold a password stays where it is."
+      },
+      {
+        "title": "Encrypted backup",
+        "text": "kaizen backup sends your brain, chats, runs and projects that are not pushed anywhere to a folder, server or cloud drive through restic, encrypted. Each month it restores some files to prove it works. In Settings, Backup, pick a cloud drive or a folder, and every day, week or month; it warns when a backup fails. The schedule needs Linux."
+      }
+    ],
+    "fixes": [
+      "kaizen remember now recognises many more ways a password or key is written, and refuses them."
+    ]
+  },
+  {
     "version": "1.91.0",
     "highlights": [
       {

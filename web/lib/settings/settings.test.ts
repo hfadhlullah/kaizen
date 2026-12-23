@@ -93,6 +93,8 @@ const data = (rows: Row[], extra: Partial<Data> = {}): Data => ({
   skills: null,
   automations: null,
   cleanup: null,
+  backup: null,
+  brain: null,
   ...extra,
 });
 const env = { notifyHelp: "", notifyOn: true, scoped: false, agentCount: 0 };

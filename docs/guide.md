@@ -114,6 +114,8 @@ tells you what it concluded, so you correct a sentence instead of filling in a f
 | `kaizen compare <a.png \| dir> <b.png \| dir> [--out <diff>]` | How far two screenshots, or two folders of them by file name, differ: the share of differing pixels, the largest colour drift and a diff image in red; exit 1 over `--threshold` (default 1%). The review uses it to check built screens against an approved concept |
 | `kaizen preview <localhost url \| image>` | Shows a page in the open board's Browser tab, or a screenshot in its Preview tab, with or without a run (never a separate browser window); agents run it after a change you can look at |
 | `kaizen recall [--track t] [--tags a,b] [--query "<words>"]` | Lessons learned in other projects that match; see *Global knowledge* |
+| `kaizen brain [read\|list\|save\|now\|remove\|sync\|export\|connect]` | Your notes about your own work, for any AI; see *Your brain* |
+| `kaizen backup [setup\|now\|test\|on\|off\|list\|restore]` | An encrypted daily backup; see *Backup* |
 | `kaizen stats [<run id>] [--json]` | How runs go: counts by stage, track and runner, fix-round and CANNOT VERIFY rates, median time per stage (runs that logged it); one run adds its tokens (Claude runs) |
 | `kaizen related <path> ...` | Earlier runs that changed these files, newest first, with their open backlog; the planner runs it |
 | `kaizen preflight <run id>` | The check before anything lands: behind the base, CI failed or still running (this PR and the base), another open pull request, unmerged branch or run in flight changing the same files. Exit 0 clean, 2 stopped; `kaizen worktree land` runs it too and goes on past a stop only with `--checked`. The board's Push, Create PR and Merge PR show a stop in a dialog with *Go ahead anyway*. Each check is appended to `runs/<id>/preflight.md` |
@@ -714,6 +716,61 @@ the project and run it came from. Each line reads:
 - **Preferences.** `preferences.md` is yours to write by hand; kaizen never infers
   taste from work.
 - `KAIZEN_KNOWLEDGE_DIR` points both commands at another folder, for testing.
+
+## Your brain
+
+What you know about your own work (servers, deploys, rules, where you stopped) as plain
+Markdown in `~/.kaizen/brain/notes/`, so changing AI does not mean starting over. `now.md` is
+the page you read first; each other file holds one fact. Any editor or Obsidian opens it.
+
+Settings → Brain: **Update brain** starts a Claude that copies in its memory and refreshes the
+now page, and **Open** shows the brain in Notes. Below them are the git repository it syncs
+with, and each installed AI agent with whether it starts with your brain.
+
+- **Use it.** Say "load my brain", "save this to my brain" or "where did I stop" to any agent
+  that has the `kaizen-brain` skill. In a terminal, `kaizen brain` prints the now page and an
+  index, and `kaizen brain read <name>` one note.
+- **Bring Claude's memory in.** Say "sync my brain" in a Claude session: its memory lives on
+  Anthropic's servers, per folder, and only Claude can read it.
+- **Every session.** `kaizen brain connect` starts each new Claude, Codex and Gemini session
+  with the index (a session hook for Claude; a marked block in `~/.codex/AGENTS.md` and
+  `~/.gemini/GEMINI.md`). `kaizen brain disconnect` undoes it.
+- **On every computer.** Make an empty **private** git repository, then give its address in
+  Settings → Brain, or with `kaizen brain sync <address>`, once on each computer. From then on it fetches before a load
+  and sends after a change. A note changed on two computers keeps both versions, the other as
+  `<name>-conflict`. The host of that repository can read the notes; private ones sync too.
+  A note that seems to hold a password or key stays on this computer until you take that out;
+  the rest syncs. The check knows the common forms, not every one: keep passwords out of notes.
+- **An AI website** cannot read your files: `kaizen brain export <file>` writes one to upload.
+- **What an AI loads goes to the company that runs it.** Put `private: true` in a note's
+  header to keep it out of the index, exports and sessions.
+- Passwords, keys and tokens are refused. A replaced note is kept in `brain/.trash/`.
+
+## Backup
+
+Settings → Backup, or `kaizen backup`. It needs [restic](https://restic.net), and rclone for
+Google Drive and similar.
+
+1. In your own terminal, run `kaizen backup setup`. It asks where the backup goes and shows a
+   password once. **Keep that password somewhere other than this computer**: without it nobody
+   can open the backup. An agent cannot run this step.
+2. It then runs every day at 12:30, with kaizen closed, and catches up when the computer was off.
+   In Settings, pick another time, or every week (Mondays) or month (the 1st). This timer needs Linux with systemd; on macOS and Windows,
+   schedule `kaizen backup now` yourself.
+
+- **Another place:** pick it under **Goes to** in Settings (a cloud drive rclone is connected to, or
+  a folder, best on another disk), or `kaizen backup to <folder>`. The password stays the same, the
+  copies in the old place stay there, and backups go to one place at a time.
+- **What goes in:** `~/.kaizen` with your brain, Claude Code's chats, every project's
+  `.kaizen`, and whole projects that no git remote holds (`.env` files included; the copy is
+  encrypted). One over 1 GB is named and left out until `kaizen backup include <folder>`.
+- **What does not:** commits you have not pushed in a project that has a remote, worktrees,
+  `node_modules` and other rebuilt folders, and the WhatsApp login.
+- **Kept:** 7 daily, 4 weekly and 12 monthly copies.
+- **Checked:** each month it restores up to 20 files and compares them with the originals. A
+  failure, a file it could not read, or no good backup for 3 days (9 when weekly, 34 when monthly) shows in Settings.
+- **Get something back:** `kaizen backup restore <path> --to <empty folder>`. On a new computer
+  without kaizen: `restic -r <destination> restore latest --target ./restored`.
 
 ## Settings
 

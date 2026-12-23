@@ -29,7 +29,7 @@ const interactive = process.stdin.isTTY && !check && !upgrade && !args.has("--ye
 // Every top-level word kaizen dispatches on. Anything else used to fall through to the
 // installer, so a typo or a command from a newer kaizen reinstalled instead of failing.
 // cli/install-unknown.test.ts fails if a dispatched word is missing here.
-const COMMANDS = ["automation", "help", "init", "browser", "card", "chat", "compare", "computer", "config", "docs", "done", "gather", "handoff",
+const COMMANDS = ["automation", "help", "init", "backup", "brain", "browser", "card", "chat", "compare", "computer", "config", "docs", "done", "gather", "handoff",
   "icebox", "issue", "model", "preflight", "preview", "prune", "recall", "related", "remember", "report", "roadmap", "scrape", "search", "send", "settings", "setup", "sources",
   "state", "stats", "task", "uninstall", "upgrade", "version", "web", "worker", "worktree"];
 const first = Bun.argv[2];
@@ -44,6 +44,7 @@ const HELP: [string, [string, string][]][] = [
     ["config", "the same as settings"],
     ["upgrade", "update kaizen to the latest version"],
     ["version", "print the version"],
+    ["backup", "encrypted backup of your brain, chats and runs"],
     ["uninstall", "remove kaizen from this machine"],
     ["help", "this list"],
   ]],
@@ -67,6 +68,7 @@ const HELP: [string, [string, string][]][] = [
     ["docs", "write or check the project's notes"],
     ["recall", "lessons from other projects"],
     ["remember", "save a lesson for other projects"],
+    ["brain", "your notes about your work, for any AI"],
     ["related", "earlier runs that changed these files"],
     ["card", "file new work from a run"],
     ["automation", "schedule unattended runs"],
@@ -405,6 +407,18 @@ if (Bun.argv[2] === "remember" || Bun.argv[2] === "recall") {
   process.exit(cli(Bun.argv.slice(2)));
 }
 
+// `kaizen brain …`: the user's own notes, see cli/brain.ts.
+if (Bun.argv[2] === "brain") {
+  const { cli } = await import("./brain.ts");
+  process.exit(await cli(Bun.argv.slice(3)));
+}
+
+// `kaizen backup …`: see cli/backup.ts.
+if (Bun.argv[2] === "backup") {
+  const { cli } = await import("./backup.ts");
+  process.exit(await cli(Bun.argv.slice(3)));
+}
+
 // `kaizen model <stage>`: the model to pass on the Agent call for that stage's subagent,
 // resolved from subagents.<stage> then subagents.model. `inherit`: pass none.
 if (Bun.argv[2] === "model") {
@@ -607,7 +621,7 @@ async function removeEverything() {
   if (interactive && !purge) {
     const choice = await select("Uninstall kaizen", [
       { label: "Keep my runs and settings", hint: "removes the app, keeps ~/.kaizen and each project's .kaizen/", value: "keep" },
-      { label: "Remove everything", hint: "also deletes runs, backlog, memory and settings", value: "all" },
+      { label: "Remove everything", hint: "also deletes runs, backlog, memory, settings and your brain (~/.kaizen/brain)", value: "all" },
       { label: "Cancel", hint: "change nothing", value: "cancel" },
     ]);
     if (choice === "cancel") { console.log(`\n  ${c.dim("Nothing removed.")}\n`); return; }
@@ -632,6 +646,8 @@ async function removeEverything() {
   const { knownProjects, searchRoots, findProjects } = await import("./state.ts");
   // Loaded now: the launcher runs this file from ~/kaizen, which is deleted below.
   const { removeSessionHook } = await import("./knowledge.ts");
+  const { disconnect } = await import("./brain.ts");
+  const { removeTimer } = await import("./backup.ts");
   step("looking for project installs");
   const roots = [home, process.cwd(), ...knownProjects(),
     ...searchRoots([process.cwd()]).flatMap((r) => findProjects(r))]
@@ -677,6 +693,8 @@ async function removeEverything() {
   drop(join(home, ".local", "bin", "kaizen"));
   {
     if (removeSessionHook(join(home, ".claude", "settings.json"))) gone.push("the kaizen recall hook in ~/.claude/settings.json");
+    for (const f of disconnect()) gone.push(`the brain pointer in ${tilde(f)}`);
+    if (removeTimer()) gone.push("the backup timer (the backups themselves stay where they are)");
   }
   await clearBunxCache();
 

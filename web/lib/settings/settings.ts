@@ -74,6 +74,13 @@ export const SETTINGS_NAV: [string, SettingsPage[]][] = [
         ico: "ext",
       },
       { id: "mobile", title: "Phone", desc: "Open kaizen from your phone, and send files to WhatsApp.", ico: "phone" },
+      { id: "brain", title: "Brain", desc: "What you know about your work, for any AI to read.", ico: "brain" },
+      {
+        id: "backup",
+        title: "Backup",
+        desc: "An encrypted copy of your brain, chats and runs, away from this computer.",
+        ico: "archive",
+      },
     ],
   ],
 ];
@@ -155,6 +162,8 @@ export type Data = {
   skills: any | null;
   automations: any | null;
   cleanup: any | null;
+  backup: any | null;
+  brain: any | null;
 };
 
 // ---- the control a setting is drawn with
@@ -256,6 +265,21 @@ export function genericSections(d: Data, env: Env): Map<string, Map<string, Item
       item("s-clean-records", "cleanup", "cleanup clean launch records sessions prune", "records"),
     );
     put("general", "Storage", item("s-clean-runs", "cleanup", "cleanup delete old runs prune history", "runs"));
+  }
+  if (d.brain) {
+    const w = "brain memory notes knowledge ";
+    put("brain", "Your brain", item("br-row", "brain", w + "now update open", "notes"));
+    put("brain", "Your other computers", item("br-sync", "brain", w + "sync git github repository private", "sync"));
+    put("brain", "Your AI agents", item("br-agents", "brain", w + "claude codex gemini agents connect start", "agents"));
+  }
+  if (d.backup) {
+    const w = "backup restic encrypted restore daily copy ";
+    put("backup", "Status", item("bk-state", "backup", w + "status last", "state"));
+    put("backup", "Status", item("bk-now", "backup", w + "now test", "run"));
+    put("backup", "Schedule", item("bk-daily", "backup", w + "every day week month weekly monthly timer schedule often", "daily"));
+    put("backup", "Schedule", item("bk-time", "backup", w + "time clock", "time"));
+    put("backup", "Contents", item("bk-where", "backup", w + "destination drive storage", "where"));
+    put("backup", "Contents", item("bk-what", "backup", w + "folders projects brain chats", "what"));
   }
   put("keyboard", "Dictation", item("v-mic", "mic", "microphone input device mic dictation shortcut"));
   put("mobile", "Phone", item("phset", "phone", "phone mobile tailscale qr connect address setup"));

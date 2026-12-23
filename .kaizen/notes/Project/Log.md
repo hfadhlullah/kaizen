@@ -397,3 +397,4 @@ updated: 2026-11-16
 - 2026-12-05 run 2026-12-05-concept-pixel-diff — CLI: kaizen compare (cli/compare.ts) measures pixel difference of two PNGs or folders with a diff image; the review's concept-conformance check runs it.
 - 2026-12-05 direct change — Workflow/Concept and media skills: fixes from the first live kaizen-concept test (shadcn 4 setup, all themes avoided, capture rule, preview message).
 - 2026-12-22 direct change — Web board/Terminals (images over ssh, OSC 52 copy, no repeated answers on replay), Web board/Home workspace (splits, dock right), Web board/Workspaces (folders without .kaizen), Git and landing (quiet background fetch), Ctrl+Space in the Home window
+- 2026-12-23 run 2026-12-23-brain-and-backup — Brain and backup (new), CLI, Web board/Settings, Index

@@ -4,6 +4,8 @@ import type { Item } from "@lib/settings";
 import { AccountCard, AddAccountRow, NormalLoginCard } from "./account-rows.tsx";
 import { AgentCard, AgentDefaultRow, AgentPermissionRow } from "./agent-rows.tsx";
 import { AutomationCard, AutomationForm, NoAutomations } from "./automation-rows.tsx";
+import { BackupRow } from "./backup-rows.tsx";
+import { BrainRow } from "./brain-row.tsx";
 import { BrowserRow } from "./browser-row.tsx";
 import { CleanupRow } from "./cleanup-row.tsx";
 import { IntegrationRow } from "./integration-row.tsx";
@@ -23,6 +25,10 @@ export function SettingsItem({ item }: { item: Item }) {
       return row ? <SettingRow row={row} off={item.off} /> : null;
     case "cleanup":
       return <CleanupRow which={ref as "records" | "runs"} />;
+    case "brain":
+      return <BrainRow which={ref} />;
+    case "backup":
+      return <BackupRow which={ref} />;
     case "mic":
       return <MicRow />;
     case "phone":
