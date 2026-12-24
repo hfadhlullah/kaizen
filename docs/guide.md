@@ -297,7 +297,8 @@ The best way to run it is on your computer: install [whisper.cpp](https://github
 (`brew install whisper-cpp`, or put `whisper-server` on the PATH) and kaizen starts it when you
 dictate and stops it after ten quiet minutes. It uses the graphics card where it can, the desktop
 app and your phone share it, and the audio goes no further than your computer. On a phone the mic
-is the large key beside the terminal's message box: your words fill the screen as you say them,
+is the large key beside the terminal's message box (swipe it sideways and it is an Enter key, which
+sends the box, or Enter alone when the box is empty; swipe again for the mic): your words fill the screen as you say them,
 **Send** sends them to the agent, **Done** only puts them in the box, **Start over** clears them and
 keeps listening, and **Cancel** drops them.
 

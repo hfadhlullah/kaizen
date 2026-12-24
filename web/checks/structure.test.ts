@@ -112,6 +112,7 @@ const BY_DESIGN: Record<string, [string, RegExp]> = {
   "lib/task/zoom.ts": ["pinch and wheel zoom gesture", /wheel|touch|pointer/],
   "lib/phone/sheet-swipe.ts": ["phone sheet swipe gesture", /touch|pointer/],
   "lib/phone/space-drag.ts": ["hold-Space-and-slide cursor gesture on the phone key bars", /pointer/],
+  "lib/phone/swipe-key.ts": ["swipe gesture of the phone terminal's mic / Enter key", /pointer/],
   "lib/icebox/use-row-swipe.ts": ["icebox row swipe gesture", /touch|pointer/],
   "lib/rail/use-rank-drag.ts": ["rank drag gesture", /pointer/],
   "lib/home/use-float-drag.ts": ["floating Home window drag gesture", /pointer/],
@@ -126,7 +127,7 @@ const modulesOf = (files: Record<string, string>) =>
     .filter((rel) => /^(?:lib|pages)\//.test(rel) && rel.endsWith(".ts") && !rel.endsWith("/index.ts") && !isTestFile(rel) && !(rel in BY_DESIGN));
 const EXEMPT: Record<string, [number, string]> = {
   "term/term.ts": [
-    31,
+    33,
     "xterm's own bundle (term.js, no React): find box, icon buttons (search, paste, mic), reconnect strip, and the phone key bar with its Attach key, whose pointerdown + preventDefault keeps the soft keyboard open",
   ],
   "editor/editor.ts": [1, "the minimap needs a div the editor draws into its own view; there is no React inside CodeMirror"],

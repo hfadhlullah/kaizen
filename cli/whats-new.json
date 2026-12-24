@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.94.2",
+    "highlights": [
+      {
+        "title": "Swipe the mic to get Enter",
+        "text": "On a phone, swipe the terminal's large mic key sideways and it becomes Enter: it sends the message box, or presses Enter alone when the box is empty. Swipe again for the mic. Your phone remembers which one you left it on."
+      }
+    ],
+    "fixes": []
+  },
+  {
     "version": "1.94.1",
     "highlights": [
       {

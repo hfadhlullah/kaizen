@@ -597,7 +597,12 @@ body.termv #terms{flex:1;min-height:0;display:flex;flex-direction:column;gap:0;p
 .termkeys.hasmic :is(.compose,.chips){margin-right:94px;padding-right:0}
 .termkeys .micbig{position:absolute;top:8px;right:10px;width:76px;height:74px;min-width:0;padding:0;border:0;border-radius:16px;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);font:600 16px var(--font)}
 .termkeys:has(.chips[hidden],.ctrlpad:not([hidden]),.tmore:not([hidden])) .micbig{height:34px;border-radius:10px}
-.termkeys .micbig.wait,.termtools button.ti.wait{opacity:.6}
+/* Its two faces, mic and Enter, swiped sideways (lib/phone/swipe-key). */
+.termkeys .micbig{overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.termkeys .micbig>span{position:absolute;inset:0;display:grid;place-items:center;transition:transform .16s ease-out}
+.termkeys .micbig>span:last-child svg{width:30px;height:30px}
+@media(prefers-reduced-motion:reduce){.termkeys .micbig>span{transition:none}}
+.termkeys .micbig>.wait,.termtools button.ti.wait{opacity:.6}
 .termtools button.ti.on{color:var(--accent)}
 .termtools:has(.ti:is(.on,.wait)){opacity:1}
 /* A visible terminal owns the phone screen; the header keeps navigation reachable. */
