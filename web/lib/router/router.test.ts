@@ -89,7 +89,7 @@ test("navigate sets the store, pushes the address once, calls the engine hooks i
       g.location.search = u.startsWith("?") ? u : "";
     },
   };
-  const { getRoute, navigate, setRouterHooks, useRoute } = await import("./route-store.ts");
+  const { getRoute, navigate, setRouterHooks, setTitle, useRoute } = await import("./route-store.ts");
   const seen: string[] = [];
   setRouterHooks({
     prepare: (v) => seen.push("prepare " + v + " from " + getRoute().view),
@@ -115,7 +115,10 @@ test("navigate sets the store, pushes the address once, calls the engine hooks i
   // Back and forward navigate without pushing; a phone's Board is Home.
   g.matchMedia = () => ({ matches: true });
   navigate("board");
-  expect(getRoute()).toMatchObject({ view: "home", mark: true, title: "kaizen" });
+  setTitle("main", "notula");
+  expect(getRoute()).toMatchObject({ title: "main", project: "notula" });
+  navigate("home");
+  expect(getRoute()).toMatchObject({ view: "home", mark: true, title: "kaizen", project: "" });
   expect(seen.slice(0, 3)).toEqual(["prepare tasks from home", "leave tasks home", "enter tasks home ?view=tasks"]);
   // The phone menu closes on every navigation.
   useRoute.setState({ menu: true });

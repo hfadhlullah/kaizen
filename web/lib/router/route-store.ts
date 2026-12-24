@@ -24,6 +24,7 @@ export type Route = {
   view: View;
   lit: string; // the side menu item marked as the current page
   title: string; // the header's title
+  project: string; // the project named before it (a workspace's), else ""
   mark: boolean; // the header shows the wordmark instead of the title (a phone's Home)
   page: Page; // the React page the Tasks, task and Icebox hooks work for
   seen: string[]; // pages drawn the first time they open and kept after
@@ -36,6 +37,7 @@ const about = (v: View, phone: boolean) => ({
   view: v,
   lit: litItem(v, phone),
   title: viewTitle(v, phone),
+  project: "",
   mark: v === "home" && phone,
   page: pageOf(v),
 });
@@ -67,7 +69,7 @@ export const setRouterHooks = (h: Hooks) => (hooks = h);
 
 // The address changed without a view change (a card or a workspace opened in place): the row it names lights.
 // The header's title for a view whose name is not the view's own (a workspace is titled by its run or branch).
-export const setTitle = (title: string) => useRoute.setState({ title });
+export const setTitle = (title: string, project = "") => useRoute.setState({ title, project });
 export const touchRoute = () => useRoute.setState({ search: location.search, run: runOf(location.search) });
 export function navigate(to: string | null | undefined, push = false) {
   const phone = isPhone(),

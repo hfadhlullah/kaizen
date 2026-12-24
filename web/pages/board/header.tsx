@@ -12,11 +12,18 @@ const Icon = ({ id }: { id: string }) => (
     <use href={`#${id}`} />
   </svg>
 );
-// The page title: the view's name, or the wordmark on a phone's Home.
+// The page title: the view's name, a workspace's project and branch or run, or the wordmark on a phone's Home.
 function Title() {
   const title = useRoute((r) => r.title),
+    project = useRoute((r) => r.project),
     mark = useRoute((r) => r.mark);
-  return <h1>{mark ? <Wordmark label="kaizen" /> : title}</h1>;
+  // A folder with no branch is titled by its own name: said once.
+  if (mark || !project || project === title) return <h1>{mark ? <Wordmark label="kaizen" /> : title}</h1>;
+  return (
+    <h1>
+      {project} <span className="in">/ {title}</span>
+    </h1>
+  );
 }
 // The header of every page: the title, the pickers and filter the Board uses, and the buttons each view shows (CSS keys off
 // <body> classes, set from the route by the App).

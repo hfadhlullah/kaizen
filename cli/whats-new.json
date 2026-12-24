@@ -11,7 +11,9 @@
         "text": "Settings, Keyboard & Dictation, My words: list the names it gets wrong, separated by commas and spelled as you want them, such as project names. Needs whisper.cpp on your computer."
       }
     ],
-    "fixes": []
+    "fixes": [
+      "On a phone, a workspace's header now names its project before the branch or task."
+    ]
   },
   {
     "version": "1.94.2",

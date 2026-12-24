@@ -215,7 +215,7 @@ select.sel,button.sel{cursor:pointer;appearance:none;padding-right:30px;max-widt
 .agent svg{width:14px;height:14px}.agent:hover{border-color:var(--dim)}
 .yolo{display:inline-flex;align-items:center;gap:8px;margin-right:auto;font-size:13px;color:var(--ink);cursor:pointer;white-space:nowrap}
 .agent[aria-checked=true]{border-color:var(--accent);color:var(--ink);background:color-mix(in srgb,var(--accent) 14%,var(--bg-2))}
-.hdr h1{margin:0;font-size:14px;font-weight:600}
+.hdr h1{margin:0;font-size:14px;font-weight:600}.hdr h1 .in{font-weight:400;color:var(--dim)}
 
 .hdr .sel{max-width:min(320px,100%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 /* project picker: a select-shaped button over a searchable list */

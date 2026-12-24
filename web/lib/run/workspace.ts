@@ -9,7 +9,7 @@
 // visited stay mounted, hidden, up to a cap, so leaving a workspace and coming back keeps a Browser page, a note's scroll and
 // a terminal's screen; the run panel (#panel, usePanelRun) docks on the right and shows one run, chosen in its picker.
 // A workspace with no tab opens a shell in its folder. Split right or down shows a second tab beside the first.
-import { cardHref, titleOf, wsHref, wsOfCardNow as wsOfCard } from "@lib/rail";
+import { cardHref, projName, titleOf, wsHref, wsOfCardNow as wsOfCard } from "@lib/rail";
 import { getRoute, navigate, setTitle, touchRoute } from "@lib/router";
 import { cardKey as key, getServer, load, onServer, onState, railDataNow, readShells } from "@lib/server";
 import { preview } from "@lib/markdown";
@@ -69,9 +69,9 @@ export async function showRunView(nav = false) {
   if (fresh && !was.has(k)) was.set(k, notYetReviewing(mineNow(), key)); // what is already in review does not open the Browser
   if (fresh) seenRuns.set(k, new Set(mineNow().map(key))); // what is here on arrival is not new
   if (fresh) previewAt.delete(k); // nor is a preview: arriving only records it
-  // The header titles a phone's workspace: the run, else the branch.
+  // The header titles a phone's workspace: its project, then the run, else the branch.
   const w = railDataNow().projects?.find((x) => x.dir === dir)?.workspaces?.find((x) => x.path === ws);
-  setTitle(want ? titleOf(want) : w?.branch || ws.split(/[\\/]/).pop() || "Workspace");
+  setTitle(want ? titleOf(want) : w?.branch || ws.split(/[\\/]/).pop() || "Workspace", projName(dir, railDataNow().projects));
   // Layouts saved per run before workspaces move to their workspace; keys no card owns stay.
   if (getServer().state.cards.some((c) => key(c) in useLayout.getState().all)) {
     const all = structuredClone(useLayout.getState().all);

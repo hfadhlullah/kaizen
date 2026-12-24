@@ -403,3 +403,4 @@ updated: 2026-11-16
 - 2026-12-24 direct change — Web board/Settings: a dictation language (dictation.language)
 - 2026-12-24 direct change — Web board/Terminals: the phone's big mic key swipes to Enter and back
 - 2026-12-24 direct change — Web board/Terminals: the Home window stays above the phone's keyboard
+- 2026-12-24 direct change — phone workspace header names the project before the branch or run
