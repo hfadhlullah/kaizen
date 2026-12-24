@@ -10,7 +10,12 @@ export type MicState = {
 };
 export const IDLE: MicState = { loading: false, pct: null, on: false, busy: false };
 
-export const useMic = create<{ st: Record<string, MicState> }>()(() => ({ st: {} }));
+// On a phone the words are shown large while they are spoken and reach the field only on Done (components/shared
+// DictationSheet): `text` is what was said so far, `now` the sentence still being said, `ending` that Done waits for the last words.
+export type Live = { text: string; now: string; ending: boolean };
+export const useMic = create<{ st: Record<string, MicState>; live: Live | null }>()(() => ({ st: {}, live: null }));
+export const setLive = (p: Partial<Live> | null) =>
+  useMic.setState((s) => ({ live: p && { ...(s.live ?? { text: "", now: "", ending: false }), ...p } }));
 export const micOf = (id: string) => useMic.getState().st[id] ?? IDLE;
 export const markMic = (id: string, p: Partial<MicState>) =>
   useMic.setState((s) => ({ st: { ...s.st, [id]: { ...(s.st[id] ?? IDLE), ...p } } }));

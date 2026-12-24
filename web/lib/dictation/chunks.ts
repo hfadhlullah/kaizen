@@ -14,9 +14,38 @@ export const rms = (c: ArrayLike<number>) => {
 // The meter: 0 to 1 (two decimals, as the CSS variable has always been written).
 export const meter = (r: number) => Math.min(1, r * 8).toFixed(2);
 
+const join = (buf: Float32Array[], len: number) => {
+  const a = new Float32Array(len);
+  let o = 0;
+  for (const c of buf) {
+    a.set(c, o);
+    o += c.length;
+  }
+  return a;
+};
+// 16-bit mono WAV, what this computer's engine (cli/whisper.ts) takes.
+export function wav(a: Float32Array, rate = SAMPLE_RATE) {
+  const v = new DataView(new ArrayBuffer(44 + a.length * 2)),
+    str = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF");
+  v.setUint32(4, 36 + a.length * 2, true);
+  str(8, "WAVEfmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  str(36, "data");
+  v.setUint32(40, a.length * 2, true);
+  for (let i = 0; i < a.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, a[i]!)) * 32767, true);
+  return new Uint8Array(v.buffer);
+}
+
 // Collects the audio blocks the worklet forwards. push() says how loud the block was and whether a chunk is ready;
 // take() hands the chunk over (null when it held too little speech) and starts the next.
-export function makeChunker() {
+export function makeChunker({ max = MAX_CHUNK, minVoiced = MIN_VOICED, silence = SILENCE } = {}) {
   let buf: Float32Array[] = [],
     len = 0,
     voiced = 0,
@@ -36,16 +65,13 @@ export function makeChunker() {
         voiced += c.length;
         quiet = 0;
       } else quiet += c.length;
-      return { level: meter(r), ready: len >= MAX_CHUNK || (voiced >= MIN_VOICED && quiet >= SILENCE) };
+      return { level: meter(r), ready: len >= max || (voiced >= minVoiced && quiet >= silence) };
     },
+    // What is being said now, for the live text; the chunk goes on.
+    peek: () => (voiced < minVoiced ? null : join(buf, len)),
     take(): Float32Array | null {
-      if (!len || voiced < MIN_VOICED) return (reset(), null);
-      const a = new Float32Array(len);
-      let o = 0;
-      for (const c of buf) {
-        a.set(c, o);
-        o += c.length;
-      }
+      if (!len || voiced < minVoiced) return (reset(), null);
+      const a = join(buf, len);
       reset();
       return a;
     },

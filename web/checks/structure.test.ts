@@ -126,8 +126,8 @@ const modulesOf = (files: Record<string, string>) =>
     .filter((rel) => /^(?:lib|pages)\//.test(rel) && rel.endsWith(".ts") && !rel.endsWith("/index.ts") && !isTestFile(rel) && !(rel in BY_DESIGN));
 const EXEMPT: Record<string, [number, string]> = {
   "term/term.ts": [
-    29,
-    "xterm's own bundle (term.js, no React): find box, icon buttons (search, paste), reconnect strip, and the phone key bar with its Attach key, whose pointerdown + preventDefault keeps the soft keyboard open",
+    31,
+    "xterm's own bundle (term.js, no React): find box, icon buttons (search, paste, mic), reconnect strip, and the phone key bar with its Attach key, whose pointerdown + preventDefault keeps the soft keyboard open",
   ],
   "editor/editor.ts": [1, "the minimap needs a div the editor draws into its own view; there is no React inside CodeMirror"],
   "editor/find-panel.ts": [1, "the find bar is drawn into CodeMirror's own panel slot; there is no React inside CodeMirror"],

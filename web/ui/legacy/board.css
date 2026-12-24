@@ -593,6 +593,13 @@ body.termv #terms{flex:1;min-height:0;display:flex;flex-direction:column;gap:0;p
 .termkeys .termhistory button{display:block;width:100%;height:44px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:8px;font:12px var(--mono);margin-bottom:6px}
 .termkeys button:focus-visible,.termkeys input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .termkeys [hidden]{display:none!important}
+/* The mic: two keys wide, over both rows (message box and shortcuts); one row high while a panel is open under the box. */
+.termkeys.hasmic :is(.compose,.chips){margin-right:94px;padding-right:0}
+.termkeys .micbig{position:absolute;top:8px;right:10px;width:76px;height:74px;min-width:0;padding:0;border:0;border-radius:16px;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);font:600 16px var(--font)}
+.termkeys:has(.chips[hidden],.ctrlpad:not([hidden]),.tmore:not([hidden])) .micbig{height:34px;border-radius:10px}
+.termkeys .micbig.wait,.termtools button.ti.wait{opacity:.6}
+.termtools button.ti.on{color:var(--accent)}
+.termtools:has(.ti:is(.on,.wait)){opacity:1}
 /* A visible terminal owns the phone screen; the header keeps navigation reachable. */
 #phone-menu{display:none}
 @media(max-width:640px){

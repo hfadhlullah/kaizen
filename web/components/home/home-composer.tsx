@@ -3,7 +3,7 @@ import { addFiles, removeFile, send, setHome, stop, useHome } from "@lib/home";
 import { pastedFiles } from "@lib/shared";
 import { cn } from "@lib/core";
 import { Icon } from "@web/ui";
-import { AttachButton, IconButton } from "@components/shared";
+import { AttachButton, IconButton, MicButton } from "@components/shared";
 
 const DK = "kz-d:";
 const phone = () => matchMedia("(max-width:640px)").matches;
@@ -139,6 +139,7 @@ export function HomeComposer({
           className="max-h-[220px] min-h-[34px] w-full resize-none bg-transparent py-[5px] text-lg leading-6 text-foreground outline-none max-[640px]:text-[16px]"
         />
       </div>
+      <MicButton field={box} className="flex-none self-center" />
       {where !== undefined && (
         <span
           title="Project"

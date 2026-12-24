@@ -1,5 +1,25 @@
 [
   {
+    "version": "1.93.0",
+    "highlights": [
+      {
+        "title": "Dictate from your phone",
+        "text": "The terminal's key bar has a large mic. Your words fill the screen as you say them; Done puts them in the message box, Cancel drops them. Your computer turns the speech into text, so the audio stays on your own devices."
+      },
+      {
+        "title": "Dictation runs on your computer",
+        "text": "Install whisper.cpp (brew install whisper-cpp) and kaizen uses it for the browser, the desktop app and the phone, on your graphics card where it can. Settings, Keyboard & Dictation picks the model: large-v3-turbo is the most accurate and wants a capable graphics card."
+      },
+      {
+        "title": "A mic in every terminal and more fields",
+        "text": "Terminals have a mic at the top right, and so do the chat, task replies, revise notes, commit messages and icebox replies. Ctrl+Alt+D works in text fields too."
+      }
+    ],
+    "fixes": [
+      "The desktop app now lets the board use the microphone."
+    ]
+  },
+  {
     "version": "1.92.0",
     "highlights": [
       {

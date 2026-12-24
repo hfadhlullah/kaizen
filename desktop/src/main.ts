@@ -216,9 +216,10 @@ function createWindow() {
     if (/^https?:|^mailto:/.test(url)) void shell.openExternal(url);
     return { action: "deny" };
   });
-  // The board can ask for the clipboard; it is a loopback page we started.
-  wc.session.setPermissionRequestHandler((w, perm, cb) => cb(ours(w.getURL()) && ["clipboard-read", "clipboard-sanitized-write", "notifications"].includes(perm)));
-  wc.session.setPermissionCheckHandler((_w, perm, origin) => ours(`${origin}/`) && ["clipboard-read", "clipboard-sanitized-write", "notifications"].includes(perm));
+  // The board can ask for the clipboard and, to dictate, the microphone ("media"); it is a loopback page we started.
+  const BOARD_MAY = new Set(["clipboard-read", "clipboard-sanitized-write", "notifications", "media"]);
+  wc.session.setPermissionRequestHandler((w, perm, cb, d) => cb(ours(w.getURL()) && BOARD_MAY.has(perm) && !(d as { mediaTypes?: string[] }).mediaTypes?.includes("video")));
+  wc.session.setPermissionCheckHandler((_w, perm, origin) => ours(`${origin}/`) && BOARD_MAY.has(perm));
   // The Browser tab's <webview>: only the board may attach one, always into the pane's own persistent session.
   wc.on("will-attach-webview", (e, prefs, params) => {
     if (!ours(wc.getURL()) || paneAttach(params, prefs as any, join(app.getAppPath(), "dist", "pane-preload.js")) === null) e.preventDefault();

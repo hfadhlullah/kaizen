@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { toast } from "@lib/core";
 import { Button, Textarea } from "@web/ui";
-import { FormFrame } from "@components/shared";
+import { FormFrame, MicButton } from "@components/shared";
 
 const box =
   "min-h-18 rounded-sm border border-border bg-card px-3 py-2 hover:border-muted-foreground focus-visible:border-primary";
@@ -35,9 +35,12 @@ export function ReviseForm({
           What should we explore further?
           <Textarea ref={ta} aria-label="Explore feedback" autoFocus className={box} />
         </label>
-        <Button variant="primary" disabled={busy} onClick={send}>
-          Continue Explore
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <MicButton field={ta} className="mr-auto" />
+          <Button variant="primary" disabled={busy} onClick={send}>
+            Continue Explore
+          </Button>
+        </div>
       </FormFrame>
     );
   return (
@@ -52,7 +55,8 @@ export function ReviseForm({
           : " It changes the work, rechecks it and comes back here."}
       </div>
       <Textarea ref={ta} aria-label="Revise comment" autoFocus className={box} />
-      <div className="flex flex-wrap justify-end gap-1.5">
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <MicButton field={ta} className="mr-auto" />
         <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>

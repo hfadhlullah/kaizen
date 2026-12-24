@@ -1,0 +1,36 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, test } from "bun:test";
+import { clean, modelFile, transcribe, whisperStatus } from "./whisper.ts";
+
+const body = "a small model";
+const models = { m: { file: "m.bin", size: body.length, sha256: createHash("sha256").update(body).digest("hex") } };
+const answer = (text: string, status = 200) => (async () => new Response(text, { status })) as unknown as typeof fetch;
+
+test("a model is downloaded once, checked, and kept", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kz-whisper-")), seen: number[] = [];
+  const f = await modelFile("m", dir, answer(body), (p) => seen.push(p), models);
+  expect(readFileSync(f, "utf8")).toBe(body);
+  expect(seen.at(-1)).toBe(100);
+  expect(await modelFile("m", dir, answer("", 500), undefined, models)).toBe(f);
+});
+
+test("a damaged or refused download leaves nothing behind", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "kz-whisper-"));
+  await expect(modelFile("m", dir, answer("a small mode!"), undefined, models)).rejects.toThrow("damaged");
+  await expect(modelFile("m", dir, answer("", 404), undefined, models)).rejects.toThrow("404");
+  await expect(modelFile("../x", dir, answer(body), undefined, models)).rejects.toThrow("no such model");
+  expect(existsSync(join(dir, "m.bin")) || readdirSync(dir).length > 0).toBe(false);
+});
+
+test("sounds that are not speech are left out of the text", () => {
+  expect(clean(" [Music] Hello\nthere (laughs) ♪\n")).toBe("Hello there");
+  expect(clean("[BLANK_AUDIO]")).toBe("");
+});
+
+test("nothing is transcribed before the engine runs", async () => {
+  expect(whisperStatus().phase).toBe("off");
+  await expect(transcribe(new Uint8Array(1))).rejects.toThrow("not running");
+});

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import { gitAct, busyOf, useGit } from "@lib/git";
 import { cn } from "@lib/core";
 import { Textarea } from "@web/ui";
-import { IconButton } from "@components/shared";
+import { IconButton, MicButton } from "@components/shared";
 
 // The commit message, with the AI button that writes one from the changes. It grows with its text; the first line
 // over 72 characters says so.
@@ -25,6 +25,7 @@ export function GitMessage({ value, onChange }: { value: string; onChange: (v: s
           onChange={(e) => onChange(e.target.value)}
           className="min-h-[calc(var(--row)*3)] resize-y rounded-sm border border-border bg-card py-2 pl-3 pr-8 hover:border-muted-foreground focus-visible:border-primary"
         />
+        <MicButton field={ta} className="absolute right-1 top-8" />
         <IconButton
           icon="ai"
           label="Write a commit message from the changes"

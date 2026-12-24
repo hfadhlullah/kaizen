@@ -1,5 +1,6 @@
 // `kaizen web`: the board in a browser. A loopback HTTP server over state.ts and
 // one HTML page; the page never sees the filesystem, only JSON.
+import { ensureWhisper, findServer, MAX_AUDIO, MODELS, stopWhisper, transcribe, whisperStatus } from "./whisper.ts";
 import { bypassForLaunch, agentEnabled, argsOf, commandOf, prefersBypass, publicPref, readPrefs, savePrefs, withEnv } from "./agent-prefs.ts";
 import { awakeHolder, wantAwake } from "./keep-awake.ts";
 import { existsSync, readdirSync, readlinkSync, statSync, lstatSync, realpathSync, readFileSync, watch, appendFileSync, mkdirSync, cpSync, rmSync, writeFileSync, type FSWatcher } from "node:fs";
@@ -1293,6 +1294,25 @@ export async function web(repoDir: string, opts: Opts = {}) {
         if (bytes.length > MAX_IMAGE) return bad("image too large", 413);   // a chunked body has no content-length
         const saved = saveImage(bytes);
         return saved ? pasted(saved) : bad("not an image", 415);
+      }
+      // Dictation on this computer (cli/whisper.ts): is it there and how far is it, start it, and one piece of speech to text.
+      if (req.method === "GET" && path === "/dictation") return json(whisperStatus());
+      if (req.method === "POST" && path === "/dictation/start") {
+        const refused = strict(req);
+        if (refused) return refused;
+        if (!findServer()) return json(whisperStatus());
+        const { listSettings } = await import("./settings.ts");
+        const want = String(listSettings(repoDir, null).rows.find((r: any) => r.key === "dictation.model")?.value ?? "");
+        ensureWhisper(MODELS[want] ? want : "small");
+        return json(whisperStatus());
+      }
+      if (req.method === "POST" && path === "/dictation") {
+        if (!sameOrigin(req)) return bad("cross-origin request refused", 403);
+        if (!/^audio\/wav/i.test(req.headers.get("content-type") ?? "")) return bad("audio/wav body expected", 415);
+        if (Number(req.headers.get("content-length") ?? 0) > MAX_AUDIO) return bad("recording too long", 413);
+        const bytes = new Uint8Array(await req.arrayBuffer());
+        if (bytes.length > MAX_AUDIO) return bad("recording too long", 413);
+        try { return json({ text: await transcribe(bytes) }); } catch (e) { return bad(String((e as Error).message ?? e), 503); }
       }
       // The phone's Attach key: any file, saved on this computer under its own name, and its path typed into the terminal.
       if (req.method === "POST" && path === "/term-file") {
@@ -3515,6 +3535,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
       const live = ptyKeys().some((k) => ptyState(k)?.alive);
       saveLive();
       awake.stop();
+      stopWhisper();
       closeAllProxies();
       clearInterval(autoUpdate); clearTimeout(autoFirst); clearTimeout(agentSetupFirst); clearInterval(poll); clearInterval(ping); clearInterval(gather); clearInterval(automate); clearInterval(loop); clearInterval(keepList);
       for (const w of watchers) { try { w.close(); } catch { /* gone */ } }

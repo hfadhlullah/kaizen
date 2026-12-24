@@ -10,6 +10,7 @@ import {
   meter,
   modelFor,
   rms,
+  wav,
 } from "./chunks.ts";
 import { IDLE, idleMic, markMic, micOf } from "./dictation-store.ts";
 
@@ -87,4 +88,23 @@ test("a button's state is its own and is dropped when it goes idle", () => {
   expect(micOf("a").on).toBe(true);
   idleMic("a");
   expect(micOf("a")).toEqual(IDLE);
+});
+
+test("the sentence being said can be read while it goes on, and a short word counts when asked", () => {
+  const c = makeChunker({ max: 25 * SAMPLE_RATE, minVoiced: 0.25 * SAMPLE_RATE });
+  c.push(block(1600, 0.5));
+  expect(c.peek()).toBeNull();
+  c.push(block(3200, 0.5));
+  expect(c.peek()!.length).toBe(4800);
+  expect(c.push(block(SILENCE, 0)).ready).toBe(true);
+  expect(c.take()!.length).toBe(4800 + SILENCE);
+  expect(c.peek()).toBeNull();
+});
+
+test("speech is sent as 16-bit mono WAV", () => {
+  const w = wav(new Float32Array([0, 1, -1, 2])),
+    v = new DataView(w.buffer);
+  expect(new TextDecoder().decode(w.slice(0, 4)) + new TextDecoder().decode(w.slice(8, 16))).toBe("RIFFWAVEfmt ");
+  expect([v.getUint32(24, true), v.getUint32(40, true), w.length]).toEqual([SAMPLE_RATE, 8, 52]);
+  expect([44, 46, 48, 50].map((o) => v.getInt16(o, true))).toEqual([0, 32767, -32767, 32767]);
 });

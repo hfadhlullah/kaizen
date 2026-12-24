@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@lib/core";
+import { termMic } from "@lib/dictation";
 import { run, termLoad } from "@lib/run";
 
 // A terminal tab: xterm.js (dist/term.js) mounted once in a div React never draws into. It lives as long as its tab:
@@ -27,7 +28,7 @@ export function TerminalPane({
     termLoad().then(
       (mount) => {
         if (gone) return;
-        off = mount(el.current!, sessionKey, onEnd);
+        off = mount(el.current!, sessionKey, onEnd, termMic);
         if (focus)
           requestAnimationFrame(() =>
             el.current?.querySelector<HTMLElement>(".xterm-helper-textarea")?.focus({ preventScroll: true }),

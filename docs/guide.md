@@ -285,16 +285,27 @@ arrived or what went wrong, and lists the video's recent sends. MP4s over 64 MiB
 WhatsApp documents with their original quality; smaller MP4s appear as video messages.
 WhatsApp documents over 2 GB are refused before upload.
 
-**Dictate instead of type.** Every text field in kaizen — a new task, its notes, an
-edit, a reject reason, a note on a run — has a mic. Press it, talk, press it again; the
-words land at the caret next to whatever you had typed. Recognition is Whisper running
-inside the page, so audio never leaves your machine. The first press downloads the model
-from huggingface.co and caches it in the browser: `small` by default (about 410 MB,
-accurate across languages); `kaizen settings` → *Dictation model* — or the gear on the
-board — switches to `tiny`, `base`, or `large-v3-turbo` (about 1.5 GB, needs a capable GPU). The transformers.js library itself is fetched from jsDelivr the
-first time you press the mic in a session, so that first press needs the network; the
-model does not download again. Chromium and Edge qualify (Firefox falls back to the
-slower CPU path); a browser without a microphone API or WebAssembly shows no mic.
+**Dictate instead of type.** Every terminal has a mic, and so do the message and note fields: the
+chat, a new task, its notes, an edit, a reply, a reject or revise reason, a commit message, the
+Icebox. Press it, talk, press it again; the words land at the caret next to whatever you had
+typed. In a terminal they land at the prompt, and Enter stays yours. Ctrl+Alt+D does the same in
+the terminal or text field you are in.
+
+The best way to run it is on your computer: install [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
+(`brew install whisper-cpp`, or put `whisper-server` on the PATH) and kaizen starts it when you
+dictate and stops it after ten quiet minutes. It uses the graphics card where it can, the desktop
+app and your phone share it, and the audio goes no further than your computer. On a phone the mic
+is the large key beside the terminal's message box: your words fill the screen as you say them,
+**Done** puts them in the box and **Cancel** drops them.
+
+Without whisper.cpp, Whisper runs inside the page and audio never leaves the browser (not on a
+phone: the model is too large). That path fetches transformers.js from jsDelivr the first time
+you press the mic in a session; Chromium and Edge use the GPU, Firefox the slower CPU path.
+
+Either way the first press downloads the model from huggingface.co, once. `small` is the default
+(about 410 to 490 MB, accurate across languages); `kaizen settings` → *Dictation model* — or the gear on
+the board — switches to `tiny`, `base`, or `large-v3-turbo` (574 MB on your computer, about 1.5 GB in the
+page), the most accurate, which needs a capable GPU.
 
 ### The Icebox on a phone
 
@@ -792,7 +803,7 @@ Ctrl+= makes the text of every terminal bigger, Ctrl+- smaller, and Ctrl+0 puts 
 
 Ctrl+Shift+Space opens Search anywhere in kaizen, also from a terminal.
 
-**Dictation.** Settings → Keyboard & Dictation picks the microphone for this browser. Ctrl+Alt+D starts and stops dictation into the terminal you're in, while kaizen has focus.
+**Dictation.** Settings → Keyboard & Dictation picks the microphone for this browser. Ctrl+Alt+D starts and stops dictation into the terminal or text field you're in, while kaizen has focus.
 
 **AI Accounts.** Settings → AI Accounts: each section starts with **Your login** (`~/.claude`, `~/.codex`): who is signed in, as `claude auth status` / `codex login status` say (kaizen never opens the login files), the plan, and usage; it is the **Default** unless you pick an account below. Optional: your normal Claude and Codex logins keep working. Add an account in Settings to keep a second login in its own folder, press Sign in, and pick it as the default or on the Run form. A run stays on its account when resumed, and a run whose account has gone refuses to start rather than using another. Not on Windows yet.
 

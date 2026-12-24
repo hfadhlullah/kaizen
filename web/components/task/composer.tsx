@@ -1,6 +1,7 @@
 import type { RefObject } from "react";
 import { cn } from "@lib/core";
 import { Icon, Textarea } from "@web/ui";
+import { MicButton } from "@components/shared";
 
 // The one message box: a rounded field and a round send button. Enter sends and Shift+Enter adds a line, except on a
 // phone, where Enter stays a new line. `help` is read to a screen reader, `receipt` is the server's answer to the send.
@@ -57,6 +58,7 @@ export function Composer({
           }}
           className="max-h-[140px] min-h-[28px] min-w-0 flex-1 py-1 [field-sizing:content]"
         />
+        <MicButton field={inputRef} className="flex-none self-center" />
         <button
           type="submit"
           aria-label={label}

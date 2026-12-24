@@ -14,7 +14,8 @@ import {
 } from "@lib/icebox";
 import { cn } from "@lib/core";
 import { Button, fieldClass, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from "@web/ui";
-import { Field } from "@components/shared";
+import { Field, MicButton } from "@components/shared";
+import { useRef } from "react";
 
 const Style = ({ dir, disabled }: { dir: string; disabled: boolean }) => (
   <Select value={replyStyle(dir)} onValueChange={(v) => setReplyStyle(dir, v)} disabled={disabled}>
@@ -34,6 +35,7 @@ const Style = ({ dir, disabled }: { dir: string; disabled: boolean }) => (
 export function ReplyBox({ item, chat }: { item: IceItem; chat: boolean }) {
   const k = iceKey(item),
     r = useIce((s) => (s.reply?.k === k ? s.reply : null));
+  const ta = useRef<HTMLTextAreaElement>(null);
   useIce((s) => s.styles); // the style select follows a change of it
   if (!item.post) return null;
   if (item.replied)
@@ -56,6 +58,7 @@ export function ReplyBox({ item, chat }: { item: IceItem; chat: boolean }) {
         {(p) => (
           <Textarea
             {...p}
+            ref={ta}
             rows={3}
             maxLength={2000}
             disabled={off}
@@ -69,6 +72,7 @@ export function ReplyBox({ item, chat }: { item: IceItem; chat: boolean }) {
       </Field>
       <span className="text-sm text-muted-foreground">{r.again ? "Writing another…" : `${r.text.length} chars`}</span>
       <div className="flex items-center gap-1.5">
+        <MicButton field={ta} />
         <span className="flex-1" />
         {chat && <Style dir={item.dir} disabled={off} />}
         {chat && (

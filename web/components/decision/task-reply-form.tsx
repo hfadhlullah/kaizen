@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { toast } from "@lib/core";
 import { Button, Textarea } from "@web/ui";
-import { FormFrame } from "@components/shared";
+import { FormFrame, MicButton } from "@components/shared";
 
 // Answer a task's question in the agent's own words, as from the task page. An empty answer says so.
 export function TaskReplyForm({
@@ -26,7 +26,8 @@ export function TaskReplyForm({
         autoFocus
         className="min-h-18 rounded-sm border border-border bg-card px-3 py-2 hover:border-muted-foreground focus-visible:border-primary"
       />
-      <div className="flex flex-wrap justify-end gap-1.5">
+      <div className="flex flex-wrap items-center justify-end gap-1.5">
+        <MicButton field={ta} className="mr-auto" />
         <Button variant="ghost" onClick={onCancel}>
           Cancel
         </Button>

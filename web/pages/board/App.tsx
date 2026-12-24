@@ -8,6 +8,7 @@ import { SourceMarks } from "@components/rail";
 import { Rail, Sprite } from "@components/shell";
 import { FootBar } from "@components/footer";
 import { ContextPanel } from "@components/context";
+import { DictationSheet } from "@components/shared";
 import { Header } from "./header.tsx";
 import { KeyHelp } from "./help.tsx";
 import { Pages } from "./pages.tsx";
@@ -62,6 +63,7 @@ export function App() {
       <div id="context-host" className="kz-ui" style={{ display: "contents" }}>
         <ContextPanel />
       </div>
+      <DictationSheet />
       <KeyHelp />
       <Portal />
     </TooltipProvider>

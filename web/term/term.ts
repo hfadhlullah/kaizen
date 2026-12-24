@@ -10,6 +10,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { fontRead, fontSet, fontStep } from "../lib/terminal/term-font.ts";
 import { imageFiles, osc52Text, pathsText } from "./term-paste.ts";
+import type { TermMic } from "../lib/core/term-handle.ts";
 import { bindSpaceDrag, type CaretDir } from "../lib/phone/space-drag.ts";
 
 // Orca's defaults (its "Ghostty Default Style Dark" and "Builtin Tango Light"): a terminal's ANSI
@@ -30,7 +31,7 @@ const ORCA_LIGHT = {
 
 // The terminals mounted now, for the board's theme and font-size changes.
 const live = new Set<{ retheme(): void; refont(n: number): void }>();
-function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void {
+function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermMic): () => void {
   const css = getComputedStyle(el);
   const tok = (n: string) => css.getPropertyValue(n).trim() || undefined;
   const os = matchMedia("(prefers-color-scheme: dark)");
@@ -323,6 +324,29 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void
     send({ t: "i", d });
   });
   let bar: HTMLElement | null = null;
+  // The mic: on a phone a large key right of the message box and the shortcut row, elsewhere one of the tools at the top right.
+  const micId = "term:" + key;
+  let micOff = () => {};
+  const micButton = (size: number, into?: HTMLInputElement) => {
+    const b = document.createElement("button"), svg = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>`;
+    b.type = "button";
+    b.addEventListener("pointerdown", (e) => e.preventDefault()); // the cursor stays where it is
+    b.addEventListener("mousedown", (e) => e.preventDefault());
+    b.onclick = () => { if (term.textarea) mic!.press(micId, b, term.textarea, into); };
+    let was = "";
+    micOff = mic!.watch(micId, (s) => {
+      const label = s.on ? "Stop dictation" : s.loading ? "Starting dictation" : "Dictate", face = s.loading && s.pct != null ? `${s.pct}%` : "";
+      if (was === label + face) return;
+      was = label + face;
+      if (face) b.textContent = face;
+      else b.innerHTML = svg;
+      b.classList.toggle("on", s.on);
+      b.classList.toggle("wait", s.loading);
+      b.title = label;
+      b.setAttribute("aria-label", label);
+    });
+    return b;
+  };
   let stopViewport = () => {};
   if (matchMedia("(pointer: coarse)").matches) {
     const arrow = (c: string) => () => `\x1b${term.modes.applicationCursorKeysMode ? "O" : "["}${c}`;
@@ -610,6 +634,12 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void
       rawKeyboard.setAttribute("aria-pressed", "false");
     });
     bar.append(form, pad, more, chips, grid, history, dock, picker);
+    if (mic?.ok()) {
+      const b = micButton(28, msg);
+      b.classList.add("micbig");
+      bar.append(b);
+      bar.classList.add("hasmic");
+    }
     el.after(bar);
     stopViewport = trackTerminalViewport();
   }
@@ -681,6 +711,11 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void
     term.focus();
   }, '<rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/>');
   if (!bar) tools.append(pasteBtn);
+  if (!bar && mic?.ok()) {
+    const b = micButton(14);
+    b.classList.add("ti");
+    tools.append(b);
+  }
   const reBtn = tool("Reconnect", "Reconnect to the board", () => { tries = 0; connect(); term.focus(); });
   reBtn.className = "recon";
   reBtn.hidden = true;
@@ -741,6 +776,8 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void): () => void
 
   return () => {
     pasteOff.abort();
+    micOff();
+    mic?.leave(micId);
     ro.disconnect();
     clearTimeout(resizing);
     cancelAnimationFrame(frame);
