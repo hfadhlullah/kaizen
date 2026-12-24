@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.94.1",
+    "highlights": [
+      {
+        "title": "Choose the language you dictate in",
+        "text": "Settings, Keyboard & Dictation, Dictation language: Indonesian, English and 18 more. On auto, Whisper guesses the language again for every sentence; with yours picked it stops guessing wrong on short ones, and it is faster."
+      }
+    ],
+    "fixes": []
+  },
+  {
     "version": "1.94.0",
     "highlights": [
       {

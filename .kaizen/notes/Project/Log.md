@@ -400,3 +400,4 @@ updated: 2026-11-16
 - 2026-12-23 run 2026-12-23-brain-and-backup — Brain and backup (new), CLI, Web board/Settings, Index
 - 2026-12-24 direct change — Web board/Terminals: dictation on the board's computer (whisper.cpp), a mic in every terminal and more fields, live large text on a phone
 - 2026-12-24 direct change — Web board/Terminals: Start over and Send while dictating; a live panel over a desktop terminal
+- 2026-12-24 direct change — Web board/Settings: a dictation language (dictation.language)

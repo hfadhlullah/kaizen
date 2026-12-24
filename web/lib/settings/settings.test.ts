@@ -39,7 +39,7 @@ test("models, the run's workflow and dictation each have their own page", () => 
   for (const k of ["preset", "runner", "explore.enabled", "build.executor", "review.executor"])
     expect(placeOf(k)).toEqual(["runs", "Workflow"]);
   for (const k of ["review.write_memory", "review.memory_max_lines"]) expect(placeOf(k)).toEqual(["runs", "Memory"]);
-  expect(placeOf("dictation.model")).toEqual(["keyboard", "Dictation"]);
+  for (const k of ["dictation.model", "dictation.language"]) expect(placeOf(k)).toEqual(["keyboard", "Dictation"]);
   expect(placeOf("board.chat_hotkey")).toEqual(["keyboard", "Shortcuts"]);
   expect(placeOf("state.keep_runs")).toEqual(["general", "Storage"]);
   expect(placeOf("board.projects_dir")).toEqual(["general", "Folders"]);
@@ -267,7 +267,10 @@ test("pages with their own rows: agents, accounts, skills and automations", () =
   const mineEnv = { ...env, skillTab: "mine" as const };
   const both = data([], { skills: { ...sk, outside, plugins } });
   const more = pageSections("skills", both, mineEnv);
-  expect(more.map((x) => [x.title, x.extra])).toEqual([["", undefined], ["On this computer", "recheck"]]);
+  expect(more.map((x) => [x.title, x.extra])).toEqual([
+    ["", undefined],
+    ["On this computer", "recheck"],
+  ]);
   expect(more[0]!.items.map((i) => i.kind)).toEqual(["skill-tabs", "skill-mine-search"]);
   expect(more[1]!.items.map((i) => i.ref ?? i.kind)).toEqual(["a", "b", "caveman", "d", "e", "skill-more"]);
   const all = pageSections("skills", both, { ...mineEnv, skillAll: true });

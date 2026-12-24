@@ -17,7 +17,7 @@ onmessage=async e=>{const m=e.data;try{
   try{if(!gpu)throw 0;asr=await pipeline("automatic-speech-recognition",m.model,{...gpu,progress_callback:prog})}
   catch(e){if(gpu)postMessage({type:"fallback",why:String(e&&e.message||e)});asr=await pipeline("automatic-speech-recognition",m.model,{...cpu,progress_callback:prog})}
   postMessage({type:"ready"})}
- if(m.type==="run"){const r=await asr(m.audio,{chunk_length_s:30,return_timestamps:false});postMessage({type:"text",sid:m.sid,seq:m.seq,text:(r.text||"").trim()})}
+ if(m.type==="run"){const r=await asr(m.audio,{chunk_length_s:30,return_timestamps:false,...(m.language?{language:m.language,task:"transcribe"}:{})});postMessage({type:"text",sid:m.sid,seq:m.seq,text:(r.text||"").trim()})}
 }catch(err){postMessage({type:"error",sid:m.sid,seq:m.seq,error:String(err&&err.message||err)})}}`;
 // The worklet only forwards 128-frame blocks; chunking and silence detection stay on the main thread.
 const WORKLET_SRC = `class T extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}registerProcessor("kz-tap",T)`;
@@ -54,6 +54,7 @@ export type End = "keep" | "send" | "drop";
 // `active` is the one session listening; `sessions` also holds stopped ones still waiting on a chunk.
 type Session = { id: string; field: Field; onmsg(m: any): void; stop(how?: End): void; restart(): void };
 let asrModel: string | null = null,
+  asrLanguage: string | undefined, // the setting dictation.language; none: Whisper guesses
   asrWorker: Worker | null = null,
   asrReady: Promise<void> | null = null,
   progressTo: string | null = null, // the button whose press is waiting on the model
@@ -74,7 +75,10 @@ async function loadAsr(): Promise<void> {
   let want: unknown = "small";
   try {
     const cfg = await fetch("/settings").then((r) => r.json());
-    want = (cfg.rows.find((r: any) => r.key === "dictation.model") || {}).value || want;
+    const of = (k: string) => (cfg.rows.find((r: any) => r.key === k) || {}).value;
+    want = of("dictation.model") || want;
+    const l = of("dictation.language");
+    asrLanguage = l && l !== "auto" ? l : undefined;
   } catch {}
   const model = modelFor(want);
   if (asrReady && asrModel !== model) {
@@ -273,7 +277,7 @@ export async function toggleMic(o: Owner) {
     const n = seq++;
     order.reserve(n);
     markMic(id, { busy: true });
-    if (!pc) return asrWorker!.postMessage({ type: "run", sid, seq: n, audio: a }, [a.buffer]);
+    if (!pc) return asrWorker!.postMessage({ type: "run", sid, seq: n, audio: a, language: asrLanguage }, [a.buffer]);
     pcText(a).then(
       (text) => sess.onmsg({ type: "text", sid, seq: n, text }),
       (e) => sess.onmsg({ type: "error", sid, seq: n, error: e.message }),

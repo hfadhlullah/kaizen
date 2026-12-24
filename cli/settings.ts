@@ -145,6 +145,7 @@ const SETTINGS: Setting[] = [
   { key: "review.memory_max_lines", label: "Memory size cap", group: "Project", values: ["50", "100", "200", "400"], help: "" },
   { key: "state.keep_runs", label: "Runs to keep", group: "Project", values: ["5", "10", "20", "50"], help: "" },
   { key: "dictation.model", label: "Dictation model", group: "Board", values: ["tiny", "base", "small", "large-v3-turbo"], help: "" },
+  { key: "dictation.language", label: "Dictation language", group: "Board", values: ["auto", "english", "indonesian", "malay", "javanese", "sundanese", "arabic", "chinese", "dutch", "french", "german", "hindi", "italian", "japanese", "korean", "portuguese", "russian", "spanish", "thai", "turkish", "vietnamese"], help: "auto guesses it again for every sentence. Pick yours when it guesses wrong; it is faster too" },
   { key: "sources.every", label: "Gather requests", group: "Board", values: ["off", "1h", "6h", "24h"], help: "" },
   { key: "sources.agent", label: "Who picks social posts", group: "Board", values: ["ask", "chatgpt", "agent"], help: "X, TikTok, Instagram, Threads" },
   { key: "sources.model", label: "ChatGPT model for the icebox", group: "Board", values: [], text: true, help: "Gathering social posts, sorting captures, drafting tasks. Empty: plan default" },

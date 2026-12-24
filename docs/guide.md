@@ -310,6 +310,11 @@ Either way the first press downloads the model from huggingface.co, once. `small
 the board — switches to `tiny`, `base`, or `large-v3-turbo` (574 MB on your computer, about 1.5 GB in the
 page), the most accurate, which needs a capable GPU.
 
+**Dictation language.** Whisper knows many languages. On `auto` it guesses yours again for every
+sentence, which can go wrong on a short one. Pick yours under Settings → Keyboard & Dictation →
+*Dictation language* (Indonesian, English and others): it stops guessing, and it is faster. Single English words in
+an Indonesian sentence are usually kept.
+
 ### The Icebox on a phone
 
 On a phone, open the Icebox from **Search** (type "icebox", or "capture"). It opens on the

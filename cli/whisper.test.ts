@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
-import { clean, modelFile, transcribe, whisperStatus } from "./whisper.ts";
+import { clean, modelFile, speech, transcribe, whisperStatus } from "./whisper.ts";
 
 const body = "a small model";
 const models = { m: { file: "m.bin", size: body.length, sha256: createHash("sha256").update(body).digest("hex") } };
@@ -28,6 +28,12 @@ test("a damaged or refused download leaves nothing behind", async () => {
 test("sounds that are not speech are left out of the text", () => {
   expect(clean(" [Music] Hello\nthere (laughs) ♪\n")).toBe("Hello there");
   expect(clean("[BLANK_AUDIO]")).toBe("");
+});
+
+test("the chosen language goes with every piece of speech", () => {
+  const f = speech(new Uint8Array(4), "indonesian");
+  expect(f.get("language")).toBe("indonesian");
+  expect((f.get("file") as File).size).toBe(4);
 });
 
 test("nothing is transcribed before the engine runs", async () => {

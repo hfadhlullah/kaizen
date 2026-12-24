@@ -299,3 +299,6 @@ dictation:
   #   large-v3-turbo   ~1.5 GB   best, needs a capable GPU
   # Changing it downloads the new model on the next press of the mic.
   model: small
+  # The language you speak, in English lowercase: english, indonesian, ... "auto" guesses it for
+  # every sentence, which can go wrong on a short one. A named language is also faster.
+  language: auto

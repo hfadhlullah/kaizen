@@ -109,12 +109,20 @@ export function ensureWhisper(name: string) {
 // What Whisper writes for sounds that are not speech: "[Music]", "(applause)", "♪".
 export const clean = (t: string) => t.replace(/\[[^\]]*\]|\([^)]*\)|[♪*]+/g, " ").replace(/\s+/g, " ").trim();
 
-export async function transcribe(wav: Uint8Array): Promise<string> {
-  if (phase !== "ready" || !proc) throw new Error("dictation is not running");
-  touch();
+/** What whisper-server is asked. The language goes with each piece, so changing the setting needs no restart. */
+export function speech(wav: Uint8Array, language: string) {
   const form = new FormData();
   form.set("file", new Blob([wav as unknown as ArrayBuffer], { type: "audio/wav" }), "speech.wav");
   form.set("response_format", "json");
+  form.set("language", language);
+  return form;
+}
+
+/** `language` is a name Whisper knows ("indonesian") or "auto", which guesses it for each piece of speech. */
+export async function transcribe(wav: Uint8Array, language = "auto"): Promise<string> {
+  if (phase !== "ready" || !proc) throw new Error("dictation is not running");
+  touch();
+  const form = speech(wav, language);
   const r = await fetch(`http://127.0.0.1:${port}/inference`, { method: "POST", body: form, signal: AbortSignal.timeout(60_000) });
   const j = (await r.json().catch(() => ({}))) as { text?: string; error?: string };
   if (!r.ok || typeof j.text !== "string") throw new Error(j.error || `whisper-server answered ${r.status}`);
