@@ -302,3 +302,6 @@ dictation:
   # The language you speak, in English lowercase: english, indonesian, ... "auto" guesses it for
   # every sentence, which can go wrong on a short one. A named language is also faster.
   language: auto
+  # Names and terms Whisper has never learned, separated by commas, spelled as you want them
+  # written: "dev VM, Kubernetes". Used when whisper.cpp runs on this computer.
+  words: ""

@@ -481,7 +481,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
   };
   // REA: a plan the page showed, bound to its one-time token. Only that plan is ever applied.
   let reaPending: { token: string; version: string; clients: string[] } | null = null;
-  const dictationSetting = async (k: "model" | "language") => {
+  const dictationSetting = async (k: "model" | "language" | "words") => {
     const { listSettings } = await import("./settings.ts");
     return String(listSettings(repoDir, null).rows.find((r: any) => r.key === `dictation.${k}`)?.value ?? "");
   };
@@ -1315,7 +1315,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         if (Number(req.headers.get("content-length") ?? 0) > MAX_AUDIO) return bad("recording too long", 413);
         const bytes = new Uint8Array(await req.arrayBuffer());
         if (bytes.length > MAX_AUDIO) return bad("recording too long", 413);
-        try { return json({ text: await transcribe(bytes, (await dictationSetting("language")) || "auto") }); } catch (e) { return bad(String((e as Error).message ?? e), 503); }
+        try { return json({ text: await transcribe(bytes, (await dictationSetting("language")) || "auto", await dictationSetting("words")) }); } catch (e) { return bad(String((e as Error).message ?? e), 503); }
       }
       // The phone's Attach key: any file, saved on this computer under its own name, and its path typed into the terminal.
       if (req.method === "POST" && path === "/term-file") {

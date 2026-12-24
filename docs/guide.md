@@ -316,6 +316,11 @@ sentence, which can go wrong on a short one. Pick yours under Settings → Keybo
 *Dictation language* (Indonesian, English and others): it stops guessing, and it is faster. Single English words in
 an Indonesian sentence are usually kept.
 
+**My words.** Whisper has never heard your project's name, so it writes the nearest thing it knows. List such
+names under Settings → Keyboard & Dictation → *My words*, separated by commas and spelled as you want
+them: `dev VM, Kubernetes`. A handful works best (400 characters are used). It needs whisper.cpp on
+your computer.
+
 ### The Icebox on a phone
 
 On a phone, open the Icebox from **Search** (type "icebox", or "capture"). It opens on the

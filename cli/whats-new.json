@@ -5,6 +5,10 @@
       {
         "title": "The keyboard no longer hides the Home window's keys",
         "text": "On a phone, the message box and the mic key in the Home window now sit above the keyboard, as they do in the Terminal tab."
+      },
+      {
+        "title": "Teach dictation your own words",
+        "text": "Settings, Keyboard & Dictation, My words: list the names it gets wrong, separated by commas and spelled as you want them, such as project names. Needs whisper.cpp on your computer."
       }
     ],
     "fixes": []

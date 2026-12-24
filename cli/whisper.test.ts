@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
-import { clean, modelFile, speech, transcribe, whisperStatus } from "./whisper.ts";
+import { clean, echoes, glossary, heard, modelFile, speech, transcribe, whisperStatus } from "./whisper.ts";
 
 const body = "a small model";
 const models = { m: { file: "m.bin", size: body.length, sha256: createHash("sha256").update(body).digest("hex") } };
@@ -34,6 +34,27 @@ test("the chosen language goes with every piece of speech", () => {
   const f = speech(new Uint8Array(4), "indonesian");
   expect(f.get("language")).toBe("indonesian");
   expect((f.get("file") as File).size).toBe(4);
+});
+
+test("the person's words are shown to Whisper as a short list", () => {
+  expect(glossary(" dev VM, Grafana,, dev VM\n Kubernetes ")).toBe("Glossary: dev VM, Grafana, Kubernetes.");
+  expect(glossary(" , ")).toBe("");
+  expect(glossary(Array.from({ length: 200 }, (_, i) => `word${i}`).join(",")).length).toBeLessThan(420);
+  expect(speech(new Uint8Array(4), "auto").has("prompt")).toBe(false);
+  expect(speech(new Uint8Array(4), "auto", "Glossary: a.").get("prompt")).toBe("Glossary: a.");
+});
+
+test("the list written out for a mumble is not taken for speech, a word from it said alone is", () => {
+  const g = glossary("dev VM, Grafana, Kubernetes");
+  expect(echoes("Kubernetes, Grafana.", g)).toBe(true);
+  expect(echoes("Glossary,", g)).toBe(true);
+  expect(echoes("Apakah Grafana sudah jalan?", g)).toBe(false);
+  expect(echoes("", g)).toBe(false);
+  expect(echoes("Grafana", "")).toBe(false);
+  expect(heard("Kubernetes, Grafana.", "I'm going to be walking")).toBe("I'm going to be walking");
+  expect(heard("Glossary,", "")).toBe("");
+  expect(heard("Grafana.", "Gravana.")).toBe("Grafana.");
+  expect(heard("dev VM.", "the FM")).toBe("dev VM.");
 });
 
 test("nothing is transcribed before the engine runs", async () => {

@@ -110,19 +110,45 @@ export function ensureWhisper(name: string) {
 export const clean = (t: string) => t.replace(/\[[^\]]*\]|\([^)]*\)|[♪*]+/g, " ").replace(/\s+/g, " ").trim();
 
 /** What whisper-server is asked. The language goes with each piece, so changing the setting needs no restart. */
-export function speech(wav: Uint8Array, language: string) {
+export function speech(wav: Uint8Array, language: string, prompt = "") {
   const form = new FormData();
   form.set("file", new Blob([wav as unknown as ArrayBuffer], { type: "audio/wav" }), "speech.wav");
   form.set("response_format", "json");
   form.set("language", language);
+  if (prompt) form.set("prompt", prompt);
   return form;
 }
 
-/** `language` is a name Whisper knows ("indonesian") or "auto", which guesses it for each piece of speech. */
-export async function transcribe(wav: Uint8Array, language = "auto"): Promise<string> {
+/** The person's own words (dictation.words), separated by commas or lines, as Whisper is shown them so it can spell them. Whisper reads only so much: past 400 characters the rest is left out. */
+export function glossary(words: string) {
+  const all = [...new Set(words.split(/[,;\n]/).map((w) => w.trim()).filter(Boolean))];
+  let list = "";
+  for (const w of all) {
+    const next = list ? `${list}, ${w}` : w;
+    if (next.length > 400) break;
+    list = next;
+  }
+  return list && `Glossary: ${list}.`;
+}
+const tokens = (t: string) => t.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+/** On a mumble or noise Whisper can write out the list it was shown. True when the text holds nothing but words from it. */
+export function echoes(text: string, prompt: string) {
+  const said = tokens(text), shown = new Set(tokens(prompt));
+  return !!prompt && said.length > 0 && said.every((w) => shown.has(w));
+}
+/** `text` was heard with the list and echoes it, `plain` without. One word from the list, where a few words were heard, was said; anything else is the list written out. */
+export const heard = (text: string, plain: string) =>
+  plain && !/[,;]|glossary/i.test(text) && tokens(plain).length <= 3 ? text : plain;
+
+/** `language` is a name Whisper knows ("indonesian") or "auto", which guesses it for each piece of speech. `words`: see glossary(). */
+export async function transcribe(wav: Uint8Array, language = "auto", words = ""): Promise<string> {
   if (phase !== "ready" || !proc) throw new Error("dictation is not running");
   touch();
-  const form = speech(wav, language);
+  const prompt = glossary(words), text = await ask(speech(wav, language, prompt));
+  return echoes(text, prompt) ? heard(text, await ask(speech(wav, language))) : text;
+}
+
+async function ask(form: FormData) {
   const r = await fetch(`http://127.0.0.1:${port}/inference`, { method: "POST", body: form, signal: AbortSignal.timeout(60_000) });
   const j = (await r.json().catch(() => ({}))) as { text?: string; error?: string };
   if (!r.ok || typeof j.text !== "string") throw new Error(j.error || `whisper-server answered ${r.status}`);
