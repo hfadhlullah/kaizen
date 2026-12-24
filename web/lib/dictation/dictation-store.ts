@@ -10,12 +10,17 @@ export type MicState = {
 };
 export const IDLE: MicState = { loading: false, pct: null, on: false, busy: false };
 
-// On a phone the words are shown large while they are spoken and reach the field only on Done (components/shared
-// DictationSheet): `text` is what was said so far, `now` the sentence still being said, `ending` that Done waits for the last words.
-export type Live = { text: string; now: string; ending: boolean };
+// On a phone and in a terminal the words are shown while they are spoken and reach the field only at the end
+// (components/shared DictationLive): `text` is what was said so far, `now` the sentence still being said, `ending` that
+// the last words are awaited, `at` the terminal the panel is drawn over (none: the whole screen, on a phone), `send`
+// whether what was said can be sent from there, `sid` the session it belongs to.
+export type Live = { sid: string; text: string; now: string; ending: boolean; at: HTMLElement | null; send: boolean };
 export const useMic = create<{ st: Record<string, MicState>; live: Live | null }>()(() => ({ st: {}, live: null }));
-export const setLive = (p: Partial<Live> | null) =>
-  useMic.setState((s) => ({ live: p && { ...(s.live ?? { text: "", now: "", ending: false }), ...p } }));
+export const openLive = (sid: string, at: HTMLElement | null, send: boolean) =>
+  useMic.setState({ live: { sid, text: "", now: "", ending: false, at, send } });
+// Only the session on screen changes it: one still waiting for its last words must not touch the next one's.
+export const setLive = (sid: string, p: Partial<Live> | null) =>
+  useMic.setState((s) => (s.live?.sid === sid ? { live: p && { ...s.live, ...p } } : s));
 export const micOf = (id: string) => useMic.getState().st[id] ?? IDLE;
 export const markMic = (id: string, p: Partial<MicState>) =>
   useMic.setState((s) => ({ st: { ...s.st, [id]: { ...(s.st[id] ?? IDLE), ...p } } }));

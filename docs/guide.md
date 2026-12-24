@@ -288,15 +288,18 @@ WhatsApp documents over 2 GB are refused before upload.
 **Dictate instead of type.** Every terminal has a mic, and so do the message and note fields: the
 chat, a new task, its notes, an edit, a reply, a reject or revise reason, a commit message, the
 Icebox. Press it, talk, press it again; the words land at the caret next to whatever you had
-typed. In a terminal they land at the prompt, and Enter stays yours. Ctrl+Alt+D does the same in
-the terminal or text field you are in.
+typed. In a terminal a small panel shows your words as you say them: **Send** (or Enter) types them
+and presses Enter, **Insert** only puts them at the prompt, **Start over** clears them and keeps
+listening, and **Cancel** drops them. Ctrl+Alt+D does the same in the terminal or text field you
+are in; pressed again it inserts.
 
 The best way to run it is on your computer: install [whisper.cpp](https://github.com/ggml-org/whisper.cpp)
 (`brew install whisper-cpp`, or put `whisper-server` on the PATH) and kaizen starts it when you
 dictate and stops it after ten quiet minutes. It uses the graphics card where it can, the desktop
 app and your phone share it, and the audio goes no further than your computer. On a phone the mic
 is the large key beside the terminal's message box: your words fill the screen as you say them,
-**Done** puts them in the box and **Cancel** drops them.
+**Send** sends them to the agent, **Done** only puts them in the box, **Start over** clears them and
+keeps listening, and **Cancel** drops them.
 
 Without whisper.cpp, Whisper runs inside the page and audio never leaves the browser (not on a
 phone: the model is too large). That path fetches transformers.js from jsDelivr the first time

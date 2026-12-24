@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.94.0",
+    "highlights": [
+      {
+        "title": "Start over and Send while you dictate",
+        "text": "Said it wrong? Start over clears your words and keeps listening. Send types them into the terminal, agent or chat you are dictating to and presses Enter. Both are on the phone too."
+      },
+      {
+        "title": "See your words before they reach the terminal",
+        "text": "Dictating in a terminal now opens a small panel with your words as you say them. Send or Enter sends them, Insert only puts them at the prompt, Cancel drops them."
+      }
+    ],
+    "fixes": []
+  },
+  {
     "version": "1.93.0",
     "highlights": [
       {

@@ -327,6 +327,8 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
   // The mic: on a phone a large key right of the message box and the shortcut row, elsewhere one of the tools at the top right.
   const micId = "term:" + key;
   let micOff = () => {};
+  // Dictation's Send: Enter on its own, once the agent's paste window has closed (as submitPty in cli/pty.ts).
+  term.textarea?.addEventListener("kz-enter", () => setTimeout(() => send({ t: "i", d: "\r" }), 300), { signal: pasteOff.signal });
   const micButton = (size: number, into?: HTMLInputElement) => {
     const b = document.createElement("button"), svg = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></svg>`;
     b.type = "button";

@@ -57,6 +57,7 @@ export function makeChunker({ max = MAX_CHUNK, minVoiced = MIN_VOICED, silence =
     quiet = 0;
   };
   return {
+    reset,
     push(c: Float32Array) {
       buf.push(c);
       len += c.length;
@@ -84,7 +85,14 @@ export function makeOrdered() {
   let done = 0;
   return {
     reserve: (seq: number) => void pending.set(seq, null),
-    set: (seq: number, text: string) => void pending.set(seq, text),
+    // A transcript that is no longer waited for (see clear) is ignored.
+    set: (seq: number, text: string) => void (pending.has(seq) && pending.set(seq, text)),
+    // Start over: what is still on its way counts as "" and its text is ignored when it comes.
+    clear() {
+      for (const seq of pending.keys()) pending.set(seq, "");
+      this.drain(() => {});
+    },
+    waits: (seq: number) => pending.has(seq),
     // Calls `write` for every transcript that is next in line; true when nothing is left waiting.
     drain(write: (t: string) => void) {
       while (pending.has(done) && pending.get(done) !== null) {

@@ -139,7 +139,12 @@ export function HomeComposer({
           className="max-h-[220px] min-h-[34px] w-full resize-none bg-transparent py-[5px] text-lg leading-6 text-foreground outline-none max-[640px]:text-[16px]"
         />
       </div>
-      <MicButton field={box} className="flex-none self-center" />
+      <MicButton
+        field={box}
+        // After the render that takes the words in: submit() reads the text from state.
+        send={() => setTimeout(() => box.current?.form?.requestSubmit())}
+        className="flex-none self-center"
+      />
       {where !== undefined && (
         <span
           title="Project"

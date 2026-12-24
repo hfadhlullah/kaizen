@@ -12,7 +12,7 @@ import {
   rms,
   wav,
 } from "./chunks.ts";
-import { IDLE, idleMic, markMic, micOf } from "./dictation-store.ts";
+import { IDLE, idleMic, markMic, micOf, openLive, setLive, useMic } from "./dictation-store.ts";
 
 const block = (n: number, v: number) => new Float32Array(n).fill(v);
 
@@ -107,4 +107,32 @@ test("speech is sent as 16-bit mono WAV", () => {
   expect(new TextDecoder().decode(w.slice(0, 4)) + new TextDecoder().decode(w.slice(8, 16))).toBe("RIFFWAVEfmt ");
   expect([v.getUint32(24, true), v.getUint32(40, true), w.length]).toEqual([SAMPLE_RATE, 8, 52]);
   expect([44, 46, 48, 50].map((o) => v.getInt16(o, true))).toEqual([0, 32767, -32767, 32767]);
+});
+
+test("starting over forgets transcripts still on their way, and later ones are written", () => {
+  const o = makeOrdered(),
+    out: string[] = [];
+  o.reserve(0);
+  o.reserve(1);
+  o.set(1, "old");
+  o.clear();
+  expect(o.waiting).toBe(0);
+  expect(o.waits(0)).toBe(false);
+  o.set(0, "late");
+  expect(o.waiting).toBe(0);
+  o.reserve(2);
+  o.set(2, "new");
+  expect(o.drain((t) => out.push(t))).toBe(true);
+  expect(out).toEqual(["new"]);
+});
+
+test("only the session on screen changes the live text", () => {
+  openLive("a", null, true);
+  setLive("a", { text: "one" });
+  openLive("b", null, false);
+  setLive("a", { text: "late" });
+  setLive("a", null);
+  expect(useMic.getState().live).toMatchObject({ sid: "b", text: "", send: false });
+  setLive("b", null);
+  expect(useMic.getState().live).toBeNull();
 });

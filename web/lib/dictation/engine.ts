@@ -4,7 +4,7 @@
 import { toast } from "@lib/core";
 import { openMic, savedMic } from "./mic.ts";
 import { ASR_MODELS, SAMPLE_RATE, insertAt, makeChunker, makeOrdered, modelFor, wav } from "./chunks.ts";
-import { idleMic, markMic, setLive, useMic } from "./dictation-store.ts";
+import { idleMic, markMic, openLive, setLive } from "./dictation-store.ts";
 
 const TFJS = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0";
 // Inference lives in a module Worker so a slow chunk never freezes the board. A function, so a bundle that imports this
@@ -31,8 +31,9 @@ export const hasMic = () =>
     window.Worker
   );
 
-// What dictation types into: a textarea or input, or the stand-in for a terminal (terminal-dictation.ts). `classList`,
-// `style` and `onStart` are there only when the field has them.
+// What dictation types into: a textarea or input, or the stand-in for a terminal (terminal-dictation.ts). `classList` and
+// `style` are there only when the field has them. `hold` is the element a live panel is drawn over: the words wait there
+// and are written in one go at the end.
 export type Field = {
   value: string;
   selectionStart: number | null;
@@ -42,13 +43,16 @@ export type Field = {
   style?: CSSStyleDeclaration;
   focus(): void;
   dispatchEvent(e: Event): boolean;
-  onStart?(): void;
+  hold?: HTMLElement | null;
 };
-// One button's claim: its id (the key of its state), the element the level meter is set on, and the field to type into.
-export type Owner = { id: string; el?: HTMLElement | null; target(): Field };
+// One button's claim: its id (the key of its state), the element the level meter is set on, the field to type into, and
+// how that field is sent (none: the live panel has no Send).
+export type Owner = { id: string; el?: HTMLElement | null; target(): Field; send?(): void };
+// How a session ends: its words are written, written and sent, or dropped.
+export type End = "keep" | "send" | "drop";
 
 // `active` is the one session listening; `sessions` also holds stopped ones still waiting on a chunk.
-type Session = { id: string; field: Field; onmsg(m: any): void; stop(drop?: boolean): void };
+type Session = { id: string; field: Field; onmsg(m: any): void; stop(how?: End): void; restart(): void };
 let asrModel: string | null = null,
   asrWorker: Worker | null = null,
   asrReady: Promise<void> | null = null,
@@ -152,11 +156,12 @@ function setValue(f: Field, v: string) {
   if (proto) Object.getOwnPropertyDescriptor(proto.prototype, "value")!.set!.call(f, v);
   else f.value = v;
 }
-// The sheet's level meter, set while it is on screen.
+// The live panel's level meter, set while it is on screen.
 let sheet: HTMLElement | null = null;
 export const setSheet = (el: HTMLElement | null) => void (sheet = el);
-// The sheet's two buttons.
-export const endDictation = (keep: boolean) => active?.stop(!keep);
+// The live panel's buttons. Starting over drops what was said and goes on listening.
+export const endDictation = (how: End) => active?.stop(how);
+export const restartDictation = () => active?.restart();
 
 // After a re-render only a listener whose field is gone is stopped; closing the panel stops any.
 export function stopDictation(all?: boolean) {
@@ -234,21 +239,23 @@ export async function toggleMic(o: Owner) {
   const f = o.target(),
     id = o.id,
     sid = Math.random().toString(36).slice(2), // chunk seqs are per session, so a result is matched by session id too
-    hold = phone(),
-    // This computer's engine is fast: whole sentences instead of six-second pieces, and one short word counts. A phone shows
-    // the words before the pause, so it can wait longer for one and cut fewer sentences in two.
+    hold = phone() || !!f.hold,
+    // This computer's engine is fast: whole sentences instead of six-second pieces, and one short word counts. The live
+    // panel shows the words before the pause, so it can wait longer for one and cut fewer sentences in two.
     chunker = makeChunker(
       pc ? { max: 25 * SAMPLE_RATE, minVoiced: 0.25 * SAMPLE_RATE, silence: (hold ? 1.6 : 1.1) * SAMPLE_RATE } : {},
     ),
     order = makeOrdered();
-  f.onStart?.();
   let at = f.selectionStart ?? f.value.length,
     seq = 0,
     stopping = false;
-  let dropped = false,
+  let how: End = "keep",
+    said = "", // the words held for the end
+    failed = false, // a piece was lost: what is left is written, not sent
+    round = 0, // goes up when starting over
     asking = false;
   const write = (t: string) => {
-    if (hold) return void setLive({ text: [useMic.getState().live?.text, t].filter(Boolean).join(" "), now: "" });
+    if (hold) return void setLive(sid, { text: (said = [said, t].filter(Boolean).join(" ")), now: "" });
     put(t);
   };
   const put = (t: string) => {
@@ -262,7 +269,7 @@ export async function toggleMic(o: Owner) {
   };
   const flush = () => {
     const a = chunker.take();
-    if (!a || dropped || !(pc || asrWorker)) return;
+    if (!a || how === "drop" || !(pc || asrWorker)) return;
     const n = seq++;
     order.reserve(n);
     markMic(id, { busy: true });
@@ -272,15 +279,16 @@ export async function toggleMic(o: Owner) {
       (e) => sess.onmsg({ type: "error", sid, seq: n, error: e.message }),
     );
   };
-  // The sentence being said, read again about once a second, for the phone's large text. Dropped when the sentence was cut meanwhile.
+  // The sentence being said, read again about once a second, for the live panel. Dropped when the sentence was cut or dropped meanwhile.
   const peek = async () => {
     const a = !asking && !stopping && chunker.peek();
     if (!a) return;
     asking = true;
-    const n = seq;
+    const n = seq,
+      r = round;
     const now = await pcText(a).catch(() => "");
     asking = false;
-    if (n === seq && !stopping && !order.waiting) setLive({ now });
+    if (n === seq && r === round && !stopping && !order.waiting) setLive(sid, { now });
   };
   const live = pc && hold ? setInterval(() => void peek(), 900) : undefined;
   const drain = () => {
@@ -290,9 +298,10 @@ export async function toggleMic(o: Owner) {
       idleMic(id);
       sessions.delete(sess);
       if (hold) {
-        const said = useMic.getState().live?.text ?? "";
-        setLive(null);
-        if (!dropped) put(said);
+        setLive(sid, null);
+        put(said);
+        // Nothing said sends nothing: a bare Enter could answer a question the agent is asking.
+        if (how === "send" && said && !failed && f.isConnected) o.send?.();
       }
     }
   };
@@ -308,22 +317,34 @@ export async function toggleMic(o: Owner) {
     field: f,
     onmsg: (m) => {
       if (m.sid !== sid) return;
-      if (dropped) return;
+      if (how === "drop") return;
       if (m.type === "text") {
         order.set(m.seq, m.text);
         drain();
       } else if (m.type === "error" && m.seq != null) {
+        if (!order.waits(m.seq)) return; // started over since
+        failed = true;
         order.set(m.seq, "");
         toast("Dictation failed: " + m.error);
         drain();
       }
     },
-    stop: (drop) => {
+    restart: () => {
+      if (stopping) return;
+      round++;
+      said = "";
+      failed = false;
+      chunker.reset();
+      order.clear();
+      markMic(id, { busy: false });
+      setLive(sid, { text: "", now: "" });
+    },
+    stop: (end = "keep") => {
       if (stopping) return;
       stopping = true;
-      dropped = !!drop;
+      how = end;
       clearInterval(live);
-      if (hold) setLive({ ending: true });
+      setLive(sid, { ending: true });
       markMic(id, { on: false });
       f.classList?.remove("dictating");
       f.style?.removeProperty("--lvl");
@@ -335,10 +356,10 @@ export async function toggleMic(o: Owner) {
         ctx.close();
       } catch {}
       active = null;
-      if (dropped) {
+      if (how === "drop") {
         idleMic(id);
         sessions.delete(sess);
-        return setLive(null);
+        return setLive(sid, null);
       }
       flush();
       drain();
@@ -349,6 +370,6 @@ export async function toggleMic(o: Owner) {
   starting = false;
   markMic(id, { on: true, busy: false });
   f.classList?.add("dictating");
-  if (hold) setLive({ text: "", now: "", ending: false });
+  if (hold) openLive(sid, phone() ? null : (f.hold ?? null), !!o.send);
   else f.focus();
 }

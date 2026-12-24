@@ -24,10 +24,12 @@ const Vu = () => (
 export function MicButton({
   field,
   also = [],
+  send,
   className,
 }: {
   field: RefObject<Box | null>;
   also?: RefObject<Box | null>[]; // more fields it can dictate into (the focused one)
+  send?: () => void; // sends the field: the phone's live text then has a Send button
   className?: string;
 }) {
   const id = useId(),
@@ -67,7 +69,7 @@ export function MicButton({
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (target.current) void toggleMic({ id, el: wrap.current, target: () => target.current! });
+          if (target.current) void toggleMic({ id, el: wrap.current, target: () => target.current!, send });
         }}
       />
     </span>
