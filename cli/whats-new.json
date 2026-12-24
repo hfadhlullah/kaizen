@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.94.3",
+    "highlights": [
+      {
+        "title": "The keyboard no longer hides the Home window's keys",
+        "text": "On a phone, the message box and the mic key in the Home window now sit above the keyboard, as they do in the Terminal tab."
+      }
+    ],
+    "fixes": []
+  },
+  {
     "version": "1.94.2",
     "highlights": [
       {

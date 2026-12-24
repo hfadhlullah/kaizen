@@ -249,7 +249,9 @@ export function HomeWindow() {
           s.max && "inset-2! h-auto! max-h-none! w-auto! max-w-none! resize-none",
           docked &&
             "inset-y-2! right-2! bottom-2! left-auto! h-auto! max-h-none! w-(--home-dock)! max-w-none! resize-none shadow-none",
-          "max-[640px]:inset-0! max-[640px]:z-45 max-[640px]:h-auto! max-[640px]:max-h-none! max-[640px]:min-h-0 max-[640px]:w-auto! max-[640px]:max-w-none! max-[640px]:min-w-0 max-[640px]:resize-none max-[640px]:rounded-none max-[640px]:border-0 max-[640px]:pt-[env(safe-area-inset-top)] max-[640px]:pb-[env(safe-area-inset-bottom)] max-[640px]:shadow-none",
+          // Its own fixed box, so it fits itself above the soft keyboard (lib/terminal/viewport sets these while that is up).
+          "max-[640px]:in-[.term-keyboard]:pb-0!",
+          "max-[640px]:inset-x-0! max-[640px]:top-[var(--term-viewport-top,0px)]! max-[640px]:bottom-auto! max-[640px]:z-45 max-[640px]:h-[var(--term-viewport-height,100%)]! max-[640px]:max-h-none! max-[640px]:min-h-0 max-[640px]:w-auto! max-[640px]:max-w-none! max-[640px]:min-w-0 max-[640px]:resize-none max-[640px]:rounded-none max-[640px]:border-0 max-[640px]:pt-[env(safe-area-inset-top)] max-[640px]:pb-[env(safe-area-inset-bottom)] max-[640px]:shadow-none",
         )}
       >
         {docked && <DockGrip win={el} />}

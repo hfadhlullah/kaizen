@@ -51,7 +51,7 @@ The phone Terminal menu opens the terminal page across every project, independen
 
 ## Agent launch and phone keyboard (2026-11-08)
 
-The composer now has an icon-only Raw keyboard button where Send was; the phone Enter key submits composer text. Raw input focuses xterm directly. `web/lib/terminal/viewport.ts` fits the phone app to `visualViewport.height` and aligns it to `visualViewport.offsetTop` while the terminal or composer is focused and the keyboard reduces the visible area; it ignores pinch zoom and cleans up listeners when the last terminal unmounts. Actual iOS keyboard behavior still needs device verification.
+The composer now has an icon-only Raw keyboard button where Send was; the phone Enter key submits composer text. Raw input focuses xterm directly. `web/lib/terminal/viewport.ts` fits the phone app to `visualViewport.height` and aligns it to `visualViewport.offsetTop` while the terminal or composer is focused and the keyboard reduces the visible area; the Home window is a fixed box of its own on a phone, so it takes the same height and top from `--term-viewport-*`; it ignores pinch zoom and cleans up listeners when the last terminal unmounts. Actual iOS keyboard behavior still needs device verification.
 
 ## Persistent Tasks (2026-11-08)
 
