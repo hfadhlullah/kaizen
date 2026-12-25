@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.94.4",
+    "highlights": [
+      {
+        "title": "No more blank terminal behind the phone's keyboard",
+        "text": "On a phone, a terminal could go blank under its tabs while the keyboard was up, until you turned the phone. It now corrects itself."
+      }
+    ],
+    "fixes": []
+  },
+  {
     "version": "1.94.3",
     "highlights": [
       {
