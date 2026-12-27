@@ -1,0 +1,2 @@
+# Hand-compacted legacy stylesheets, one rule block per line: left as written until the React rewrite retires them.
+web/ui/legacy

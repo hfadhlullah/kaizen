@@ -81,7 +81,12 @@ test("a pane dropped between tabs gets a tab of its own at that spot", () => {
   const front = moveItem(screens, "b", null, undefined, () => "n", "s2")!;
   expect(front.screens.map((s) => s.id)).toEqual(["s1", "n", "s2", "s3"]);
   expect(front.on).toBe("n");
-  expect(moveItem(screens, "b", null, undefined, () => "n", "s1")!.screens.map((s) => s.id)).toEqual(["n", "s1", "s2", "s3"]);
+  expect(moveItem(screens, "b", null, undefined, () => "n", "s1")!.screens.map((s) => s.id)).toEqual([
+    "n",
+    "s1",
+    "s2",
+    "s3",
+  ]);
   expect(moveItem(screens, "b", null, undefined, () => "n")!.screens.map((s) => s.id)).toEqual(["s1", "s2", "s3", "n"]); // no neighbour: the end
   // Dragging a tab onto the edge next to itself (its own tab, or the one after) leaves it where it was, never at the end.
   expect(moveItem(screens, "c", null, undefined, () => "n", "s2")!.screens.map((s) => s.id)).toEqual(["s1", "n", "s3"]);

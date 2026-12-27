@@ -27,7 +27,9 @@ export function near(a: string, b: string): boolean {
 }
 
 // Whether `w` is in the text: as typed, or (from 4 letters) one typo away from a word of it.
-const has = (text: string, w: string) => text.includes(w) || (w.length >= 4 && text.split(/[^\p{L}\p{N}]+/u).some((t) => near(w, t.slice(0, w.length)) || near(w, t)));
+const has = (text: string, w: string) =>
+  text.includes(w) ||
+  (w.length >= 4 && text.split(/[^\p{L}\p{N}]+/u).some((t) => near(w, t.slice(0, w.length)) || near(w, t)));
 
 // Every word of the query in the item (a typo allowed in the longer words). Ranked: the title is the query, starts with it, has a
 // word that starts with it, holds it, else the rest; then what waits on you, then recency.
@@ -37,7 +39,15 @@ export function match(list: Item[], q: string): Item[] {
   const lq = q.trim().toLowerCase();
   const score = (i: Item) => {
     const t = i.title.toLowerCase();
-    return t === lq ? 0 : t.startsWith(lq) ? 1 : t.split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(lq)) ? 2 : t.includes(lq) ? 3 : 4;
+    return t === lq
+      ? 0
+      : t.startsWith(lq)
+        ? 1
+        : t.split(/[^\p{L}\p{N}]+/u).some((x) => x.startsWith(lq))
+          ? 2
+          : t.includes(lq)
+            ? 3
+            : 4;
   };
   return list
     .filter((i) => {

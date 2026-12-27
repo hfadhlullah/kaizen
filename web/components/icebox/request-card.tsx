@@ -55,7 +55,10 @@ export function RequestCard({ item, ctx }: { item: IceItem; ctx: RowCtx }) {
                 onError={(e) => (e.currentTarget.hidden = true)}
                 className="absolute inset-0 h-full w-full object-cover"
               />
-              <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" />
+              <span
+                aria-hidden
+                className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent"
+              />
             </>
           )}
           <b className="relative break-words text-base leading-[1.35] group-hover/lk:underline">{lk.title || site}</b>

@@ -12,13 +12,38 @@ import type { Tab } from "./ws-derive.ts";
 import { dirtyPaths, nextEditorId, type Root } from "@lib/editor";
 import { forgetPane, listOf, loadDir, noteUsed, openIn, paneOf, useEditor } from "./editor-store.ts";
 import { addShell, cx, edit, getWs, saved, screens, setElsewhere, setWs } from "./ws-store.ts";
-import { boxesOf, detach, focusItem, focusPane, keepUrl, moveInLayout, nearestPane, patch, placeItems, rects, requestBrowse, selectScreen, setFlip, setPanel, getPanel, setRunView, setTarget, showItem, useLayout } from "./index.ts";
+import {
+  boxesOf,
+  detach,
+  focusItem,
+  focusPane,
+  keepUrl,
+  moveInLayout,
+  nearestPane,
+  patch,
+  placeItems,
+  rects,
+  requestBrowse,
+  selectScreen,
+  setFlip,
+  setPanel,
+  getPanel,
+  setRunView,
+  setTarget,
+  showItem,
+  useLayout,
+} from "./index.ts";
 
 export const byKey = (k: string) => getServer().state.cards.find((x) => key(x) === k);
 
 // Moves an item out of its tab into another one (split beside a pane there, or next to its
 // focused pane), or into a tab of its own (to = null). Terminals keep running and frames stay loaded.
-export function moveItem(id: string, to: string | null, at?: { pane: string; dir: "cols" | "rows"; before: boolean }, beforeScreen?: string) {
+export function moveItem(
+  id: string,
+  to: string | null,
+  at?: { pane: string; dir: "cols" | "rows"; before: boolean },
+  beforeScreen?: string,
+) {
   if (moveInLayout(cx().k, id, to, at, beforeScreen)) draw();
 }
 export function addTab(t: Tab) {
@@ -40,14 +65,20 @@ export function browseInWorkspace(href: string): boolean {
 }
 // Automatic opens (a run's Preview, `kaizen preview`) bring a tab forward only when it is not open yet;
 // an open one just navigates, so the user can leave it.
-export const autoTab = (t: Tab) => { if (!saved().tabs.some((x) => x.id === t.id)) addTab(t); };
+export const autoTab = (t: Tab) => {
+  if (!saved().tabs.some((x) => x.id === t.id)) addTab(t);
+};
 // After an item is added: place it (which uses the split target) and show the screen holding it.
 export function show(id: string) {
-  placeItems(cx().k, tabs().map((t) => t.id));
+  placeItems(
+    cx().k,
+    tabs().map((t) => t.id),
+  );
   showItem(cx().k, id);
   draw();
 }
-export const openNoteTab = (name: string) => addTab({ id: "note:" + name, kind: "note", title: name.slice(name.lastIndexOf("/") + 1), note: name });
+export const openNoteTab = (name: string) =>
+  addTab({ id: "note:" + name, kind: "note", title: name.slice(name.lastIndexOf("/") + 1), note: name });
 export const openPreview = () => {
   addTab({ id: "preview", kind: "preview", title: "Preview" });
   if (isPhone()) setFlip(false); // Preview is a centre tab: the sheet would sit over it
@@ -57,7 +88,11 @@ export const openPreview = () => {
 // another terminal the server says so (409 live) and a tab explains; with no session, a shell.
 export async function openAgent(c, again = false, focus = true) {
   const k = key(c);
-  const r = await fetch("/shell", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dir: c.state, ws: cx().ws, run: k, resume: true }) }).catch(() => null);
+  const r = await fetch("/shell", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ dir: c.state, ws: cx().ws, run: k, resume: true }),
+  }).catch(() => null);
   if (r?.ok) {
     setElsewhere(k, false);
     const sh = await r.json();
@@ -77,7 +112,11 @@ export async function openAgent(c, again = false, focus = true) {
 
 // `yolo` only when the + menu's switch was flipped; otherwise the server applies that agent's saved setting.
 export async function newPty(agent?: string, yolo?: boolean) {
-  const r = await fetch("/shell", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dir: cx().dir, ws: cx().ws, run: cx().k, ...(agent ? { agent, yolo } : {}) }) });
+  const r = await fetch("/shell", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ dir: cx().dir, ws: cx().ws, run: cx().k, ...(agent ? { agent, yolo } : {}) }),
+  });
   if (r.status === 501) {
     setWs({ noPty: true });
     return draw();
@@ -111,10 +150,16 @@ export async function previewApp() {
     }
   };
   // The newest run here names the page to open (its ## Preview), when it has one.
-  const card = getServer().state.cards.filter((x) => x.state === c.dir && wsOfCard(x) === c.ws && x.id).sort((a, b) => String(b.id).localeCompare(String(a.id)))[0];
+  const card = getServer()
+    .state.cards.filter((x) => x.state === c.dir && wsOfCard(x) === c.ws && x.id)
+    .sort((a, b) => String(b.id).localeCompare(String(a.id)))[0];
   let pv = "";
   try {
-    if (card) pv = preview((await (await fetch(`/run/${encodeURIComponent(card.id)}?dir=${encodeURIComponent(c.dir)}`)).json()).impl) ?? "";
+    if (card)
+      pv =
+        preview(
+          (await (await fetch(`/run/${encodeURIComponent(card.id)}?dir=${encodeURIComponent(c.dir)}`)).json()).impl,
+        ) ?? "";
   } catch {}
   const openAt = (u: string) => {
     keepUrl(c.k, u);
@@ -127,7 +172,11 @@ export async function previewApp() {
   const now = await ports();
   if (now.length) return openAt(devUrl(pv, now)!);
   const u = devUrl(pv, []);
-  const r = await fetch("/shell", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dir: c.dir, ws: c.ws, run: c.k, dev: true }) }).catch(() => null);
+  const r = await fetch("/shell", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ dir: c.dir, ws: c.ws, run: c.k, dev: true }),
+  }).catch(() => null);
   if (!r?.ok) {
     let why = "";
     try {
@@ -168,7 +217,11 @@ export async function previewApp() {
 // "Stop server" on the toast: the board stops what listens on that port (a process of this user, never the board itself).
 async function stopServer(port: number) {
   try {
-    const r = await fetch("/port/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ port }) });
+    const r = await fetch("/port/stop", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ port }),
+    });
     if (r.ok) return toast(`Stopped localhost:${port}`);
     toast(`Could not stop localhost:${port}: ${((await r.json()) as { error?: string }).error ?? "unknown error"}`);
   } catch {
@@ -188,16 +241,22 @@ async function portConflict(key: string): Promise<Conflict | null> {
 // "Port 3000 is already in use": who holds it, and the choice to stop it. True when it was stopped (the caller starts again).
 async function askStopPort(cf: Conflict): Promise<boolean> {
   const who = cf.holders.map((h) => `${h.name || "a process"} (pid ${h.pid})${h.cwd ? ` in ${h.cwd}` : ""}`).join(", ");
-  if (cf.board) return toast(`Port ${cf.port} is this board's own: the app needs another port.`), false;
+  if (cf.board) return (toast(`Port ${cf.port} is this board's own: the app needs another port.`), false);
   const yes = await ask({
     title: `Port ${cf.port} is already in use`,
-    description: who ? `${who} is using it. Stop it so the app can start on this port?` : "Something is using it. Stop it so the app can start on this port?",
+    description: who
+      ? `${who} is using it. Stop it so the app can start on this port?`
+      : "Something is using it. Stop it so the app can start on this port?",
     confirmLabel: "Stop it and run the app",
     danger: true,
   });
   if (!yes) return false;
   try {
-    const r = await fetch("/port/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ port: cf.port }) });
+    const r = await fetch("/port/stop", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ port: cf.port }),
+    });
     if (r.ok) return true;
     toast(`Could not stop it: ${((await r.json()) as { error?: string }).error ?? "unknown error"}`);
   } catch {
@@ -216,16 +275,24 @@ export async function closeTab(id: string) {
     // Closing the tab ends the agent, so the sidebar stops listing it; one mid-turn asks first.
     const k = id.slice(6),
       a = getServer().state.agents?.find((x) => x.key === k);
-    if (a?.busy && !(await ask({ title: "This agent is still working. End it?", confirmLabel: "End", danger: true }))) return;
+    if (a?.busy && !(await ask({ title: "This agent is still working. End it?", confirmLabel: "End", danger: true })))
+      return;
     patch(wk, (s) => ({ ...s, hidden: [...s.hidden, id], hb: { ...s.hb, [id]: a?.born ?? 0 } }));
     await post("/pty/exit", { key: k });
     load(true);
-  }
-  else if (id.startsWith("wait:")) setElsewhere(id.slice(5), false);
+  } else if (id.startsWith("wait:")) setElsewhere(id.slice(5), false);
   else if (isEditor(id)) {
     // Unsaved files are lost with the tab: ask first.
     const dirty = dirtyPaths(paneOf(wk, id));
-    if (dirty.length && !(await ask({ title: `Close the editor and lose changes to ${dirty.length === 1 ? dirty[0] : dirty.length + " files"}?`, confirmLabel: "Close and discard", danger: true }))) return;
+    if (
+      dirty.length &&
+      !(await ask({
+        title: `Close the editor and lose changes to ${dirty.length === 1 ? dirty[0] : dirty.length + " files"}?`,
+        confirmLabel: "Close and discard",
+        danger: true,
+      }))
+    )
+      return;
     forgetPane(wk, id);
     patch(wk, (s) => ({ ...s, tabs: s.tabs.filter((t) => t.id !== id) }));
   } else patch(wk, (s) => ({ ...s, tabs: s.tabs.filter((t) => t.id !== id) }));
@@ -262,7 +329,9 @@ export function openFileInEditor(path: string) {
     root = listOf(k).root,
     editors = s.tabs.filter((t) => t.kind === "editor"),
     focus = s.screens.find((x) => x.id === s.on)?.focus,
-    pick = [focus, useEditor.getState().last[k], ...editors.map((t) => t.id)].find((id) => id && editors.some((t) => t.id === id) && paneOf(k, id).root === root),
+    pick = [focus, useEditor.getState().last[k], ...editors.map((t) => t.id)].find(
+      (id) => id && editors.some((t) => t.id === id) && paneOf(k, id).root === root,
+    ),
     id = pick ?? addNewEditor(root);
   openIn(k, id, path);
   noteUsed(k, id);
@@ -311,7 +380,16 @@ const setPane = (id: string) => {
   draw();
   focusPane(id);
 };
-export const DIRS = { ArrowLeft: "l", h: "l", ArrowRight: "r", l: "r", ArrowUp: "u", k: "u", ArrowDown: "d", j: "d" } as const;
+export const DIRS = {
+  ArrowLeft: "l",
+  h: "l",
+  ArrowRight: "r",
+  l: "r",
+  ArrowUp: "u",
+  k: "u",
+  ArrowDown: "d",
+  j: "d",
+} as const;
 export function paneKey(k: string) {
   if (k === "?") {
     (document.activeElement as HTMLElement)?.blur(); // Escape closes it only from outside the terminal
@@ -337,7 +415,14 @@ export function paneKey(k: string) {
     else if (DIRS[k] === "r") host.open.homeFocus(); // past the last pane: the Home window docked beside it
     return;
   }
-  const i = k === "n" ? (at + 1) % scs.length : k === "p" ? (at - 1 + scs.length) % scs.length : /^[1-9]$/.test(k) ? +k - 1 : -1;
+  const i =
+    k === "n"
+      ? (at + 1) % scs.length
+      : k === "p"
+        ? (at - 1 + scs.length) % scs.length
+        : /^[1-9]$/.test(k)
+          ? +k - 1
+          : -1;
   const to = scs[i];
   if (!to) return;
   selectScreen(cx().k, to.id);

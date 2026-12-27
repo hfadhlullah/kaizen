@@ -22,7 +22,10 @@ export function fontSet(n: number) {
 }
 
 // The size a key leads to, or null when the key is not a font key.
-export function fontStep(size: number, e: { code: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean }): number | null {
+export function fontStep(
+  size: number,
+  e: { code: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean },
+): number | null {
   if (e.altKey || !(e.ctrlKey || e.metaKey)) return null;
   if (e.code === "Equal") return Math.min(FONT_MAX, size + 1);
   if (e.code === "Minus") return Math.max(FONT_MIN, size - 1);

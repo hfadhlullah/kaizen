@@ -146,7 +146,16 @@ export function linkImage(l: { url: string; image?: string }): string {
 }
 // What the search box looks in: the words, notes, link, tags, collection and project, lowercased.
 export const searchText = (it: IceItem) =>
-  [it.text, it.notes, it.link?.url, it.link?.title, it.link?.summary, ...(it.tags ?? []).map((t) => "#" + t), it.board, it.project]
+  [
+    it.text,
+    it.notes,
+    it.link?.url,
+    it.link?.title,
+    it.link?.summary,
+    ...(it.tags ?? []).map((t) => "#" + t),
+    it.board,
+    it.project,
+  ]
     .filter(Boolean)
     .join("\n")
     .toLowerCase();

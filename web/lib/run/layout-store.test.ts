@@ -31,7 +31,13 @@ test("clean drops the run tabs and hidden run keys, and a broken screen list", (
 });
 
 test("one broken entry in the saved layouts is dropped alone", () => {
-  const all = readSaved(JSON.stringify({ a: null, b: { tabs: [null, { id: "l", kind: "local", title: "B" }], hidden: [3, "x"], screens: [], on: null }, c: "junk" }));
+  const all = readSaved(
+    JSON.stringify({
+      a: null,
+      b: { tabs: [null, { id: "l", kind: "local", title: "B" }], hidden: [3, "x"], screens: [], on: null },
+      c: "junk",
+    }),
+  );
   expect(Object.keys(all)).toEqual(["b"]);
   expect(all.b!.tabs.map((t) => t.id)).toEqual(["l"]);
   expect(all.b!.hidden).toEqual(["x"]);

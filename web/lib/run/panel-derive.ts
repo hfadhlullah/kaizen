@@ -34,7 +34,11 @@ export const titleOf = (c: any) => (c.kind === "idea" ? brief(c.text).head : rea
 export const tipOf = (c: any) => (c.kind === "idea" ? "" : c.id || "");
 // The tab a card opens on when nothing asked for one: its column's.
 export const defaultTab = (c: any) =>
-  c.stage === "explore" ? "explore" : c.status === "abandoned" ? "plan" : ({ 1: "plan", 2: "backlog", 3: "review", 4: "preview" } as Record<number, string>)[c.column] || "request";
+  c.stage === "explore"
+    ? "explore"
+    : c.status === "abandoned"
+      ? "plan"
+      : ({ 1: "plan", 2: "backlog", 3: "review", 4: "preview" } as Record<number, string>)[c.column] || "request";
 
 // The header's Plan > Build > Review > Done bar: steps before the card's column are done, its own is ringed in the run's
 // status colour (waiting amber, stalled red), the rest wait.
@@ -48,7 +52,9 @@ const state = (runDoc: any) => {
 };
 const names = (c: any, runDoc: any) => {
   const st = state(runDoc);
-  return c.stage === "explore" || st.explore_status === "completed" || st.explore_status === "active" ? ["Explore", ...STEPS] : STEPS;
+  return c.stage === "explore" || st.explore_status === "completed" || st.explore_status === "active"
+    ? ["Explore", ...STEPS]
+    : STEPS;
 };
 const tip = (c: any) => cap(WORD[c.status] || c.status) + (c.awaiting ? `: ${need(c.awaiting)}` : "");
 export function stepsHead(c: any, runDoc: any): Head {
@@ -63,11 +69,20 @@ function metaHead(c: any, runDoc: any): Head {
   const st = state(runDoc),
     ns = names(c, runDoc),
     offset = ns.length - 4,
-    at = c.status === "done" ? ns.length - 1 : c.stage === "explore" ? 0 : Math.min(3, Math.max(0, (c.column || 1) - 1)) + offset;
+    at =
+      c.status === "done"
+        ? ns.length - 1
+        : c.stage === "explore"
+          ? 0
+          : Math.min(3, Math.max(0, (c.column || 1) - 1)) + offset;
   return {
     kind: "meta",
     id: c.id,
-    proj: String(c.where || "").split(/[\\/]/).filter(Boolean).pop() || "",
+    proj:
+      String(c.where || "")
+        .split(/[\\/]/)
+        .filter(Boolean)
+        .pop() || "",
     runner: [st.runner, st.agent, st.mode].filter(Boolean).join(", "),
     word: ns[at] + (c.status === "waiting" ? ", needs you" : c.status === "stalled" ? ", stalled" : ""),
     w: c.status === "done" ? 100 : ((at + 0.5) / ns.length) * 100,
@@ -78,7 +93,9 @@ function metaHead(c: any, runDoc: any): Head {
 
 // A task's panel: its header and decision footer; the body is its terminal or its notes (use-panel-run.ts).
 export const taskPanel = (c: Card) => ({
-  head: (c.status === "starting" && !c.archived ? stepsHead(c, null) : { kind: "task", where: c.where.split(/[\\/]/).pop() || c.where }) as Head,
+  head: (c.status === "starting" && !c.archived
+    ? stepsHead(c, null)
+    : { kind: "task", where: c.where.split(/[\\/]/).pop() || c.where }) as Head,
   footer: { card: c, plan: "", sourceControl: false },
 });
 
@@ -109,7 +126,13 @@ export function deriveRun(i: RunIn): RunDraw {
   // The board's own status mark, then what it waits on: chips, not a dotted line.
   const head: Head =
     c.status === "abandoned"
-      ? { kind: "chips", mark: ICON[c.status] || "idea", label: cap(WORD[c.status] || c.status), awaiting: c.awaiting ? cap(need(c.awaiting)) : undefined, parent: c.parent }
+      ? {
+          kind: "chips",
+          mark: ICON[c.status] || "idea",
+          label: cap(WORD[c.status] || c.status),
+          awaiting: c.awaiting ? cap(need(c.awaiting)) : undefined,
+          parent: c.parent,
+        }
       : i.wide
         ? metaHead(c, d)
         : stepsHead(c, d);
@@ -118,17 +141,28 @@ export function deriveRun(i: RunIn): RunDraw {
     (t) =>
       t[1] === "request" ||
       t[1] === "notes" ||
-      (t[1] === "git" ? i.git.shown : t[1] === "preview" ? preview(d.impl) : d[t[1]] || (t[1] === "backlog" && c.column === 2 && d.progress)),
+      (t[1] === "git"
+        ? i.git.shown
+        : t[1] === "preview"
+          ? preview(d.impl)
+          : d[t[1]] || (t[1] === "backlog" && c.column === 2 && d.progress)),
   );
   let k = i.wantTab;
   if (i.view === "run" && k === "preview") k = "review";
   // A tab not written yet falls back to the latest one that is.
-  if (!tabs.some((t) => t[1] === k)) k = [...tabs].reverse().find((t) => t[1] !== "notes" && t[1] !== "git" && !(i.view === "run" && t[1] === "preview"))![1];
+  if (!tabs.some((t) => t[1] === k))
+    k = [...tabs]
+      .reverse()
+      .find((t) => t[1] !== "notes" && t[1] !== "git" && !(i.view === "run" && t[1] === "preview"))![1];
   const doc = k === "preview" ? preview(d.impl) && attach(preview(d.impl), c) : d[k];
   const needle = i.hit && i.hit.k === i.key(c) ? hitNeedle(d, i.hit) : null;
   const fs: Finding[] = d.findings || [];
   const fix =
-    k === "review" && !c.healed && !c.archived && fs.some((f) => !f.done) && (c.status === "done" || c.awaiting === "findings" || c.awaiting === "approvals.review")
+    k === "review" &&
+    !c.healed &&
+    !c.archived &&
+    fs.some((f) => !f.done) &&
+    (c.status === "done" || c.awaiting === "findings" || c.awaiting === "approvals.review")
       ? { card: c, findings: fs }
       : null;
   return {
@@ -139,8 +173,24 @@ export function deriveRun(i: RunIn): RunDraw {
     doc:
       k === "notes" || k === "git"
         ? null
-        : { k, id: c.id, text: doc || null, progress: k === "backlog" && c.column === 2 ? d.progress || null : null, activity: k === "backlog" && c.column === 2 && Array.isArray(d.activity) ? d.activity : [], needle: needle && !i.refresh ? needle : null, mark: 0 },
-    notes: k === "notes" ? { card: c, src: doc, ro: !!c.archived || c.status === "done" || c.status === "abandoned", linked: d.linkedFrom } : null,
+        : {
+            k,
+            id: c.id,
+            text: doc || null,
+            progress: k === "backlog" && c.column === 2 ? d.progress || null : null,
+            activity: k === "backlog" && c.column === 2 && Array.isArray(d.activity) ? d.activity : [],
+            needle: needle && !i.refresh ? needle : null,
+            mark: 0,
+          },
+    notes:
+      k === "notes"
+        ? {
+            card: c,
+            src: doc,
+            ro: !!c.archived || c.status === "done" || c.status === "abandoned",
+            linked: d.linkedFrom,
+          }
+        : null,
     fix,
     footer: { card: c, plan: d.plan, sourceControl: k !== "git" && i.git.pending },
     needle,

@@ -9,7 +9,9 @@ import { setGit } from "./git-store.ts";
 // Commits only after the final approval, and only on a finished run. `d` is the run's /run reply.
 export const gitShownIn = (c, d) => {
   const g = d && d.git;
-  return !!(g && g.repo) && !c.archived && c.accept !== "needs" && (c.status === "done" || c.awaiting === "approvals.review");
+  return (
+    !!(g && g.repo) && !c.archived && c.accept !== "needs" && (c.status === "done" || c.awaiting === "approvals.review")
+  );
 };
 // Something is left to do: the footer points at the tab.
 export const gitPendingIn = (c, d) => {
@@ -32,12 +34,14 @@ export function gitTab(c) {
   const impl = getPanel().runDoc.impl;
   // The panel body shows the tab; the tab's own store holds what is typed in it.
   setPanel({ body: "git" });
-  setGit({ snap: {
-    card: c,
-    git: getPanel().runDoc.git,
-    branch: getPanel().runDoc.branch,
-    msg: commitMsg(impl) || c.title || c.text || "",
-    title: (commitMsg(impl) || c.title || "").split("\n")[0],
-  } });
+  setGit({
+    snap: {
+      card: c,
+      git: getPanel().runDoc.git,
+      branch: getPanel().runDoc.branch,
+      msg: commitMsg(impl) || c.title || c.text || "",
+      title: (commitMsg(impl) || c.title || "").split("\n")[0],
+    },
+  });
 }
 export const gitLeave = () => setGit({ snap: null });

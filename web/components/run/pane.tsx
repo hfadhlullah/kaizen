@@ -15,7 +15,19 @@ const EDGE = {
   b: "shadow-[inset_0_-3px_0_var(--accent)]",
 };
 
-function Body({ item, wsk, ws, live, shown }: { item: RvPane; wsk: string; ws: { dir: string; ws: string } | null; live: boolean; shown: boolean }) {
+function Body({
+  item,
+  wsk,
+  ws,
+  live,
+  shown,
+}: {
+  item: RvPane;
+  wsk: string;
+  ws: { dir: string; ws: string } | null;
+  live: boolean;
+  shown: boolean;
+}) {
   switch (item.kind) {
     case "agent":
     case "shell":

@@ -52,17 +52,29 @@ const openTab = (dir: string, ws: string, id: string) => {
 const TAB_KINDS = ["local", "preview", "note", "history", "shell"];
 const browsed = (k: string) => {
   try {
-    return localStorage.getItem("kz-browse:" + k)?.replace(/^https?:\/\//, "").replace(/\/$/, "");
+    return localStorage
+      .getItem("kz-browse:" + k)
+      ?.replace(/^https?:\/\//, "")
+      .replace(/\/$/, "");
   } catch {}
 };
 // The palette's rows for the side menu's data and the chats read so far.
 // What a run or task is doing, in words beside its project (the dot alone has to be decoded).
-const STATUS: Record<string, string> = { wait: "needs you", plan: "planning", build: "building", review: "in review", stalled: "stalled", done: "done", aband: "abandoned" };
+const STATUS: Record<string, string> = {
+  wait: "needs you",
+  plan: "planning",
+  build: "building",
+  review: "in review",
+  stalled: "stalled",
+  done: "done",
+  aband: "abandoned",
+};
 export function buildRows({ cards, projects = [], agents = [] }: RailData, chats: any[]): Item[] {
   const now = Date.now();
   const cur = new URLSearchParams(location.search);
   // The workspace open now: named by the address, or the one holding the run it names.
-  const curRun = cur.get("id") && cards.find((c) => c.kind === "run" && c.state === cur.get("dir") && c.id === cur.get("id"));
+  const curRun =
+    cur.get("id") && cards.find((c) => c.kind === "run" && c.state === cur.get("dir") && c.id === cur.get("id"));
   const curWs = cur.get("ws") ?? (curRun ? wsOfCard(curRun, projects) : null);
   const out: Item[] = [];
   const saved = layouts();
@@ -83,7 +95,7 @@ export function buildRows({ cards, projects = [], agents = [] }: RailData, chats
         sub: name,
         when: at ? age(at, now) : undefined,
         hay: `${wsLabel(w)} ${name} ${w.path} workspace`,
-        at: here ? Infinity : at ?? 0,
+        at: here ? Infinity : (at ?? 0),
         ico: "ws",
         act: () => openWs(p.dir, w.path),
       });
@@ -92,13 +104,26 @@ export function buildRows({ cards, projects = [], agents = [] }: RailData, chats
       for (const t of lay?.tabs ?? []) {
         if (!TAB_KINDS.includes(t.kind) || lay.hidden?.includes(t.id)) continue;
         const title = (t.kind === "local" && browsed(k)) || t.title;
-        out.push({ group: "Tabs", title, sub: `${wsLabel(w)} · ${name}`, hay: `${title} ${t.title} ${t.kind} ${t.note ?? ""} ${wsLabel(w)} ${name} tab`, ico: "tab", act: () => openTab(p.dir, w.path, t.id) });
+        out.push({
+          group: "Tabs",
+          title,
+          sub: `${wsLabel(w)} · ${name}`,
+          hay: `${title} ${t.title} ${t.kind} ${t.note ?? ""} ${wsLabel(w)} ${name} tab`,
+          ico: "tab",
+          act: () => openTab(p.dir, w.path, t.id),
+        });
       }
     }
-    out.push({ group: "Projects", title: name, hay: `${name} ${p.dir} project`, ico: "proj", act: () => {
-      const main = p.workspaces?.find((w) => w.main) ?? p.workspaces?.[0];
-      main ? openWs(p.dir, main.path) : page("board", "/?view=board")();
-    } });
+    out.push({
+      group: "Projects",
+      title: name,
+      hay: `${name} ${p.dir} project`,
+      ico: "proj",
+      act: () => {
+        const main = p.workspaces?.find((w) => w.main) ?? p.workspaces?.[0];
+        main ? openWs(p.dir, main.path) : page("board", "/?view=board")();
+      },
+    });
   }
   // Runs and tasks, not archived.
   for (const c of cards.filter((c) => !c.archived)) {
@@ -154,7 +179,13 @@ export function buildRows({ cards, projects = [], agents = [] }: RailData, chats
   // [title, icon, what it does, keywords, a page]: each has its own icon (the sprite's name, or one the palette draws).
   const acts: [string, string, () => void, string?, true?][] = [
     ["Chat", "chat", page("home", "/"), "home", true],
-    ["Icebox", "inbox", page("sources", "/?view=icebox"), "requests sources gathered capture inbox later add note", true],
+    [
+      "Icebox",
+      "inbox",
+      page("sources", "/?view=icebox"),
+      "requests sources gathered capture inbox later add note",
+      true,
+    ],
     ["Tasks", "idea", page("tasks", "/?view=tasks"), "backlog", true],
     ["Board", "board", page("board", "/?view=board"), "kanban runs", true],
     ["Notes", "doc", () => go("/notebook"), "notebook docs", true],
@@ -166,7 +197,8 @@ export function buildRows({ cards, projects = [], agents = [] }: RailData, chats
     ["Keyboard shortcuts", "kbd", () => setHelp(true), "keys help"],
     ["Report an issue", "bug", () => open("/issue", "_blank", "noopener"), "bug feedback"],
   ];
-  for (const [title, ico, act, kw, pg] of acts) out.push({ group: "Actions", title, hay: `${title} ${kw ?? ""}`, ico, act, page: pg });
+  for (const [title, ico, act, kw, pg] of acts)
+    out.push({ group: "Actions", title, hay: `${title} ${kw ?? ""}`, ico, act, page: pg });
   return out;
 }
 

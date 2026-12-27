@@ -1,9 +1,50 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ask, cn, toast, usePhone, type EditorHandle, type MergeHandle } from "@lib/core";
-import { EMPTY_PANE, chip, editorLoad, type Cmd, fileLeaf, fileUri, isCrlf, lspUrl, pathOfUri, rootUri, shouldAskTell, useIsWorktree, type EdFile, type Root } from "@lib/editor";
 import {
-  closeIn, compareFile, doFileOp, installLsp, fetchLsp, gotoAt, loadFile, lspKey, noteUsed, openIn, paneKey, paneOf, patchIn, recheck, restartLsp, saveFile, savers, setLsp, setPref, setRoot, showFile, takeGoto, usePrefs,
-  tellAgent, tellDone, typed, useEditor, useRunView,
+  EMPTY_PANE,
+  chip,
+  editorLoad,
+  type Cmd,
+  fileLeaf,
+  fileUri,
+  isCrlf,
+  lspUrl,
+  pathOfUri,
+  rootUri,
+  shouldAskTell,
+  useIsWorktree,
+  type EdFile,
+  type Root,
+} from "@lib/editor";
+import {
+  closeIn,
+  compareFile,
+  doFileOp,
+  installLsp,
+  fetchLsp,
+  gotoAt,
+  loadFile,
+  lspKey,
+  noteUsed,
+  openIn,
+  paneKey,
+  paneOf,
+  patchIn,
+  recheck,
+  restartLsp,
+  saveFile,
+  savers,
+  setLsp,
+  setPref,
+  setRoot,
+  showFile,
+  takeGoto,
+  usePrefs,
+  tellAgent,
+  tellDone,
+  typed,
+  useEditor,
+  useRunView,
 } from "@lib/run";
 import { Button, Icon } from "@web/ui";
 import { EditorKeys } from "./editor-keys.tsx";
@@ -39,7 +80,8 @@ function FileView({ wsk, id, w, file, active }: { wsk: string; id: string; w: W;
     if (!h || !cur?.dirty) return;
     const text = h.text();
     patchIn(wsk, id, file.path, { draft: text }); // a clash shows this as "Yours"
-    if ((await saveFile(wsk, id, w, file.path, text)) === "conflict") toast("This file changed on disk. Compare the two versions.");
+    if ((await saveFile(wsk, id, w, file.path, text)) === "conflict")
+      toast("This file changed on disk. Compare the two versions.");
   };
   const saveRef = useRef(save);
   saveRef.current = save;
@@ -83,8 +125,10 @@ function FileView({ wsk, id, w, file, active }: { wsk: string; id: string; w: W;
           onChange: () => {
             typed(wsk, id);
             // Unsaved means different from what was saved: typing a letter and deleting it again is clean.
-            const c = now(), same = !!c && !!eng.current && eng.current.text() === c.text;
-            if (c && c.dirty === same) patchIn(wsk, id, file.path, same ? { dirty: false, draft: undefined } : { dirty: true });
+            const c = now(),
+              same = !!c && !!eng.current && eng.current.text() === c.text;
+            if (c && c.dirty === same)
+              patchIn(wsk, id, file.path, same ? { dirty: false, draft: undefined } : { dirty: true });
           },
           onSave: () => void saveRef.current(),
           vim: usePrefs.getState().vim,
@@ -134,7 +178,12 @@ function FileView({ wsk, id, w, file, active }: { wsk: string; id: string; w: W;
     editorLoad().then(
       (ed) => {
         if (gone) return;
-        mv.current = ed.merge(mergeHost.current!, { mine: file.draft ?? file.text, theirs: conflict.theirs!, name: file.path, crlf: file.crlf });
+        mv.current = ed.merge(mergeHost.current!, {
+          mine: file.draft ?? file.text,
+          theirs: conflict.theirs!,
+          name: file.path,
+          crlf: file.crlf,
+        });
       },
       () => setFailed(true),
     );
@@ -151,8 +200,17 @@ function FileView({ wsk, id, w, file, active }: { wsk: string; id: string; w: W;
     await saveFile(wsk, id, w, file.path, text, conflict!.hash);
   };
   const takeTheirs = () =>
-    patchIn(wsk, id, file.path, { text: conflict!.theirs!, hash: conflict!.hash, crlf: isCrlf(conflict!.theirs!), dirty: false, draft: undefined, conflict: undefined, changed: false });
-  const cancel = () => patchIn(wsk, id, file.path, { draft: mv.current?.mine() ?? file.draft, conflict: undefined, changed: true });
+    patchIn(wsk, id, file.path, {
+      text: conflict!.theirs!,
+      hash: conflict!.hash,
+      crlf: isCrlf(conflict!.theirs!),
+      dirty: false,
+      draft: undefined,
+      conflict: undefined,
+      changed: false,
+    });
+  const cancel = () =>
+    patchIn(wsk, id, file.path, { draft: mv.current?.mine() ?? file.draft, conflict: undefined, changed: true });
 
   return (
     <div className={cn("absolute inset-0 flex flex-col", !active && "hidden")}>
@@ -162,7 +220,10 @@ function FileView({ wsk, id, w, file, active }: { wsk: string; id: string; w: W;
       {file.changed && !conflict && (
         <div className={bar}>
           <span className="min-w-0 flex-1 truncate">This file changed on disk since you opened it.</span>
-          <Button size="sm" onClick={() => void compareFile(wsk, id, w, file.path, eng.current?.text() ?? file.draft ?? file.text)}>
+          <Button
+            size="sm"
+            onClick={() => void compareFile(wsk, id, w, file.path, eng.current?.text() ?? file.draft ?? file.text)}
+          >
             Compare
           </Button>
         </div>
@@ -191,7 +252,10 @@ function FileView({ wsk, id, w, file, active }: { wsk: string; id: string; w: W;
           <span className="border-l border-border px-3 py-1">Yours</span>
         </div>
       )}
-      <div ref={mergeHost} className={cn("min-h-0 flex-1 overflow-auto", !(conflict && conflict.theirs !== null) && "hidden")} />
+      <div
+        ref={mergeHost}
+        className={cn("min-h-0 flex-1 overflow-auto", !(conflict && conflict.theirs !== null) && "hidden")}
+      />
       <div ref={host} className={cn("min-h-0 flex-1", (!!conflict || file.status !== "ready") && "hidden")} />
     </div>
   );
@@ -199,9 +263,22 @@ function FileView({ wsk, id, w, file, active }: { wsk: string; id: string; w: W;
 
 // The Editor pane: tabs for the open files, the folder switch (project or this workspace's worktree) and Save, then the
 // shown file. It opens every text file of the folder; the server refuses binary, non-UTF-8 and over-2-MB files.
-const tool = "grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground";
+const tool =
+  "grid size-6 shrink-0 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground";
 
-export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: string; ws: W | null; live: boolean; shown: boolean }) {
+export function EditorPane({
+  id,
+  wsk,
+  ws,
+  live,
+  shown,
+}: {
+  id: string;
+  wsk: string;
+  ws: W | null;
+  live: boolean;
+  shown: boolean;
+}) {
   const k = paneKey(wsk, id);
   useLayoutEffect(() => void paneOf(wsk, id), [wsk, id]);
   const pane = useEditor((s) => s.panes[k]) ?? EMPTY_PANE,
@@ -238,22 +315,49 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
   }, [dirty]);
 
   const close = async (f: EdFile) => {
-    if (f.dirty && !(await ask({ title: `Discard changes to ${fileLeaf(f.path)}?`, description: "It has changes you have not saved.", confirmLabel: "Discard", danger: true }))) return;
+    if (
+      f.dirty &&
+      !(await ask({
+        title: `Discard changes to ${fileLeaf(f.path)}?`,
+        description: "It has changes you have not saved.",
+        confirmLabel: "Discard",
+        danger: true,
+      }))
+    )
+      return;
     closeIn(wsk, id, f.path);
   };
   const pickRoot = async (root: Root) => {
-    if (dirty && !(await ask({ title: "Switch folder and close these files?", description: "Some files have changes you have not saved.", confirmLabel: "Switch and discard", danger: true }))) return;
+    if (
+      dirty &&
+      !(await ask({
+        title: "Switch folder and close these files?",
+        description: "Some files have changes you have not saved.",
+        confirmLabel: "Switch and discard",
+        danger: true,
+      }))
+    )
+      return;
     setRoot(wsk, id, root);
   };
   const saveActive = () => active && savers.get(k + "|" + active.path)?.();
   const lf = useEditor((s) => (active ? s.lsp[lspKey(wsk, id, pane.root, active.path)] : undefined)),
     status = chip(lf?.info ?? null, lf?.state ?? null),
     canFormat = !!lf?.info?.found && lf.state === "ready";
-  const installing = useEditor((s) => !!lf?.info && !!s.installing[paneKey(wsk, id) + "|" + pane.root + "|" + lf.info.id]);
+  const installing = useEditor(
+    (s) => !!lf?.info && !!s.installing[paneKey(wsk, id) + "|" + pane.root + "|" + lf.info.id],
+  );
   const installNow = async () => {
     if (!w || !lf?.info) return;
     const info = lf.info;
-    if (!(await ask({ title: `Install the ${info.name} language server?`, description: `Kaizen will run this on your computer:\n${info.install}`, confirmLabel: "Install" }))) return;
+    if (
+      !(await ask({
+        title: `Install the ${info.name} language server?`,
+        description: `Kaizen will run this on your computer:\n${info.install}`,
+        confirmLabel: "Install",
+      }))
+    )
+      return;
     void installLsp(wsk, id, w, pane.root, info.id);
   };
   const [box, setBox] = useState({ open: false, seed: "" }),
@@ -261,7 +365,7 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
     vim = usePrefs((s) => s.vim),
     minimap = usePrefs((s) => s.minimap),
     phone = usePhone(),
-    engine = () => (active ? engines.get(k + "|" + active.path)?.() ?? null : null);
+    engine = () => (active ? (engines.get(k + "|" + active.path)?.() ?? null) : null);
   // Ctrl/Cmd+P files, +Shift+P commands, +G a line, +Shift+F the project: caught before the view sees them (the browser would print).
   const onKeys = (e: React.KeyboardEvent) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
@@ -276,21 +380,63 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
     }
   };
   const commands: Cmd[] = [
-    { id: "save", title: "Save", hint: "Ctrl+S", when: !!active?.dirty && !active.conflict, run: () => void saveActive() },
-    { id: "format", title: "Format file", hint: "Shift+Alt+F", when: canFormat, run: () => !engine()?.format() && toast("The server did not format this file") },
+    {
+      id: "save",
+      title: "Save",
+      hint: "Ctrl+S",
+      when: !!active?.dirty && !active.conflict,
+      run: () => void saveActive(),
+    },
+    {
+      id: "format",
+      title: "Format file",
+      hint: "Shift+Alt+F",
+      when: canFormat,
+      run: () => !engine()?.format() && toast("The server did not format this file"),
+    },
     { id: "line", title: "Go to line…", hint: "Ctrl+G", when: !!active, run: () => setBox({ open: true, seed: ":" }) },
     { id: "findfile", title: "Find in file", hint: "Ctrl+F", when: !!active, run: () => engine()?.find() },
     { id: "find", title: "Search in project", hint: "Ctrl+Shift+F", run: () => setSearch({ open: true, seed: "" }) },
-    { id: "reload", title: "Reload from disk", when: !!active && !active.dirty, run: () => w && void recheck(wsk, id, w) },
-    { id: "close", title: "Close file", when: !!active, run: () => active && void close(active) },
-    { id: "new", title: "New file…", hint: "+", run: () => setBox({ open: true, seed: "+" + (active?.path.includes("/") ? active.path.slice(0, active.path.lastIndexOf("/") + 1) : "") }) },
-    { id: "newdir", title: "New folder…", hint: "++", run: () => setBox({ open: true, seed: "++" }) },
-    { id: "rename", title: "Rename file…", hint: "=", when: !!active, run: () => active && setBox({ open: true, seed: "=" + active.path }) },
     {
-      id: "delete", title: "Delete file", when: !!active,
+      id: "reload",
+      title: "Reload from disk",
+      when: !!active && !active.dirty,
+      run: () => w && void recheck(wsk, id, w),
+    },
+    { id: "close", title: "Close file", when: !!active, run: () => active && void close(active) },
+    {
+      id: "new",
+      title: "New file…",
+      hint: "+",
+      run: () =>
+        setBox({
+          open: true,
+          seed: "+" + (active?.path.includes("/") ? active.path.slice(0, active.path.lastIndexOf("/") + 1) : ""),
+        }),
+    },
+    { id: "newdir", title: "New folder…", hint: "++", run: () => setBox({ open: true, seed: "++" }) },
+    {
+      id: "rename",
+      title: "Rename file…",
+      hint: "=",
+      when: !!active,
+      run: () => active && setBox({ open: true, seed: "=" + active.path }),
+    },
+    {
+      id: "delete",
+      title: "Delete file",
+      when: !!active,
       run: async () => {
         if (!active || !w) return;
-        if (!(await ask({ title: `Delete ${fileLeaf(active.path)}?`, description: "The file is removed from the folder. This cannot be undone here.", confirmLabel: "Delete", danger: true }))) return;
+        if (
+          !(await ask({
+            title: `Delete ${fileLeaf(active.path)}?`,
+            description: "The file is removed from the folder. This cannot be undone here.",
+            confirmLabel: "Delete",
+            danger: true,
+          }))
+        )
+          return;
         await doFileOp(wsk, w, pane.root, { op: "delete", path: active.path });
       },
     },
@@ -301,7 +447,8 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
     if (!w) return;
     const path = text.replace(/^\/+/, "");
     if (kind === "rename") {
-      if (active && (await doFileOp(wsk, w, pane.root, { op: "rename", path: active.path, to: path }))) showFile(wsk, id, path);
+      if (active && (await doFileOp(wsk, w, pane.root, { op: "rename", path: active.path, to: path })))
+        showFile(wsk, id, path);
     } else if (await doFileOp(wsk, w, pane.root, { op: kind === "newfile" ? "create" : "mkdir", path })) {
       if (kind === "newfile") openIn(wsk, id, path);
     }
@@ -317,10 +464,18 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [waiting]);
-  const ask4 = !!tell && !!agent && shouldAskTell({ saved: tell.saved, typedAt: tell.typedAt, now, agent: true, asked: tell.asked, dirty });
+  const ask4 =
+    !!tell &&
+    !!agent &&
+    shouldAskTell({ saved: tell.saved, typedAt: tell.typedAt, now, agent: true, asked: tell.asked, dirty });
 
   return (
-    <div className="edpane relative flex min-h-0 flex-1 flex-col" onPointerDown={() => noteUsed(wsk, id)} onFocus={() => noteUsed(wsk, id)} onKeyDownCapture={onKeys}>
+    <div
+      className="edpane relative flex min-h-0 flex-1 flex-col"
+      onPointerDown={() => noteUsed(wsk, id)}
+      onFocus={() => noteUsed(wsk, id)}
+      onKeyDownCapture={onKeys}
+    >
       <div className="flex h-8 shrink-0 items-stretch border-b border-border text-sm">
         <div role="tablist" className="flex min-w-0 flex-1 overflow-x-auto">
           {pane.files.map((f) => (
@@ -358,44 +513,92 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
                 if (lf.info.found) restartLsp(wsk, id, pane.root, lf.info.id);
                 else void navigator.clipboard?.writeText(lf.info.install).then(() => toast("Install command copied"));
               }}
-              className={cn("max-w-[200px] shrink-0 truncate text-xs", status.warn ? "cursor-pointer text-[var(--warn)]" : "text-muted-foreground")}
+              className={cn(
+                "max-w-[200px] shrink-0 truncate text-xs",
+                status.warn ? "cursor-pointer text-[var(--warn)]" : "text-muted-foreground",
+              )}
             >
               {status.text}
             </span>
           )}
           {lf?.info && !lf.info.found && w && (
-            <Button size="sm" variant="ghost" className="h-6" disabled={installing} title={`Runs: ${lf.info.install}`} onClick={() => void installNow()}>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6"
+              disabled={installing}
+              title={`Runs: ${lf.info.install}`}
+              onClick={() => void installNow()}
+            >
               {installing ? "Installing…" : "Install"}
             </Button>
           )}
-          <button type="button" aria-label="Find in file" title="Find in this file (Ctrl+F)" className={tool} disabled={!active} onClick={() => engine()?.find()}>
+          <button
+            type="button"
+            aria-label="Find in file"
+            title="Find in this file (Ctrl+F)"
+            className={tool}
+            disabled={!active}
+            onClick={() => engine()?.find()}
+          >
             <Icon name="search" className="size-3.5" />
           </button>
-          <button type="button" aria-label="Commands" title="Commands (Ctrl+Shift+P)" className={tool} onClick={() => setBox({ open: true, seed: ">" })}>
+          <button
+            type="button"
+            aria-label="Commands"
+            title="Commands (Ctrl+Shift+P)"
+            className={tool}
+            onClick={() => setBox({ open: true, seed: ">" })}
+          >
             <Icon name="kbd" className="size-3.5" />
           </button>
           {isWt && pane.files.length > 0 && <RootSwitch root={pane.root} onPick={(r) => void pickRoot(r)} />}
-          <Button size="sm" className="h-6" variant={active?.dirty && !active.conflict ? "primary" : "ghost"} disabled={!active?.dirty || !!active.conflict} onClick={saveActive} title="Save (Ctrl+S)">
+          <Button
+            size="sm"
+            className="h-6"
+            variant={active?.dirty && !active.conflict ? "primary" : "ghost"}
+            disabled={!active?.dirty || !!active.conflict}
+            onClick={saveActive}
+            title="Save (Ctrl+S)"
+          >
             Save
           </Button>
         </div>
       </div>
       <div className="flex min-h-0 flex-1">
-      <div className="relative min-h-0 min-w-0 flex-1">
-        {w &&
-          pane.files.map((f) => <FileView key={pane.root + "|" + f.path} wsk={wsk} id={id} w={w} file={f} active={f.path === pane.active} />)}
-        {!pane.files.length && (
-          // Nothing open yet: the folder's files right here (the side strip's Files button lists the same tree, but that strip
-          // is not there in a workspace with no run).
-          <div className="h-full overflow-auto p-4">
-            <div className="mx-auto max-w-md">
-              <p className="mb-3 text-muted-foreground">Open a file to edit it.</p>
-              <ProjectFiles />
+        <div className="relative min-h-0 min-w-0 flex-1">
+          {w &&
+            pane.files.map((f) => (
+              <FileView
+                key={pane.root + "|" + f.path}
+                wsk={wsk}
+                id={id}
+                w={w}
+                file={f}
+                active={f.path === pane.active}
+              />
+            ))}
+          {!pane.files.length && (
+            // Nothing open yet: the folder's files right here (the side strip's Files button lists the same tree, but that strip
+            // is not there in a workspace with no run).
+            <div className="h-full overflow-auto p-4">
+              <div className="mx-auto max-w-md">
+                <p className="mb-3 text-muted-foreground">Open a file to edit it.</p>
+                <ProjectFiles />
+              </div>
             </div>
-          </div>
+          )}
+        </div>
+        {search.open && w && (
+          <EditorSearch
+            wsk={wsk}
+            id={id}
+            w={w}
+            root={pane.root}
+            seed={search.seed}
+            onClose={() => setSearch({ open: false, seed: "" })}
+          />
         )}
-      </div>
-      {search.open && w && <EditorSearch wsk={wsk} id={id} w={w} root={pane.root} seed={search.seed} onClose={() => setSearch({ open: false, seed: "" })} />}
       </div>
       {phone && active && !active.conflict && <EditorKeys engine={engine} />}
       {w && (
@@ -416,7 +619,8 @@ export function EditorPane({ id, wsk, ws, live, shown }: { id: string; wsk: stri
       {ask4 && (
         <div className="absolute bottom-3 right-3 z-10 flex max-w-[320px] flex-col gap-2 rounded-md border border-border bg-card p-3 text-sm shadow-md">
           <span>
-            Tell the agent you edited {tell!.saved.length === 1 ? fileLeaf(tell!.saved[0]!) : tell!.saved.length + " files"}?
+            Tell the agent you edited{" "}
+            {tell!.saved.length === 1 ? fileLeaf(tell!.saved[0]!) : tell!.saved.length + " files"}?
           </span>
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="ghost" onClick={() => tellDone(wsk, id)}>

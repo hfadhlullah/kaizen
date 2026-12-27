@@ -18,10 +18,28 @@ const pref = (k, d) => {
 };
 export const notifyOn = () => pref("kz-notify", "on") === "on";
 export const soundPick = () => pref("kz-sound", "Bellatrix");
-const SAMPLES = ["Adara", "Alya", "Bellatrix", "Beryllium", "Cobalt", "Fluorine", "Krypton", "Palladium", "Rubidium", "Xenon"];
+const SAMPLES = [
+  "Adara",
+  "Alya",
+  "Bellatrix",
+  "Beryllium",
+  "Cobalt",
+  "Fluorine",
+  "Krypton",
+  "Palladium",
+  "Rubidium",
+  "Xenon",
+];
 export const SOUNDS = ["off", ...SAMPLES, "chime", "bell", "pop"];
 // [frequency Hz, start s, length s] per note.
-const NOTES = { chime: [[880, 0, 0.25], [1320, 0.12, 0.35]], bell: [[660, 0, 0.9]], pop: [[520, 0, 0.08]] };
+const NOTES = {
+  chime: [
+    [880, 0, 0.25],
+    [1320, 0.12, 0.35],
+  ],
+  bell: [[660, 0, 0.9]],
+  pop: [[520, 0, 0.08]],
+};
 let actx;
 export function playSound(name = soundPick()) {
   try {
@@ -51,12 +69,16 @@ export function playSound(name = soundPick()) {
   } catch (e) {}
 }
 // A browser only lets a page make sound after a press on it; the first one unlocks it.
-addEventListener("pointerdown", () => {
-  try {
-    actx = actx || new AudioContext();
-    actx.resume();
-  } catch (e) {}
-}, { once: true });
+addEventListener(
+  "pointerdown",
+  () => {
+    try {
+      actx = actx || new AudioContext();
+      actx.resume();
+    } catch (e) {}
+  },
+  { once: true },
+);
 // tag: one notification per thing, so several open board tabs replace each other's.
 export function notifyUser(body, tag?: string) {
   if (!notifyOn()) return;

@@ -1,11 +1,4 @@
-import {
-  isLive,
-  type Board,
-  type IceItem,
-  armPromote,
-  iceAct,
-  snoozeAll,
-} from "@lib/icebox";
+import { isLive, type Board, type IceItem, armPromote, iceAct, snoozeAll } from "@lib/icebox";
 import { cn } from "@lib/core";
 import { Button, Icon } from "@web/ui";
 import { BoardMenu } from "./board-menu.tsx";

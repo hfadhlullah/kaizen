@@ -8,8 +8,26 @@ import type { RvAgent } from "./run-view-store.ts";
 
 export type WsCtx = { dir: string; ws: string; k: string };
 export type WsShell = { key: string; run: string; title: string; agent?: string };
-type Ws = { ctx: WsCtx | null; card: any; shells: WsShell[]; agents: RvAgent[]; defAgent: string; noPty: boolean; elsewhere: string[]; selectTerm: string | null };
-export const useWs = create<Ws>()(() => ({ ctx: null, card: null, shells: [], agents: [], defAgent: "", noPty: false, elsewhere: [], selectTerm: null }));
+type Ws = {
+  ctx: WsCtx | null;
+  card: any;
+  shells: WsShell[];
+  agents: RvAgent[];
+  defAgent: string;
+  noPty: boolean;
+  elsewhere: string[];
+  selectTerm: string | null;
+};
+export const useWs = create<Ws>()(() => ({
+  ctx: null,
+  card: null,
+  shells: [],
+  agents: [],
+  defAgent: "",
+  noPty: false,
+  elsewhere: [],
+  selectTerm: null,
+}));
 export const getWs = useWs.getState;
 export const setWs = useWs.setState;
 export const cx = () => getWs().ctx!;
@@ -17,5 +35,7 @@ export const cx = () => getWs().ctx!;
 export const saved = (): Saved => layoutOf(cx().k);
 export const edit = (fn: (s: Saved) => Saved) => patch(cx().k, fn);
 export const screens = () => saved().screens;
-export const addShell = (sh: WsShell) => setWs((s) => (s.shells.some((x) => x.key === sh.key) ? s : { shells: [...s.shells, sh] }));
-export const setElsewhere = (k: string, on: boolean) => setWs((s) => ({ elsewhere: on ? [...new Set([...s.elsewhere, k])] : s.elsewhere.filter((x) => x !== k) }));
+export const addShell = (sh: WsShell) =>
+  setWs((s) => (s.shells.some((x) => x.key === sh.key) ? s : { shells: [...s.shells, sh] }));
+export const setElsewhere = (k: string, on: boolean) =>
+  setWs((s) => ({ elsewhere: on ? [...new Set([...s.elsewhere, k])] : s.elsewhere.filter((x) => x !== k) }));

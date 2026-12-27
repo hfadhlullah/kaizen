@@ -2,15 +2,38 @@ import { expect, test } from "bun:test";
 import { cardLine, columnOf, groupWs } from "./ws-board.ts";
 
 const D = "/p/.kaizen";
-const run = (id: string, status: string, o: any = {}) => ({ kind: "run", state: D, id, status, moved: 1, column: 1, ws: "/p", ...o });
+const run = (id: string, status: string, o: any = {}) => ({
+  kind: "run",
+  state: D,
+  id,
+  status,
+  moved: 1,
+  column: 1,
+  ws: "/p",
+  ...o,
+});
 const wsOf = (c) => c.ws;
 // stateOf as workspace.ts has it, for the fields these tests use.
 const stateOf = (c) =>
-  c.kind === "idea" ? (c.pty?.asking ? "wait" : "idle")
-  : c.status === "waiting" || (c.pty?.alive && c.pty.asking) ? "wait"
-  : c.status === "done" ? (c.accept === "needs" ? "wait" : "done")
-  : c.status === "abandoned" ? "aband" : c.status === "stalled" ? "stalled"
-  : c.column >= 3 ? "review" : c.column === 2 ? "build" : "plan";
+  c.kind === "idea"
+    ? c.pty?.asking
+      ? "wait"
+      : "idle"
+    : c.status === "waiting" || (c.pty?.alive && c.pty.asking)
+      ? "wait"
+      : c.status === "done"
+        ? c.accept === "needs"
+          ? "wait"
+          : "done"
+        : c.status === "abandoned"
+          ? "aband"
+          : c.status === "stalled"
+            ? "stalled"
+            : c.column >= 3
+              ? "review"
+              : c.column === 2
+                ? "build"
+                : "plan";
 const col = (cs: any[], ws = "/p") => columnOf(cs, D, ws, wsOf, stateOf).col;
 
 test("no runs, only tasks, an asking idea: Todo", () => {
@@ -52,18 +75,33 @@ test("groupWs: a card whose worktree is gone lands on the main checkout; unliste
   const wsOfP = (c) => (c.ws === "/p/wt" || c.ws === "/p" ? c.ws : "/p");
   const cs = [run("a", "building", { ws: "/gone" }), run("b", "building", { ws: "/p/wt" })];
   const g = groupWs(cs, projects, wsOfP);
-  expect(g.map((e) => [e.w.path, e.cs.length])).toEqual([["/p", 1], ["/p/wt", 1]]);
+  expect(g.map((e) => [e.w.path, e.cs.length])).toEqual([
+    ["/p", 1],
+    ["/p/wt", 1],
+  ]);
   const f = groupWs([run("x", "done", { state: "/q/.kaizen", ws: "/q" })], projects, wsOf);
-  expect(f.map((e) => [e.dir, e.w.path])).toEqual([[D, "/p"], [D, "/p/wt"], ["/q/.kaizen", "/q"]]);
+  expect(f.map((e) => [e.dir, e.w.path])).toEqual([
+    [D, "/p"],
+    [D, "/p/wt"],
+    ["/q/.kaizen", "/q"],
+  ]);
 });
 test("groupWs: a card with no workspace in a listed project goes to the main checkout, or its own row", () => {
   const c = run("a", "building", { ws: "" });
   const g = (ws) => groupWs([c], [{ dir: D, workspaces: ws }], wsOf).map((e) => [e.w.path, e.cs.length]);
-  expect(g([{ path: "/p", main: true }, { path: "/p/wt" }])).toEqual([["/p", 1], ["/p/wt", 0]]);
-  expect(g([{ path: "/p/wt" }])).toEqual([["/p/wt", 0], ["", 1]]);
+  expect(g([{ path: "/p", main: true }, { path: "/p/wt" }])).toEqual([
+    ["/p", 1],
+    ["/p/wt", 0],
+  ]);
+  expect(g([{ path: "/p/wt" }])).toEqual([
+    ["/p/wt", 0],
+    ["", 1],
+  ]);
 });
 test("cardLine: waiting on you says so with what it waits for", () => {
-  expect(cardLine(run("a", "waiting", { awaiting: "plan" }), "wait", "planning · plan approval")).toBe("waiting on you · plan approval");
+  expect(cardLine(run("a", "waiting", { awaiting: "plan" }), "wait", "planning · plan approval")).toBe(
+    "waiting on you · plan approval",
+  );
   expect(cardLine(run("a", "waiting"), "wait", "waiting on you")).toBe("waiting on you");
   expect(cardLine(run("a", "planning"), "wait", "planning · 5m")).toBe("waiting on you");
   expect(cardLine(run("a", "building"), "build", "building · 5m")).toBe("building · 5m");
@@ -71,7 +109,9 @@ test("cardLine: waiting on you says so with what it waits for", () => {
 });
 
 test("a card's agent signal leads its line", () => {
-  expect(cardLine({ signal: "blocked", blocked: { question: "Which?" } }, "running", "building")).toBe("waiting on you · Which?");
+  expect(cardLine({ signal: "blocked", blocked: { question: "Which?" } }, "running", "building")).toBe(
+    "waiting on you · Which?",
+  );
   expect(cardLine({ signal: "stale" }, "running", "building")).toBe("stale");
   expect(cardLine({ signal: "unverified" }, "running", "building")).toBe("unverified");
 });

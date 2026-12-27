@@ -58,12 +58,24 @@ const ICONS: Record<string, ReactNode> = {
 // Where each box sits and how the beams join them: one row of five, or two rows (3 and 2) with the line wrapping down.
 const WIDE = {
   view: "0 0 960 120",
-  boxes: [[0, 30], [202, 30], [404, 30], [606, 30], [808, 30]],
+  boxes: [
+    [0, 30],
+    [202, 30],
+    [404, 30],
+    [606, 30],
+    [808, 30],
+  ],
   lines: ["M152 60H202", "M354 60H404", "M556 60H606", "M758 60H808"],
 };
 const NARROW = {
   view: "0 0 560 230",
-  boxes: [[0, 10], [204, 10], [408, 10], [0, 150], [204, 150]],
+  boxes: [
+    [0, 10],
+    [204, 10],
+    [408, 10],
+    [0, 150],
+    [204, 150],
+  ],
   lines: ["M152 40H204", "M356 40H408", "M484 70V100Q484 120 464 120H96Q76 120 76 140V150", "M152 180H204"],
 };
 const LABEL = "You ask, kaizen plans, you approve, an agent builds it, a second agent reviews it.";
@@ -79,18 +91,37 @@ function Flow({ g, className }: { g: typeof WIDE; className: string }) {
       ))}
       {FLOW.map((f, i) => (
         <g key={f.name} className={f.you ? "y" : ""} transform={`translate(${g.boxes[i]![0]} ${g.boxes[i]![1]})`}>
-          <rect className={`bx ${f.you ? "you" : "ag"}`} style={{ animationDelay: `${i * 2}s` }} width={152} height={60} rx={12} />
+          <rect
+            className={`bx ${f.you ? "you" : "ag"}`}
+            style={{ animationDelay: `${i * 2}s` }}
+            width={152}
+            height={60}
+            rx={12}
+          />
           <g className="i" transform="translate(16 20) scale(1.15)">
             {ICONS[f.name]}
           </g>
           <text x={46} y={37}>
             {f.name}
           </text>
-          {f.name === "ask" && <rect className="cur" style={{ animationDelay: "0s" }} x={86} y={19} width={2.5} height={22} rx={1} />}
-          {f.name === "build" && <rect className="cur" style={{ animationDelay: "6s" }} x={114} y={19} width={2.5} height={22} rx={1} />}
+          {f.name === "ask" && (
+            <rect className="cur" style={{ animationDelay: "0s" }} x={86} y={19} width={2.5} height={22} rx={1} />
+          )}
+          {f.name === "build" && (
+            <rect className="cur" style={{ animationDelay: "6s" }} x={114} y={19} width={2.5} height={22} rx={1} />
+          )}
           {f.name === "plan" &&
             [34, 26, 30].map((w, j) => (
-              <rect key={j} className="wb" style={{ animationDelay: `${2 + j * 0.25}s` }} x={102} y={17 + j * 10} width={w} height={4} rx={2} />
+              <rect
+                key={j}
+                className="wb"
+                style={{ animationDelay: `${2 + j * 0.25}s` }}
+                x={102}
+                y={17 + j * 10}
+                width={w}
+                height={4}
+                rx={2}
+              />
             ))}
         </g>
       ))}

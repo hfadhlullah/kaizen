@@ -172,7 +172,8 @@ export async function setupAgents() {
   toast("Setting up kaizen for your agents…");
   try {
     const j = await post("/skills", { setup: true });
-    if (!j.error) toast(j.note ? `Set up. ${j.note}` : "Set up. Your agents have kaizen's skills, subagents and commands");
+    if (!j.error)
+      toast(j.note ? `Set up. ${j.note}` : "Set up. Your agents have kaizen's skills, subagents and commands");
   } finally {
     settingUp = false;
   }
@@ -188,10 +189,22 @@ export type StoreHit = {
   clean: boolean;
   installed: boolean;
 };
-export type PluginHit = { name: string; description: string; author: string; category: string; homepage: string; installed: boolean };
-export async function searchSkills(q: string, source: "skills" | "plugins" = "skills"): Promise<{ hits: any[]; error?: string }> {
+export type PluginHit = {
+  name: string;
+  description: string;
+  author: string;
+  category: string;
+  homepage: string;
+  installed: boolean;
+};
+export async function searchSkills(
+  q: string,
+  source: "skills" | "plugins" = "skills",
+): Promise<{ hits: any[]; error?: string }> {
   try {
-    const r = await fetch("/skills/search?q=" + encodeURIComponent(q) + (source === "plugins" ? "&source=plugins" : ""));
+    const r = await fetch(
+      "/skills/search?q=" + encodeURIComponent(q) + (source === "plugins" ? "&source=plugins" : ""),
+    );
     return r.ok ? await r.json() : { hits: [], error: "The search did not work" };
   } catch {
     return { hits: [], error: "kaizen is not answering" };
@@ -218,7 +231,8 @@ async function inspect(body: Record<string, unknown>, key: string) {
   toast("Looking at it first: downloading a copy and scanning it…");
   const j = await post("/skills/inspect", body);
   setSettings({ busy: "" });
-  if (j.node) toast("Node.js is needed to install skills. Set it up from the REA row under Optional, or from nodejs.org");
+  if (j.node)
+    toast("Node.js is needed to install skills. Set it up from the REA row under Optional, or from nodejs.org");
   return j.token ? j : null;
 }
 // A skills.sh skill: kaizen looks first. Clean audits and no scan finding ask once; anything else asks again, with a
@@ -241,7 +255,12 @@ export async function installStoreSkill(h: StoreHit): Promise<boolean> {
   if (!yes) return false;
   setSettings({ busy: "store-" + h.name });
   toast(`Installing ${h.name}…`);
-  const j = await post("/skills/install", { source: h.source, name: h.name, token: look.token, ...(look.careful ? { risky: true } : {}) });
+  const j = await post("/skills/install", {
+    source: h.source,
+    name: h.name,
+    token: look.token,
+    ...(look.careful ? { risky: true } : {}),
+  });
   setSettings({ busy: "" });
   if (j.ok) toast(`${h.name} is installed. Applies to new sessions`);
   await reload();
@@ -304,7 +323,12 @@ export function removeMySkill(s: { id: string; origin: string; path: string }) {
 export function removePlugin(p: { plugin: string; marketplace: string; skills: unknown[] }) {
   const n = p.skills.length;
   const what = `This runs claude plugin uninstall ${p.plugin}@${p.marketplace}${n ? `, and its ${n} skill${n === 1 ? "" : "s"} go with it` : ""}. You can install it again with claude plugin install${p.marketplace === "claude-plugins-official" ? " or from Find skills" : ""}. Restart Claude Code for it to leave open sessions.`;
-  return removeFrom("/skills/plugin-remove", { name: p.plugin, marketplace: p.marketplace }, what, `${p.plugin} uninstalled`);
+  return removeFrom(
+    "/skills/plugin-remove",
+    { name: p.plugin, marketplace: p.marketplace },
+    what,
+    `${p.plugin} uninstalled`,
+  );
 }
 // REA: the board runs REA's dry run first and shows what would change; only a yes to that exact plan is applied. Off
 // runs REA's own uninstall, whoever set REA up.
@@ -431,7 +455,13 @@ export async function cleanup(what: "records" | "runs") {
 const UPDATE_BRAIN =
   "Use the kaizen-brain skill to update my brain: sync your memory into it, then refresh my now page from what I worked on lately (git history and kaizen runs). Keep what I wrote myself. End with a short list of what changed.";
 export const updateBrain = () => void host.open.homeStart({ agent: "claude", prompt: UPDATE_BRAIN });
-export async function brainOp(body: { op: "sync" | "connect" | "disconnect" | "auto"; to?: string; enabled?: boolean; every?: string; time?: string }): Promise<boolean> {
+export async function brainOp(body: {
+  op: "sync" | "connect" | "disconnect" | "auto";
+  to?: string;
+  enabled?: boolean;
+  every?: string;
+  time?: string;
+}): Promise<boolean> {
   const j = await post("/brain", body);
   if (j.error) {
     toast(j.error);

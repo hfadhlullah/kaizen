@@ -9,13 +9,23 @@ export type SearchOpts = { q: string; regex: boolean; matchCase: boolean };
 export type ReplaceResult = { path: string; status: "replaced" | "changed" | "unchanged" | "failed"; count: number };
 
 const post = async (route: string, w: EdWs, root: Root, body: object) => {
-  const r = await fetch(route, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dir: w.dir, root, ws: w.ws, ...body }) }).catch(() => null);
+  const r = await fetch(route, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ dir: w.dir, root, ws: w.ws, ...body }),
+  }).catch(() => null);
   if (!r) return { ok: false as const, why: "The board did not answer." };
   const j: any = await r.json().catch(() => null);
-  return r.ok ? { ok: true as const, json: j } : { ok: false as const, why: String(j?.error ?? j?.message ?? `Failed (${r.status}).`) };
+  return r.ok
+    ? { ok: true as const, json: j }
+    : { ok: false as const, why: String(j?.error ?? j?.message ?? `Failed (${r.status}).`) };
 };
 /** Runs the install command kaizen knows for a language server (the page names only its id). */
-export const installLspServer = async (w: EdWs, root: Root, server: string): Promise<{ ok: true } | { ok: false; why: string; output?: string }> => {
+export const installLspServer = async (
+  w: EdWs,
+  root: Root,
+  server: string,
+): Promise<{ ok: true } | { ok: false; why: string; output?: string }> => {
   const r = await post("/lsp/install", w, root, { server });
   if (!r.ok) return r;
   const j = r.json as { ok: boolean; why?: string; output?: string };
@@ -25,7 +35,11 @@ export const searchProject = async (w: EdWs, root: Root, o: SearchOpts) => {
   const r = await post("/project-search", w, root, o);
   return r.ok ? { ok: true as const, hits: r.json as SearchHits } : r;
 };
-export const replaceProject = async (w: EdWs, root: Root, o: SearchOpts & { replace: string; files: { path: string; hash: string }[] }) => {
+export const replaceProject = async (
+  w: EdWs,
+  root: Root,
+  o: SearchOpts & { replace: string; files: { path: string; hash: string }[] },
+) => {
   const r = await post("/project-replace", w, root, o);
   return r.ok ? { ok: true as const, results: (r.json?.results ?? []) as ReplaceResult[] } : r;
 };
@@ -51,5 +65,6 @@ export function replaceSummary(results: ReplaceResult[], skippedUnsaved: string[
   return parts.join("; ") + ".";
 }
 /** A path after renaming `from` to `to`: the path itself, or a file inside the renamed folder; else unchanged. */
-export const movedPath = (path: string, from: string, to: string) => (path === from ? to : path.startsWith(from + "/") ? to + path.slice(from.length) : path);
+export const movedPath = (path: string, from: string, to: string) =>
+  path === from ? to : path.startsWith(from + "/") ? to + path.slice(from.length) : path;
 export const isUnder = (path: string, folder: string) => path === folder || path.startsWith(folder + "/");

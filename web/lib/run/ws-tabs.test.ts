@@ -1,7 +1,45 @@
 import { expect, test } from "bun:test";
-import { nearestPane, agentStatus, forgetAgents, lineOf, settleIn, toggleOpen, wsAgents, SETTLE_MS, awaiting, dueWord, chosen, newRun, loopbackUrl, devUrl, toOpen, notYetReviewing, previewIn, previewOpens, moveTo, stageKeys, stageTabs, finished, historyOf, liveIn, migrate, pickable, prune, wsKey, localPort } from "./ws-tabs.ts";
+import {
+  nearestPane,
+  agentStatus,
+  forgetAgents,
+  lineOf,
+  settleIn,
+  toggleOpen,
+  wsAgents,
+  SETTLE_MS,
+  awaiting,
+  dueWord,
+  chosen,
+  newRun,
+  loopbackUrl,
+  devUrl,
+  toOpen,
+  notYetReviewing,
+  previewIn,
+  previewOpens,
+  moveTo,
+  stageKeys,
+  stageTabs,
+  finished,
+  historyOf,
+  liveIn,
+  migrate,
+  pickable,
+  prune,
+  wsKey,
+  localPort,
+} from "./ws-tabs.ts";
 
-const run = (id: string, status: string, o: any = {}) => ({ kind: "run", state: "/p/.kaizen", id, status, moved: 1, ws: "/p", ...o });
+const run = (id: string, status: string, o: any = {}) => ({
+  kind: "run",
+  state: "/p/.kaizen",
+  id,
+  status,
+  moved: 1,
+  ws: "/p",
+  ...o,
+});
 const wsOf = (c) => c.ws;
 const cards = [
   run("a", "waiting"),
@@ -29,8 +67,18 @@ test("History: done and abandoned runs of the workspace, newest first, nothing e
 test("migrate: a run's saved layout moves to its workspace; unknown keys stay; nothing is lost", () => {
   const key = (c) => (c.kind === "idea" ? "idea:" + c.state + ":" + c.text : "run:" + c.state + ":" + c.id);
   const all: any = {
-    "run:/p/.kaizen:a": { tabs: [{ id: "local" }], hidden: ["agent:1"], screens: [{ id: "s1", tree: "local", focus: "local" }], on: "s1" },
-    "run:/p/.kaizen:b": { tabs: [{ id: "local" }, { id: "preview" }], hidden: [], screens: [{ id: "s2", tree: { dir: "cols", kids: ["local", "preview"], sizes: [1, 1] }, focus: "local" }], on: "s2" },
+    "run:/p/.kaizen:a": {
+      tabs: [{ id: "local" }],
+      hidden: ["agent:1"],
+      screens: [{ id: "s1", tree: "local", focus: "local" }],
+      on: "s1",
+    },
+    "run:/p/.kaizen:b": {
+      tabs: [{ id: "local" }, { id: "preview" }],
+      hidden: [],
+      screens: [{ id: "s2", tree: { dir: "cols", kids: ["local", "preview"], sizes: [1, 1] }, focus: "local" }],
+      on: "s2",
+    },
     "run:/p/.kaizen:gone": { tabs: [{ id: "note:x" }], hidden: [], screens: [], on: null },
     "kz-other": { tabs: [], hidden: [], screens: [], on: null },
   };
@@ -58,12 +106,22 @@ test("stageKeys: recorded impl/review terminals; plan is the unclaimed first age
   expect(stageKeys({ kind: "run", column: 2, pty: { all: ["a"] } })).toEqual({ impl: "a" });
   expect(stageKeys({ kind: "run", column: 3, pty: { all: ["a"] } })).toEqual({ review: "a" });
   expect(stageKeys({ kind: "run", column: 4, pty: { all: ["a"] } })).toEqual({});
-  expect(stageTabs({ kind: "run", column: 2, pty: { all: ["a"] } }, "Claude Code")).toEqual([{ key: "a", title: "Build · Claude Code" }]);
-  expect(stageTabs({ kind: "run", column: 4, pty: { all: ["a"] } }, "Claude Code")).toEqual([{ key: "a", title: "Claude Code" }]);
+  expect(stageTabs({ kind: "run", column: 2, pty: { all: ["a"] } }, "Claude Code")).toEqual([
+    { key: "a", title: "Build · Claude Code" },
+  ]);
+  expect(stageTabs({ kind: "run", column: 4, pty: { all: ["a"] } }, "Claude Code")).toEqual([
+    { key: "a", title: "Claude Code" },
+  ]);
   expect(stageKeys({ kind: "run", pty: { all: ["a", "b"], stages: { impl: "b" } } })).toEqual({ impl: "b" });
-  expect(stageKeys({ kind: "run", pty: { all: ["b", "c"], stages: { impl: "b", review: "c" } } })).toEqual({ impl: "b", review: "c" });
+  expect(stageKeys({ kind: "run", pty: { all: ["b", "c"], stages: { impl: "b", review: "c" } } })).toEqual({
+    impl: "b",
+    review: "c",
+  });
   expect(stageKeys({ kind: "run", pty: { all: ["x"], stages: { impl: "gone" } } })).toEqual({});
-  expect(stageKeys({ kind: "run", pty: { all: ["p", "b"], stages: { plan: "p", impl: "b" } } })).toEqual({ plan: "p", impl: "b" });
+  expect(stageKeys({ kind: "run", pty: { all: ["p", "b"], stages: { plan: "p", impl: "b" } } })).toEqual({
+    plan: "p",
+    impl: "b",
+  });
   expect(stageKeys({ kind: "run", pty: { all: ["p", "x"], stages: { plan: "p" } } })).toEqual({ plan: "p" });
   expect(stageKeys({ kind: "idea", pty: { all: ["a"] } })).toEqual({});
 });
@@ -77,7 +135,12 @@ test("loopbackUrl: the first localhost address in a Preview; other hosts and non
 });
 
 test("toOpen: a run that moves into review or done opens the Browser once; others do not", () => {
-  const cs = [run("a", "running", { column: 2 }), run("b", "waiting", { column: 3 }), run("c", "done", { column: 4 }), run("e", "abandoned", { column: 4 })];
+  const cs = [
+    run("a", "running", { column: 2 }),
+    run("b", "waiting", { column: 3 }),
+    run("c", "done", { column: 4 }),
+    run("e", "abandoned", { column: 4 }),
+  ];
   const key = (c) => c.id;
   const before = new Set(["a", "b", "c"]); // all three were short of review on the last tick
   expect(toOpen(cs, before, [], key).map(key)).toEqual(["b", "c"]);
@@ -89,7 +152,16 @@ test("toOpen: a run that moves into review or done opens the Browser once; other
 });
 
 test("pickable: waiting first, then newest; done+approved, abandoned, archived and tasks are not listed", () => {
-  const cs = [run("old", "building", { moved: 1 }), run("new", "building", { moved: 9 }), run("w", "waiting", { moved: 2 }), run("e", "done", { accept: "needs", moved: 3 }), ...cards.slice(2, 4), cards[6], cards[7], cards[5]];
+  const cs = [
+    run("old", "building", { moved: 1 }),
+    run("new", "building", { moved: 9 }),
+    run("w", "waiting", { moved: 2 }),
+    run("e", "done", { accept: "needs", moved: 3 }),
+    ...cards.slice(2, 4),
+    cards[6],
+    cards[7],
+    cards[5],
+  ];
   expect(pickable(cs, "/p/.kaizen", "/p", wsOf).map((c) => c.id)).toEqual(["e", "w", "new", "old"]);
   expect(pickable(cs, "/p/.kaizen", "/p/.kaizen/wt/x", wsOf).map((c) => c.id)).toEqual(["f"]);
 });
@@ -114,14 +186,28 @@ test("chosen: the pick stays while pickable or History, else the first, else non
 
 test("stageTabs: stage terminals are named by stage, the rest numbered by the agent", () => {
   const c = { kind: "run", pty: { all: ["p", "b", "x", "y"], stages: { plan: "p", impl: "b" } } };
-  expect(stageTabs(c, "Claude")).toEqual([{ key: "p", title: "Plan · Claude" }, { key: "b", title: "Build · Claude" }, { key: "x", title: "Claude 1" }, { key: "y", title: "Claude 2" }]);
-  expect(stageTabs({ kind: "run", pty: { all: ["r", "z"], stages: { impl: "z", review: "r" } } }, "Codex").map((t) => t.title)).toEqual(["Review · Codex", "Build · Codex"]);
+  expect(stageTabs(c, "Claude")).toEqual([
+    { key: "p", title: "Plan · Claude" },
+    { key: "b", title: "Build · Claude" },
+    { key: "x", title: "Claude 1" },
+    { key: "y", title: "Claude 2" },
+  ]);
+  expect(
+    stageTabs({ kind: "run", pty: { all: ["r", "z"], stages: { impl: "z", review: "r" } } }, "Codex").map(
+      (t) => t.title,
+    ),
+  ).toEqual(["Review · Codex", "Build · Codex"]);
   expect(stageTabs({ kind: "idea", pty: { key: "k" } }, "Claude")).toEqual([{ key: "k", title: "Claude" }]);
   expect(stageTabs({ kind: "run" }, "Claude")).toEqual([]);
 });
 
 test("a done, approved run with a commit or push still to do stays pickable (waiting); once pushed it is History", () => {
-  const cs = [run("u", "done", { git: "pending", moved: 1 }), run("p", "done", { git: "pushed" }), run("n", "done", { accept: "needs", moved: 0 }), run("x", "done", { git: "pending", archived: true })];
+  const cs = [
+    run("u", "done", { git: "pending", moved: 1 }),
+    run("p", "done", { git: "pushed" }),
+    run("n", "done", { accept: "needs", moved: 0 }),
+    run("x", "done", { git: "pending", archived: true }),
+  ];
   expect(pickable(cs, "/p/.kaizen", "/p", wsOf).map((c) => c.id)).toEqual(["u", "n"]);
   expect(historyOf(cs, "/p/.kaizen", "/p", wsOf).map((c) => c.id)).toEqual(["p", "x"]);
   expect(dueWord(cs[0])).toBe("commit");
@@ -130,7 +216,16 @@ test("a done, approved run with a commit or push still to do stays pickable (wai
   expect(awaiting(cs[1])).toBe(false);
 });
 
-const ag = (key: string, o: any = {}) => ({ key, dir: "/p/.kaizen", ws: "/p", agent: "claude", name: "Claude", asking: false, busy: false, ...o });
+const ag = (key: string, o: any = {}) => ({
+  key,
+  dir: "/p/.kaizen",
+  ws: "/p",
+  agent: "claude",
+  name: "Claude",
+  asking: false,
+  busy: false,
+  ...o,
+});
 
 test("agent status: working at once, done only after 3 s quiet, asking first and immediate", () => {
   const seen = new Map<string, number>();
@@ -151,8 +246,20 @@ test("agent status: working at once, done only after 3 s quiet, asking first and
 test("a workspace's agents: its own only, asking then working then done; a lost worktree falls back to the main row", () => {
   const seen = new Map<string, number>(),
     wsOf = (c) => (c.ws === "/gone" ? "/p" : c.ws);
-  const list = [ag("d1"), ag("w1", { busy: true }), ag("q1", { asking: true }), ag("x", { ws: "/p/wt" }), ag("y", { dir: "/o/.kaizen" }), ag("g", { ws: "/gone" })];
-  expect(wsAgents(list, "/p/.kaizen", "/p", wsOf, 0, seen).map((r) => r.a.key + ":" + r.st)).toEqual(["q1:asking", "w1:working", "d1:done", "g:done"]);
+  const list = [
+    ag("d1"),
+    ag("w1", { busy: true }),
+    ag("q1", { asking: true }),
+    ag("x", { ws: "/p/wt" }),
+    ag("y", { dir: "/o/.kaizen" }),
+    ag("g", { ws: "/gone" }),
+  ];
+  expect(wsAgents(list, "/p/.kaizen", "/p", wsOf, 0, seen).map((r) => r.a.key + ":" + r.st)).toEqual([
+    "q1:asking",
+    "w1:working",
+    "d1:done",
+    "g:done",
+  ]);
   expect(wsAgents(list, "/p/.kaizen", "/p/wt", wsOf, 0, seen).map((r) => r.a.key)).toEqual(["x"]);
 });
 
@@ -221,7 +328,8 @@ test("Explore terminals use their phase name, including an existing plan termina
 });
 
 test("previewIn: a preview belongs to its own workspace and folders inside it, never to a worktree's parent or child", () => {
-  const main = "/p/kaizen", wt = "/p/kaizen/.kaizen/wt/2026-11-13-x";
+  const main = "/p/kaizen",
+    wt = "/p/kaizen/.kaizen/wt/2026-11-13-x";
   expect(previewIn(main, main)).toBe(true);
   expect(previewIn(main + "/web", main)).toBe(true); // an agent in a subfolder of main
   expect(previewIn(wt, main)).toBe(false); // a worktree's preview does not open in main

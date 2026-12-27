@@ -1,5 +1,20 @@
 import { expect, test } from "bun:test";
-import { agentGroups, ASK, COPY, defaultPick, FLOW, missingPick, NAMES, next, offerText, openFlow, pickPreset, STEP, useOnboarding, type Cfg } from "./onboarding.ts";
+import {
+  agentGroups,
+  ASK,
+  COPY,
+  defaultPick,
+  FLOW,
+  missingPick,
+  NAMES,
+  next,
+  offerText,
+  openFlow,
+  pickPreset,
+  STEP,
+  useOnboarding,
+  type Cfg,
+} from "./onboarding.ts";
 
 const cfg = (o: Partial<Cfg> = {}): Cfg => ({
   show: true,
@@ -47,30 +62,43 @@ test("the continue popup says where the person was", () => {
 });
 
 test("five steps in order, and the how-it-works picture names plan, approval, build and review", () => {
-  expect(COPY.length).toBe(5); expect(NAMES.length).toBe(5);
+  expect(COPY.length).toBe(5);
+  expect(NAMES.length).toBe(5);
   expect(COPY[STEP.works]!.title).toBe("How kaizen works");
   expect(COPY[STEP.ask]!.title).toBe("How much should kaizen ask you?");
   expect(COPY[STEP.phone]!.sub).toMatch(/^Optional\./);
   expect(FLOW.map((f) => f.name)).toEqual(["ask", "plan", "approve", "build", "review"]);
   expect(FLOW.filter((f) => f.you).map((f) => f.name)).toEqual(["ask", "approve"]); // where you decide
-  expect(ASK.map((a) => a.id)).toEqual(["low", "medium", "ultra"]);                 // the presets' own names
+  expect(ASK.map((a) => a.id)).toEqual(["low", "medium", "ultra"]); // the presets' own names
   for (const w of ["full", "lite", "subagent", "inline"]) expect(JSON.stringify([COPY, ASK])).not.toContain(w);
 });
 
 // What the flow sends: the board's answers are not needed, only the calls it makes.
 async function run(go: () => Promise<void> | void) {
-  const calls: [string, any][] = [], real = globalThis.fetch;
-  globalThis.fetch = (async (u: any, init?: any) => (calls.push([String(u), init?.body ? JSON.parse(init.body) : undefined]), new Response("{}"))) as any;
-  try { await go(); } finally { globalThis.fetch = real; }
+  const calls: [string, any][] = [],
+    real = globalThis.fetch;
+  globalThis.fetch = (async (u: any, init?: any) => (
+    calls.push([String(u), init?.body ? JSON.parse(init.body) : undefined]),
+    new Response("{}")
+  )) as any;
+  try {
+    await go();
+  } finally {
+    globalThis.fetch = real;
+  }
   return calls;
 }
-const start = (at: number, o: Partial<Cfg> = {}) => { useOnboarding.setState({ cfg: cfg(o), flow: null }); openFlow(at); };
+const start = (at: number, o: Partial<Cfg> = {}) => {
+  useOnboarding.setState({ cfg: cfg(o), flow: null });
+  openFlow(at);
+};
 
 test("the preset is saved only when the user picked a different one", async () => {
   start(STEP.ask);
   expect(useOnboarding.getState().flow!.preset).toBe("medium"); // starts on the board's own
   expect(await run(() => next())).toEqual([["/onboarding", { step: STEP.look }]]); // nothing touched: no settings call
-  start(STEP.ask); pickPreset("ultra");
+  start(STEP.ask);
+  pickPreset("ultra");
   const calls = await run(() => next());
   expect(calls[0]).toEqual(["/settings", { key: "preset", value: "ultra" }]);
   expect(useOnboarding.getState().cfg!.preset).toBe("ultra");
@@ -88,6 +116,7 @@ test("custom settings are never replaced unless the user picks a card", async ()
   start(STEP.ask, { preset: "custom" });
   expect(useOnboarding.getState().flow!.preset).toBe(""); // nothing ticked
   expect(await run(() => next())).toEqual([["/onboarding", { step: STEP.look }]]); // Continue without a pick: no settings call
-  start(STEP.ask, { preset: "custom" }); pickPreset("low");
+  start(STEP.ask, { preset: "custom" });
+  pickPreset("low");
   expect((await run(() => next()))[0]).toEqual(["/settings", { key: "preset", value: "low" }]);
 });

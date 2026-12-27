@@ -59,5 +59,5 @@ test("parse with ticks reads a backlog item's status and leaves other items alon
   const [list] = parse("- open: do it\n- done: did it\n- rejected: no\n- plain", true);
   expect(list).toMatchObject({ k: "list", ticks: ["open", "done", "rejected", null] });
   expect((list as any).items[0]).toEqual(["do it"]);
-  expect((parse("- open: x") [0] as any).ticks).toBeUndefined();
+  expect((parse("- open: x")[0] as any).ticks).toBeUndefined();
 });

@@ -5,7 +5,8 @@
 // leaving a wait was finished by the person's own decision, so that one stays quiet.
 // ponytail: a fixed minute; an approval whose last writes take longer still pings.
 export function notifier() {
-  const said = new Map<string, string | null>(), left = new Map<string, number>();
+  const said = new Map<string, string | null>(),
+    left = new Map<string, number>();
   return (key: string, say: string | null, done: boolean, now: number) => {
     const before = said.get(key);
     said.set(key, say);

@@ -57,7 +57,11 @@ export function RailDock() {
     tick = useRail((s) => s.tick);
   // Every project shows, folded or not: `folded` and `open` only shape the expanded list.
   const items = useMemo(
-    () => dockItems(railGroups(data, { filt, pins, folded: [], open: {}, now: Date.now() }), currentWs(loc, data.cards, data.projects)),
+    () =>
+      dockItems(
+        railGroups(data, { filt, pins, folded: [], open: {}, now: Date.now() }),
+        currentWs(loc, data.cards, data.projects),
+      ),
     [data, filt, pins, loc, tick],
   );
   const logos = new Set(data.projects.filter((p) => p.logo).map((p) => p.dir));
@@ -68,7 +72,12 @@ export function RailDock() {
       ))}
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" className="dk dkadd" aria-label="Add project or workspace" onClick={() => railActions.add()}>
+          <button
+            type="button"
+            className="dk dkadd"
+            aria-label="Add project or workspace"
+            onClick={() => railActions.add()}
+          >
             <svg aria-hidden="true">
               <use href="#r-plus" />
             </svg>

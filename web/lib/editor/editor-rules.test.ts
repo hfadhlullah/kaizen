@@ -1,13 +1,29 @@
 import { test, expect } from "bun:test";
 import {
   isCrlf,
-  afterSave, closeFile, dirtyPaths, EMPTY_PANE, fromSaved, langOf, nextEditorId, onDiskAgain, openFile, patchFile,
-  shouldAskTell, switchRoot, toSaved, type EdFile, TELL_IDLE_MS,
+  afterSave,
+  closeFile,
+  dirtyPaths,
+  EMPTY_PANE,
+  fromSaved,
+  langOf,
+  nextEditorId,
+  onDiskAgain,
+  openFile,
+  patchFile,
+  shouldAskTell,
+  switchRoot,
+  toSaved,
+  type EdFile,
+  TELL_IDLE_MS,
 } from "./editor-rules.ts";
 
 test("a file name picks its language", () => {
-  expect(["a.ts", "a.tsx", "a.mjs", "a.JSON", "a.yml", "a.vue", "x/y.py", "README.md", "Makefile", ".env", "a.rs"].map(langOf))
-    .toEqual(["ts", "tsx", "js", "json", "yaml", "html", "py", "md", null, null, null]);
+  expect(
+    ["a.ts", "a.tsx", "a.mjs", "a.JSON", "a.yml", "a.vue", "x/y.py", "README.md", "Makefile", ".env", "a.rs"].map(
+      langOf,
+    ),
+  ).toEqual(["ts", "tsx", "js", "json", "yaml", "html", "py", "md", null, null, null]);
 });
 
 test("opening, closing and switching files in one pane", () => {
@@ -37,7 +53,10 @@ test("only paths and the root are saved with the tab, and they come back as load
   const p = patchFile(openFile(openFile(EMPTY_PANE, "a.ts"), "b.ts"), "a.ts", { dirty: true, text: "x", hash: "h" });
   expect(toSaved({ ...p, root: "worktree" })).toEqual({ files: ["a.ts", "b.ts"], root: "worktree" });
   const back = fromSaved({ files: ["a.ts", "b.ts", "a.ts", 3, ""], root: "worktree", active: "b.ts" });
-  expect(back.files.map((f) => [f.path, f.status, f.dirty])).toEqual([["a.ts", "loading", false], ["b.ts", "loading", false]]);
+  expect(back.files.map((f) => [f.path, f.status, f.dirty])).toEqual([
+    ["a.ts", "loading", false],
+    ["b.ts", "loading", false],
+  ]);
   expect(back).toMatchObject({ active: "b.ts", root: "worktree" });
   expect(fromSaved(undefined)).toEqual({ files: [], active: null, root: "project" });
   expect(fromSaved({ files: ["a"], root: "elsewhere", active: "zzz" })).toMatchObject({ active: "a", root: "project" });
@@ -45,7 +64,15 @@ test("only paths and the root are saved with the tab, and they come back as load
 });
 
 test("a re-read of the disk: clean files follow it, dirty files keep the person's text and say so", () => {
-  const f = (x: Partial<EdFile>): EdFile => ({ path: "a", status: "ready", hash: "h1", text: "one", crlf: false, dirty: false, ...x });
+  const f = (x: Partial<EdFile>): EdFile => ({
+    path: "a",
+    status: "ready",
+    hash: "h1",
+    text: "one",
+    crlf: false,
+    dirty: false,
+    ...x,
+  });
   const disk = { hash: "h2", content: "two", crlf: true };
   expect(onDiskAgain(f({}), { ...disk, hash: "h1" })).toBeNull();
   expect(onDiskAgain(f({ changed: true }), { ...disk, hash: "h1" })).toEqual({ changed: false });

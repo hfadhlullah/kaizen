@@ -77,7 +77,9 @@ export function navigate(to: string | null | undefined, push = false) {
     was = getRoute().view;
   hooks.prepare?.(v);
   // At once: a view transition reads the new title and the lit menu item as the callback returns.
-  flushSync(() => useRoute.setState((r) => ({ ...about(v, phone), seen: seeing(r.seen, v, phone), menu: false, visit: r.visit + 1 })));
+  flushSync(() =>
+    useRoute.setState((r) => ({ ...about(v, phone), seen: seeing(r.seen, v, phone), menu: false, visit: r.visit + 1 })),
+  );
   hooks.leave?.(v, was);
   // The workspace's address names its card (the run view pushes it); a task pushes its own.
   if (push && v !== was && v !== "run" && v !== "task") history.pushState(null, "", urlFor(v, location.pathname));

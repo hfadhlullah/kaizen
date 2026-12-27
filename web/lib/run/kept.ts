@@ -18,11 +18,18 @@ export const touch = (recent: string[], k: string) => [...recent.filter((x) => x
 
 // The keys to keep: the shown workspace, then the most recent others while the workspace and terminal counts fit. A
 // workspace that does not fit ends the walk, so a recent one is never dropped for an older, smaller one.
-export function keepKeys(kept: Kept, recent: string[], shown: string | null, caps = { workspaces: KEEP_WORKSPACES, terminals: KEEP_TERMINALS }): Set<string> {
+export function keepKeys(
+  kept: Kept,
+  recent: string[],
+  shown: string | null,
+  caps = { workspaces: KEEP_WORKSPACES, terminals: KEEP_TERMINALS },
+): Set<string> {
   const keep = new Set<string>();
   let terms = 0;
   if (shown && kept[shown]) (keep.add(shown), (terms += termsIn(kept[shown]!)));
-  const order = [...Object.keys(kept).filter((k) => !recent.includes(k)), ...recent].filter((k) => k !== shown && kept[k]).reverse();
+  const order = [...Object.keys(kept).filter((k) => !recent.includes(k)), ...recent]
+    .filter((k) => k !== shown && kept[k])
+    .reverse();
   for (const k of order) {
     if (keep.size >= caps.workspaces || terms + termsIn(kept[k]!) > caps.terminals) break;
     keep.add(k);
@@ -31,7 +38,12 @@ export function keepKeys(kept: Kept, recent: string[], shown: string | null, cap
   return keep;
 }
 // `kept` without the workspaces over the cap (the same object when nothing goes).
-export function evict(kept: Kept, recent: string[], shown: string | null, caps?: { workspaces: number; terminals: number }): Kept {
+export function evict(
+  kept: Kept,
+  recent: string[],
+  shown: string | null,
+  caps?: { workspaces: number; terminals: number },
+): Kept {
   const keep = keepKeys(kept, recent, shown, caps);
   if (Object.keys(kept).every((k) => keep.has(k))) return kept;
   return Object.fromEntries(Object.entries(kept).filter(([k]) => keep.has(k)));
@@ -39,7 +51,11 @@ export function evict(kept: Kept, recent: string[], shown: string | null, caps?:
 
 // Session keys that are alive: the shells, the agents the board lists, and every pty of every card.
 export const liveKeys = (shells: { key: string }[], agents: { key: string }[], cards: any[]) =>
-  new Set<string>([...shells.map((x) => x.key), ...agents.map((a) => a.key), ...cards.flatMap((c) => (c.pty ? [c.pty.key, ...(c.pty.all ?? [])] : []))]);
+  new Set<string>([
+    ...shells.map((x) => x.key),
+    ...agents.map((a) => a.key),
+    ...cards.flatMap((c) => (c.pty ? [c.pty.key, ...(c.pty.all ?? [])] : [])),
+  ]);
 // A kept terminal whose session is gone (it ended, or its tab was closed in another window) is unmounted; the shown
 // workspace is left to its own redraw. Only terminals carry a session key, so every other pane stays. Same object when
 // nothing goes.

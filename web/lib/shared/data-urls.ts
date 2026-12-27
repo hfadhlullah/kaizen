@@ -19,14 +19,12 @@ async function shrink(x: File): Promise<File> {
 // Files as {name, data-URL}, the shape /note and /icebox take.
 export const dataUrls = (files: File[]) =>
   Promise.all(
-    files.map(
-      async (f) => {
-        const x = await shrink(f);
-        return new Promise<{ name: string; data: string }>((res) => {
-          const rd = new FileReader();
-          rd.onload = () => res({ name: x.name, data: rd.result as string });
-          rd.readAsDataURL(x);
-        });
-      },
-    ),
+    files.map(async (f) => {
+      const x = await shrink(f);
+      return new Promise<{ name: string; data: string }>((res) => {
+        const rd = new FileReader();
+        rd.onload = () => res({ name: x.name, data: rd.result as string });
+        rd.readAsDataURL(x);
+      });
+    }),
   );

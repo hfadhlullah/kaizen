@@ -32,7 +32,11 @@ export function useIceData() {
   useEffect(() => {
     const tick = () => void refreshIce();
     tick();
-    const offs = [onState(tick), onServer((s) => s.changed, tick), useShown.subscribe((s, p) => s.shown !== p.shown && tick())];
+    const offs = [
+      onState(tick),
+      onServer((s) => s.changed, tick),
+      useShown.subscribe((s, p) => s.shown !== p.shown && tick()),
+    ];
     return () => {
       offs.forEach((f) => f());
       sequence++; // an answer still on its way is dropped

@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { shownRows, useFileRows, useSearch, useSearchRows } from "@lib/search";
 import type { Item } from "@lib/search";
-import { Command, CommandGroup, CommandInput, CommandItem, CommandList, Dialog, DialogContent, DialogTitle } from "@web/ui";
+import {
+  Command,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@web/ui";
 import { StateDot } from "@components/shared";
 
 const ICO: Record<string, ReactNode> = {

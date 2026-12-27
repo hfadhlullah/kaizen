@@ -21,4 +21,7 @@ export function lineOf(text: string, lines: number): number | null {
   return Math.min(Math.max(Number(text), 1), Math.max(lines, 1));
 }
 /** With nothing typed: the files open now, the shown one last (it is where you already are), the others as they were used. */
-export const recentPaths = (open: string[], active: string | null) => [...open.filter((p) => p !== active).reverse(), ...(active ? [active] : [])];
+export const recentPaths = (open: string[], active: string | null) => [
+  ...open.filter((p) => p !== active).reverse(),
+  ...(active ? [active] : []),
+];

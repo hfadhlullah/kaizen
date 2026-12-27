@@ -16,12 +16,58 @@ import { preview } from "@lib/markdown";
 import { pick } from "@lib/project";
 import { isTerm, liveKeys, pruneDead } from "./kept.ts";
 import { followNew, mineNow, picked, seenRuns, tabs, draw } from "./ws-draw.ts";
-import { byKey, autoTab, closeScreen, closeTab, moveItem, newPty, openAgent, openNew, openNoteTab, previewApp, projectNotes, show } from "./ws-actions.ts";
+import {
+  byKey,
+  autoTab,
+  closeScreen,
+  closeTab,
+  moveItem,
+  newPty,
+  openAgent,
+  openNew,
+  openNoteTab,
+  previewApp,
+  projectNotes,
+  show,
+} from "./ws-actions.ts";
 import { cx, edit, getWs, saved, setWs } from "./ws-store.ts";
-import { devUrl, finished, leaves, loopbackUrl, migrate, notYetReviewing, previewOpens, toOpen, wsKey } from "./ws-tabs.ts";
-import { clearBrowse, fetchPreview, keepUrl, layoutOf, refreshPreview, replaceAll, requestBrowse, selectScreen, setDragging, getPanel, setPanel, setRunActions, setRunView, useLayout, useRunView } from "./index.ts";
+import {
+  devUrl,
+  finished,
+  leaves,
+  loopbackUrl,
+  migrate,
+  notYetReviewing,
+  previewOpens,
+  toOpen,
+  wsKey,
+} from "./ws-tabs.ts";
+import {
+  clearBrowse,
+  fetchPreview,
+  keepUrl,
+  layoutOf,
+  refreshPreview,
+  replaceAll,
+  requestBrowse,
+  selectScreen,
+  setDragging,
+  getPanel,
+  setPanel,
+  setRunActions,
+  setRunView,
+  useLayout,
+  useRunView,
+} from "./index.ts";
 
-export { browseInWorkspace, openFileInEditor, openNoteTab, openPreview, projectFiles, projectNotes } from "./ws-actions.ts";
+export {
+  browseInWorkspace,
+  openFileInEditor,
+  openNoteTab,
+  openPreview,
+  projectFiles,
+  projectNotes,
+} from "./ws-actions.ts";
 let switched: string | null = null; // the project a deep link last switched the board to
 const none = (t: string) => setRunView({ message: t });
 // Called by navigate("run") and on every /state: draws the tab strip and keeps the panes.
@@ -42,11 +88,16 @@ export async function showRunView(nav = false) {
   if (p.get("view") === "ws" && ws) {
     if (await away()) return showRunView(nav);
   } else {
-    const find = (cs) => cs.find((x) => x.state === dir && (id ? x.kind === "run" && x.id === id : x.kind === "idea" && x.text === task));
+    const find = (cs) =>
+      cs.find((x) => x.state === dir && (id ? x.kind === "run" && x.id === id : x.kind === "idea" && x.text === task));
     const c = find(getServer().state.cards);
     // A launched task becomes a run: its agent session moves to the run's card, and the view follows.
     const pk = task && (c ?? getWs().card)?.kind === "idea" && (c ?? getWs().card)?.pty?.key;
-    const run = pk && getServer().state.cards.find((x) => x.kind === "run" && x.state === dir && (x.pty?.key === pk || x.pty?.all?.includes(pk)));
+    const run =
+      pk &&
+      getServer().state.cards.find(
+        (x) => x.kind === "run" && x.state === dir && (x.pty?.key === pk || x.pty?.all?.includes(pk)),
+      );
     if (run) {
       history.replaceState(null, "", cardHref(run));
       touchRoute();
@@ -70,8 +121,13 @@ export async function showRunView(nav = false) {
   if (fresh) seenRuns.set(k, new Set(mineNow().map(key))); // what is here on arrival is not new
   if (fresh) previewAt.delete(k); // nor is a preview: arriving only records it
   // The header titles a phone's workspace: its project, then the run, else the branch.
-  const w = railDataNow().projects?.find((x) => x.dir === dir)?.workspaces?.find((x) => x.path === ws);
-  setTitle(want ? titleOf(want) : w?.branch || ws.split(/[\\/]/).pop() || "Workspace", projName(dir, railDataNow().projects));
+  const w = railDataNow()
+    .projects?.find((x) => x.dir === dir)
+    ?.workspaces?.find((x) => x.path === ws);
+  setTitle(
+    want ? titleOf(want) : w?.branch || ws.split(/[\\/]/).pop() || "Workspace",
+    projName(dir, railDataNow().projects),
+  );
   // Layouts saved per run before workspaces move to their workspace; keys no card owns stay.
   if (getServer().state.cards.some((c) => key(c) in useLayout.getState().all)) {
     const all = structuredClone(useLayout.getState().all);
@@ -100,7 +156,15 @@ export async function showRunView(nav = false) {
     // Not while a launch from the board is coming up: its terminal is not tied to the new run card yet, and
     // resuming the run here would open a second agent on the same session beside it (the stray "Agent" tab).
     const launching = !!getPanel().wantPty && Date.now() - getPanel().wantPty!.at < 20_000;
-    if (want && want.kind === "run" && !finished(want) && !want.pty && !launching && !getWs().shells.some((x) => x.run === key(want)) && !autoShell.has(key(want))) {
+    if (
+      want &&
+      want.kind === "run" &&
+      !finished(want) &&
+      !want.pty &&
+      !launching &&
+      !getWs().shells.some((x) => x.run === key(want)) &&
+      !autoShell.has(key(want))
+    ) {
       autoShell.add(key(want));
       void openAgent(want, false, false);
     }
@@ -123,7 +187,6 @@ function showTerm() {
   return !!t && (show(t.id), true);
 }
 const autoShell = new Set<string>();
-
 
 // Leaving the workspace: its panes stay mounted (hidden), the shells keep running on the server.
 export function stopPanes() {
@@ -174,10 +237,12 @@ export async function autoBrowse() {
 const previewAt = new Map<string, number>();
 export async function pollPreview() {
   if (!getWs().ctx) return;
-  const k = cx().k, dir = cx().dir;
+  const k = cx().k,
+    dir = cx().dir;
   const p = await fetchPreview(dir, cx().ws);
   if (getWs().ctx?.k !== k) return;
-  const at = p?.at ?? 0, last = previewAt.get(k);
+  const at = p?.at ?? 0,
+    last = previewAt.get(k);
   if (last !== undefined && at <= last) return;
   previewAt.set(k, at);
   if (!p || !previewOpens(at, last)) return;
@@ -192,8 +257,6 @@ export async function pollPreview() {
   autoTab({ id: "local", kind: "local", title: "Browser" });
   requestBrowse(k, p.url!);
 }
- 
-
 
 // A kept terminal whose session is gone (ended, or its tab closed in another window) is unmounted (kept.ts). `dropDead` reads
 // the lists the board already has; those lag a session started a moment ago (/shells is read with each all-projects /state),

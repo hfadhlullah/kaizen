@@ -1,10 +1,26 @@
 import { expect, test } from "bun:test";
 import { defaultTab, deriveRun, readable, stepsHead, taskPanel, titleOf, type RunIn } from "./panel-derive.ts";
 
-const run = (o: any = {}) => ({ kind: "run", id: "r1", state: "/s", where: "/p/proj", column: 3, status: "waiting", awaiting: "approvals.review", ...o });
+const run = (o: any = {}) => ({
+  kind: "run",
+  id: "r1",
+  state: "/s",
+  where: "/p/proj",
+  column: 3,
+  status: "waiting",
+  awaiting: "approvals.review",
+  ...o,
+});
 const input = (o: Partial<RunIn> = {}): RunIn => ({
   card: run(),
-  runDoc: { id: "r1", request: "ask", plan: "p", review: "rv", findings: [{ n: 1, text: "fix the thing" }], state: "{}" },
+  runDoc: {
+    id: "r1",
+    request: "ask",
+    plan: "p",
+    review: "rv",
+    findings: [{ n: 1, text: "fix the thing" }],
+    state: "{}",
+  },
   wantTab: "review",
   view: "board",
   wide: true,

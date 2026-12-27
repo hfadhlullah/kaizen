@@ -215,7 +215,9 @@ test("the Inbox chip shows only the items in no collection, and counts them", ()
 
 test("a link's picture: the saved one, else Reddit's own preview for a post, else none", () => {
   expect(linkImage({ url: "https://a.example/", image: "https://a.example/x.png" })).toBe("https://a.example/x.png");
-  expect(linkImage({ url: "https://www.reddit.com/r/x/comments/1XSH150/y/" })).toBe("https://share.redd.it/preview/post/1xsh150");
+  expect(linkImage({ url: "https://www.reddit.com/r/x/comments/1XSH150/y/" })).toBe(
+    "https://share.redd.it/preview/post/1xsh150",
+  );
   expect(linkImage({ url: "https://www.reddit.com/r/x/" })).toBe("");
   expect(linkImage({ url: "https://a.example/", image: "http://a.example/x.png" })).toBe("");
 });
@@ -223,7 +225,10 @@ test("a link's picture: the saved one, else Reddit's own preview for a post, els
 test("search: every word must be in an item's words, link, tags, collection or project", () => {
   const d = data({
     icebox: [
-      item("1", { text: "Find these trousers", link: { url: "https://reddit.com/r/mfa/x", title: "Where do i find this" } }),
+      item("1", {
+        text: "Find these trousers",
+        link: { url: "https://reddit.com/r/mfa/x", title: "Where do i find this" },
+      }),
       item("2", { text: "build an office bot", tags: ["automation"] }),
       item("3", { text: "house design", board: "Temuan" }),
     ],

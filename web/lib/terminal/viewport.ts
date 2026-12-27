@@ -7,8 +7,16 @@ let detach = () => {};
 const LEAST = 0.3;
 // The reading can settle after the last event, so it is taken again a little later (ms).
 const AGAIN = [100, 350, 1000];
-export function keyboardViewport(height: number, offsetTop: number, fullHeight: number, scale: number, focused: boolean) {
-  return focused && Math.abs(scale - 1) < 0.05 && fullHeight - height > 100 && height >= fullHeight * LEAST ? { height: Math.round(height), top: Math.round(offsetTop) } : null;
+export function keyboardViewport(
+  height: number,
+  offsetTop: number,
+  fullHeight: number,
+  scale: number,
+  focused: boolean,
+) {
+  return focused && Math.abs(scale - 1) < 0.05 && fullHeight - height > 100 && height >= fullHeight * LEAST
+    ? { height: Math.round(height), top: Math.round(offsetTop) }
+    : null;
 }
 export function trackTerminalViewport() {
   if (users++ === 0) {
@@ -24,9 +32,10 @@ export function trackTerminalViewport() {
     const update = () => {
       const active = document.activeElement;
       const focused = active instanceof HTMLElement && !!active.closest(".term, .termkeys, .edpane");
-      const viewport = vv && matchMedia("(max-width:640px)").matches
-        ? keyboardViewport(vv.height, vv.offsetTop, window.innerHeight, vv.scale, focused)
-        : null;
+      const viewport =
+        vv && matchMedia("(max-width:640px)").matches
+          ? keyboardViewport(vv.height, vv.offsetTop, window.innerHeight, vv.scale, focused)
+          : null;
       if (!viewport) return clear();
       rootStyle.setProperty("--term-viewport-height", `${viewport.height}px`);
       rootStyle.setProperty("--term-viewport-top", `${viewport.top}px`);
@@ -66,5 +75,7 @@ export function trackTerminalViewport() {
       clear();
     };
   }
-  return () => { if (--users === 0) detach(); };
+  return () => {
+    if (--users === 0) detach();
+  };
 }

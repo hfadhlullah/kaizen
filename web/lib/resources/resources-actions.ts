@@ -29,8 +29,7 @@ export async function killTerminal(key: string) {
   await loadResources();
 }
 // Cleanup: a new Claude Code in the Home window, starting on the disk-cleanup skill.
-export const startCleanup = () =>
-  void host.open.homeStart({ agent: "claude", prompt: "/disk-cleanup" });
+export const startCleanup = () => void host.open.homeStart({ agent: "claude", prompt: "/disk-cleanup" });
 // Open: the board shows that terminal in its workspace; with no board to answer, the page goes there.
 export function openTerminal(t: { key: string; dir?: string; ws: string }) {
   setResources({ open: false, confirm: "", failed: "" });
@@ -41,7 +40,11 @@ export async function loadPorts() {
   try {
     const r = await fetch("/ports");
     // Not ok: a board started before the Ports list existed has no such route; say so instead of reading forever.
-    setResources(r.ok ? { ports: await r.json(), portsError: "" } : { portsError: "The board is older than this list: restart it to see ports." });
+    setResources(
+      r.ok
+        ? { ports: await r.json(), portsError: "" }
+        : { portsError: "The board is older than this list: restart it to see ports." },
+    );
   } catch {
     setResources({ portsError: "The board did not answer." });
   }
@@ -50,8 +53,13 @@ export async function loadPorts() {
 export async function stopPortOf(port: number) {
   setResources({ confirmPort: 0 });
   try {
-    const r = await fetch("/port/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ port }) });
-    if (!r.ok) toast(`Could not stop localhost:${port}: ${((await r.json()) as { error?: string }).error ?? "unknown error"}`);
+    const r = await fetch("/port/stop", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ port }),
+    });
+    if (!r.ok)
+      toast(`Could not stop localhost:${port}: ${((await r.json()) as { error?: string }).error ?? "unknown error"}`);
   } catch {
     toast(`Could not stop localhost:${port}: the board did not answer`);
   }

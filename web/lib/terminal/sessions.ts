@@ -9,6 +9,13 @@ export function terminalSessions(cards: any[], shells: any[]) {
       sessions.set(key, { ...c, pty });
     }
   }
-  for (const s of shells) sessions.set(s.key, { kind: "shell", text: s.title, where: s.dir.replace(/[\\/]\.kaizen$/, ""), state: s.dir, pty: { key: s.key, alive: true, asking: false } });
+  for (const s of shells)
+    sessions.set(s.key, {
+      kind: "shell",
+      text: s.title,
+      where: s.dir.replace(/[\\/]\.kaizen$/, ""),
+      state: s.dir,
+      pty: { key: s.key, alive: true, asking: false },
+    });
   return sessions;
 }

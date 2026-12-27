@@ -127,11 +127,14 @@ export function SkillCard({ id }: { id: string }) {
                 Repair
               </Button>
             )}
-            {!s.rea && !s.off && !s.agents.some((a: any) => a.state === "other") && s.agents.some((a: any) => a.state === "missing") && (
-              <Button data-skill={s.id} data-on="true" onClick={() => void setSkill(s.id, true, false)}>
-                Install
-              </Button>
-            )}
+            {!s.rea &&
+              !s.off &&
+              !s.agents.some((a: any) => a.state === "other") &&
+              s.agents.some((a: any) => a.state === "missing") && (
+                <Button data-skill={s.id} data-on="true" onClick={() => void setSkill(s.id, true, false)}>
+                  Install
+                </Button>
+              )}
             <Switch
               data-skill={s.id}
               aria-label={s.title}
@@ -180,22 +183,30 @@ function SkillMark({ id }: { id: string }) {
 // Which agents have a skill: each agent's icon, lit when it has it. An agent not installed here is left out, even when
 // its folder exists.
 function AgentMarks({ agents }: { agents: { agent: string; state: string }[] }) {
-  const absent = useSettings((s) => s.data?.agents?.agents?.filter((a) => !a.installed).map((a) => a.cmd).join(" ") ?? "");
+  const absent = useSettings(
+    (s) =>
+      s.data?.agents?.agents
+        ?.filter((a) => !a.installed)
+        .map((a) => a.cmd)
+        .join(" ") ?? "",
+  );
   const gone = new Set(absent.split(" "));
-  return agents.filter((a) => !gone.has(AGENT_CMD[a.agent] ?? "")).map((a) => {
-    const t = `${a.agent}: ${WORD[a.state] ?? a.state}`;
-    return (
-      <img
-        key={a.agent}
-        src={AGENT_FAVICONS[AGENT_CMD[a.agent] ?? ""] ?? ""}
-        width={18}
-        height={18}
-        alt={t}
-        title={t}
-        className={cn("rounded-[3px]", a.state !== "installed" && "opacity-30 grayscale")}
-      />
-    );
-  });
+  return agents
+    .filter((a) => !gone.has(AGENT_CMD[a.agent] ?? ""))
+    .map((a) => {
+      const t = `${a.agent}: ${WORD[a.state] ?? a.state}`;
+      return (
+        <img
+          key={a.agent}
+          src={AGENT_FAVICONS[AGENT_CMD[a.agent] ?? ""] ?? ""}
+          width={18}
+          height={18}
+          alt={t}
+          title={t}
+          className={cn("rounded-[3px]", a.state !== "installed" && "opacity-30 grayscale")}
+        />
+      );
+    });
 }
 const tag = "ml-1.5 rounded-xs border border-border px-1.5 text-[10.5px] font-normal text-muted-foreground";
 
@@ -275,8 +286,8 @@ export function AgentSetupCard() {
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <b className="text-sm font-medium">Kaizen is not set up for your agents yet</b>
         <span className="text-xs text-muted-foreground">
-          The app copies kaizen to your home folder and links its skills, subagents and commands into Claude Code, Codex and
-          your other agents when it starts. If that did not finish, set it up here.
+          The app copies kaizen to your home folder and links its skills, subagents and commands into Claude Code, Codex
+          and your other agents when it starts. If that did not finish, set it up here.
         </span>
       </span>
       <Button data-a="agent-setup" onClick={() => void setupAgents()}>
@@ -334,13 +345,17 @@ export function PluginSkillCard({ plugin }: { plugin: string }) {
   return (
     <details className="group px-3.5 py-2.5" data-plugin={p.plugin}>
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2.5 [&::-webkit-details-marker]:hidden">
-        {p.owner ? <OwnerMark source={p.owner} name={p.plugin} /> : <svg
-          viewBox="0 0 24 24"
-          aria-hidden="true"
-          className="size-6 shrink-0 fill-none stroke-current stroke-[1.6] [stroke-linecap:round] [stroke-linejoin:round]"
-        >
-          <path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3" />
-        </svg>}
+        {p.owner ? (
+          <OwnerMark source={p.owner} name={p.plugin} />
+        ) : (
+          <svg
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            className="size-6 shrink-0 fill-none stroke-current stroke-[1.6] [stroke-linecap:round] [stroke-linejoin:round]"
+          >
+            <path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 0 1-12 0zM12 18v3" />
+          </svg>
+        )}
         <span className="min-w-0 flex-[1_1_200px]">
           <b className="block font-medium">
             {p.plugin}
@@ -353,16 +368,18 @@ export function PluginSkillCard({ plugin }: { plugin: string }) {
             {p.store ? " · installed from the store" : ""}
           </span>
         </span>
-        {p.user && (<Button
-          data-remove-plugin={p.plugin}
-          disabled={busy}
-          onClick={(e) => {
-            e.preventDefault(); // a click on the button is not a click on the row's open/close
-            void removePlugin(p);
-          }}
-        >
-          {busy ? "Removing…" : "Remove"}
-        </Button>)}
+        {p.user && (
+          <Button
+            data-remove-plugin={p.plugin}
+            disabled={busy}
+            onClick={(e) => {
+              e.preventDefault(); // a click on the button is not a click on the row's open/close
+              void removePlugin(p);
+            }}
+          >
+            {busy ? "Removing…" : "Remove"}
+          </Button>
+        )}
         <span aria-hidden="true" className="text-xs text-muted-foreground group-open:rotate-90">
           ›
         </span>

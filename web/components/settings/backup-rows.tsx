@@ -7,8 +7,19 @@ import { BackupSetup, SaveRecovery } from "./backup-setup.tsx";
 import { EVERY, EveryPick } from "./every-pick.tsx";
 
 const when = (t: string) =>
-  new Date(t).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-const DOT: Record<string, string> = { ok: "bg-success", warn: "bg-warning", bad: "bg-danger", off: "bg-muted-foreground" };
+  new Date(t).toLocaleString([], {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+const DOT: Record<string, string> = {
+  ok: "bg-success",
+  warn: "bg-warning",
+  bad: "bg-danger",
+  off: "bg-muted-foreground",
+};
 const POLL_MS = 4000;
 
 // Settings → Backup, one row per kind. The password is shown once, at setup, and goes into the recovery file: both only
@@ -26,7 +37,10 @@ export function BackupRow({ which }: { which: string }) {
     return (
       <div id="bk-state" role="status" className="px-3.5 py-3">
         <p className="flex items-start gap-2.5 text-sm text-strong">
-          <span aria-hidden className={`mt-1.5 size-2 flex-none rounded-full ${DOT[running ? "off" : b.health.level]}`} />
+          <span
+            aria-hidden
+            className={`mt-1.5 size-2 flex-none rounded-full ${DOT[running ? "off" : b.health.level]}`}
+          />
           <span className="min-w-0 [overflow-wrap:anywhere]">{running ? "Backing up now…" : b.health.text}</span>
         </p>
         <p className="mt-1 pl-[18px] text-xs leading-normal text-muted-foreground">
@@ -41,9 +55,7 @@ export function BackupRow({ which }: { which: string }) {
               nobody can open the backup.
             </>
           ) : (
-            <>
-              Install restic with your package manager, then open this page again.
-            </>
+            <>Install restic with your package manager, then open this page again.</>
           )}
         </p>
         {!b.setUp && b.restic && <BackupSetup b={b} />}
@@ -62,7 +74,12 @@ export function BackupRow({ which }: { which: string }) {
         }
       >
         {(p) => (
-          <SaveRecovery id={p.id} aria-describedby={p["aria-describedby"]} disabled={!b.setUp || !b.here} get={askRecovery} />
+          <SaveRecovery
+            id={p.id}
+            aria-describedby={p["aria-describedby"]}
+            disabled={!b.setUp || !b.here}
+            get={askRecovery}
+          />
         )}
       </Field>
     );

@@ -10,7 +10,9 @@ test("file URIs round-trip, and a URI outside the root names no path", () => {
   expect(rootUri("C:\\work\\p")).toBe("file:///C:/work/p");
 });
 test("urls", () => {
-  expect(lspUrl({ origin: "http://127.0.0.1:7431", dir: "/p/.kaizen", root: "project", ws: "", server: "ts" })).toBe("ws://127.0.0.1:7431/lsp?dir=%2Fp%2F.kaizen&root=project&ws=&server=ts");
+  expect(lspUrl({ origin: "http://127.0.0.1:7431", dir: "/p/.kaizen", root: "project", ws: "", server: "ts" })).toBe(
+    "ws://127.0.0.1:7431/lsp?dir=%2Fp%2F.kaizen&root=project&ws=&server=ts",
+  );
   expect(infoUrl({ dir: "/p", root: "project", ws: "" }, "a.ts")).toContain("path=a.ts");
 });
 test("the chip says what is going on", () => {

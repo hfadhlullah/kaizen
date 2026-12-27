@@ -1,6 +1,14 @@
 import { useRef, useState } from "react";
 import { BUSY, type MainStep, type Step, gitAct, busyOf, useGit } from "@lib/git";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Icon } from "@web/ui";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Icon,
+} from "@web/ui";
 
 // One split button: the main step (Stage all, then Commit, then the next remote step) and a menu with every step,
 // each unavailable one saying why under its name.

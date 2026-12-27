@@ -11,7 +11,19 @@ import {
   type Start,
   branchSlug,
 } from "@lib/project";
-import { Button, Checkbox, Dialog, DialogContent, DialogTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@web/ui";
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@web/ui";
 import { Field } from "@components/shared";
 
 type View = Start | "menu";

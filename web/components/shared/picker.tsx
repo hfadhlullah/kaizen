@@ -1,6 +1,17 @@
 import { useState, type ReactNode } from "react";
 import { cn } from "@lib/core";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, Icon, Popover, PopoverContent, PopoverTrigger } from "@web/ui";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  Icon,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@web/ui";
 
 // `group` heads a run of rows (sources under their platform); `icon` leads the row and the button; `count` trails it;
 // `removable` puts a remove button on the row, which calls the Picker's `onRemove`.

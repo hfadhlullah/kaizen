@@ -5,7 +5,15 @@ import { Button, Input } from "@web/ui";
 import { Field } from "@components/shared";
 
 // A button that saves the backup's recovery file. `get` answers its content, or null when the user said no.
-export function SaveRecovery({ get, ...props }: { get: () => unknown; id?: string; disabled?: boolean; "aria-describedby"?: string }) {
+export function SaveRecovery({
+  get,
+  ...props
+}: {
+  get: () => unknown;
+  id?: string;
+  disabled?: boolean;
+  "aria-describedby"?: string;
+}) {
   const link = useRef<HTMLAnchorElement>(null);
   const save = async () => {
     const content = await get();
@@ -59,7 +67,11 @@ export function BackupSetup({ b }: { b: any }) {
         Open this page on the computer itself to set it up: it shows a password.
       </p>
     );
-  const error = err ? <p role="alert" className="mt-2 text-xs text-danger">{err}</p> : null;
+  const error = err ? (
+    <p role="alert" className="mt-2 text-xs text-danger">
+      {err}
+    </p>
+  ) : null;
   if (!step)
     return (
       <div className="mt-3 pl-[18px]">
@@ -105,7 +117,11 @@ export function BackupSetup({ b }: { b: any }) {
         </>
       )}
       <Field
-        label={step.exists ? "There is a backup here already. Its password:" : "Type the last 5 characters from the copy you saved"}
+        label={
+          step.exists
+            ? "There is a backup here already. Its password:"
+            : "Type the last 5 characters from the copy you saved"
+        }
       >
         {(p) => (
           <Input

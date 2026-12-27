@@ -10,11 +10,15 @@ import { leaves, prune, wsKey, type Node } from "./layout.ts";
 export { leaves, nearestPane, prune, wsKey, type Box, type Node } from "./layout.ts";
 
 // A run that is over: abandoned, or done and neither waiting on an approval nor on its commit. It is History.
-export const finished = (c) => c.kind === "run" && (c.status === "abandoned" || (c.status === "done" && c.accept !== "needs" && !gitDue(c)));
+export const finished = (c) =>
+  c.kind === "run" && (c.status === "abandoned" || (c.status === "done" && c.accept !== "needs" && !gitDue(c)));
 const here = (c, dir: string, ws: string, wsOfCard) => c.state === dir && wsOfCard(c) === ws;
 // The cards whose agent terminals get tabs in a workspace: runs not over, and tasks whose agent is open.
 export const liveIn = (cards: any[], dir: string, ws: string, wsOfCard) =>
-  cards.filter((c) => !c.archived && here(c, dir, ws, wsOfCard) && (c.kind === "idea" ? !!c.pty : c.kind === "run" && !finished(c)));
+  cards.filter(
+    (c) =>
+      !c.archived && here(c, dir, ws, wsOfCard) && (c.kind === "idea" ? !!c.pty : c.kind === "run" && !finished(c)),
+  );
 // History: the workspace's finished runs, newest first.
 export const historyOf = (cards: any[], dir: string, ws: string, wsOfCard) =>
   cards.filter((c) => finished(c) && here(c, dir, ws, wsOfCard)).sort((a, b) => (b.moved ?? 0) - (a.moved ?? 0));
@@ -47,7 +51,12 @@ export function migrate(all: Record<string, Saved>, cards: any[], keyOf: (c) => 
 }
 
 // A run that waits on the user (an approval, a question, a done run to accept).
-export const awaiting = (c) => c.kind === "run" && (c.status === "waiting" || (c.status === "done" && c.accept === "needs") || gitDue(c) || !!(c.pty?.alive && c.pty.asking));
+export const awaiting = (c) =>
+  c.kind === "run" &&
+  (c.status === "waiting" ||
+    (c.status === "done" && c.accept === "needs") ||
+    gitDue(c) ||
+    !!(c.pty?.alive && c.pty.asking));
 // The panel's picker: the workspace's runs not over (waiting on you first, then the newest), as the
 // sidebar count shows them.
 export const pickable = (cards: any[], dir: string, ws: string, wsOfCard) =>
@@ -59,7 +68,8 @@ export const pickable = (cards: any[], dir: string, ws: string, wsOfCard) =>
 export const chosen = (live: any[], hist: any[], picked?: string | null, keyOf: (c) => string = (c) => c.id) =>
   [...live, ...hist].find((c) => keyOf(c) === picked) ?? live[0] ?? null;
 // A run the picker lists that this visit has not seen yet: it was just created.
-export const newRun = (live: any[], seen: Set<string>, keyOf: (c) => string = (c) => c.id) => live.find((c) => !seen.has(keyOf(c)));
+export const newRun = (live: any[], seen: Set<string>, keyOf: (c) => string = (c) => c.id) =>
+  live.find((c) => !seen.has(keyOf(c)));
 
 // The terminal the board launched for each stage of a run: plan/impl/review sub-tab -> pty key.
 // plan, impl and review are recorded when the board launches them (the task's agent once its run
@@ -84,14 +94,17 @@ export function stageKeys(c): Record<string, string> {
 // "Review · Claude"; the rest keep the agent's name, numbered when there are several.
 export function stageTabs(c, agent: string): { key: string; title: string }[] {
   const word = { explore: "Explore", plan: "Plan", impl: "Build", review: "Review" },
-    all: string[] = c?.pty ? c.pty.all ?? [c.pty.key] : [],
+    all: string[] = c?.pty ? (c.pty.all ?? [c.pty.key]) : [],
     by = new Map(Object.entries(stageKeys(c)).map(([s, k]) => [k, word[s]])),
     free = all.filter((k) => !by.has(k)),
     now = c?.stage === "explore" ? "Explore" : word[{ 1: "plan", 2: "impl", 3: "review" }[c?.column as number] ?? ""],
     last = all.at(-1);
   // One terminal can carry several stages: the newest staged one is named for where the run is now.
   if (now && last && by.has(last)) by.set(last, now);
-  return all.map((key) => ({ key, title: by.has(key) ? `${by.get(key)} · ${agent}` : agent + (free.length > 1 ? " " + (free.indexOf(key) + 1) : "") }));
+  return all.map((key) => ({
+    key,
+    title: by.has(key) ? `${by.get(key)} · ${agent}` : agent + (free.length > 1 ? " " + (free.indexOf(key) + 1) : ""),
+  }));
 }
 
 // A run at review or done: its localhost Preview may open the Browser.
@@ -101,7 +114,9 @@ export const reviewing = (c) => c.kind === "run" && (c.column === 3 || c.status 
 // the Preview's first address. Another project on the Preview's port never wins.
 // ponytail: with no Preview match the lowest port wins, which may be an asset server (Vite) over the app.
 export function devUrl(pv: string | null | undefined, ports: number[]): string | undefined {
-  const all = pv ? [...pv.matchAll(/https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?[^\s)`'"<>]*/g)].map((m) => m[0]) : [];
+  const all = pv
+    ? [...pv.matchAll(/https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?[^\s)`'"<>]*/g)].map((m) => m[0])
+    : [];
   const portOf = (u: string) => Number(new URL(u).port || 80);
   return all.find((u) => ports.includes(portOf(u))) ?? (ports.length ? `http://localhost:${ports[0]}` : all[0]);
 }
@@ -109,10 +124,11 @@ export function devUrl(pv: string | null | undefined, ports: number[]): string |
 // keys present and not yet reviewing on the last tick: a run must have been seen short of review to have moved there. A
 // finished run that only shows up later (the board's card lists fill in over a few ticks) has not moved, and opened
 // the Browser again and again as each old run arrived.
-export const toOpen = (cards: any[], before: Set<string>, seen: string[], keyOf: (c) => string) => cards.filter((c) => reviewing(c) && before.has(keyOf(c)) && !seen.includes(keyOf(c)));
+export const toOpen = (cards: any[], before: Set<string>, seen: string[], keyOf: (c) => string) =>
+  cards.filter((c) => reviewing(c) && before.has(keyOf(c)) && !seen.includes(keyOf(c)));
 // The `before` set for the next tick.
-export const notYetReviewing = (cards: any[], keyOf: (c) => string) => new Set(cards.filter((c) => !reviewing(c)).map(keyOf));
-
+export const notYetReviewing = (cards: any[], keyOf: (c) => string) =>
+  new Set(cards.filter((c) => !reviewing(c)).map(keyOf));
 
 // The sidebar card's agents, the project drag's moveTo and gitDue moved to lib/rail (no DOM there); re-exported so the run view and its tests keep their imports.
 export * from "@lib/rail/agents.ts";

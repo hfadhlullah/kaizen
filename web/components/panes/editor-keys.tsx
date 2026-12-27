@@ -6,7 +6,18 @@ import { trackTerminalViewport } from "@lib/terminal";
 // The Editor's key row on a phone: Space (a tap types one; hold and slide moves the cursor, up and down a line too), and
 // the keys a phone keyboard buries. Every key keeps the focus in the file (pointerdown + preventDefault), so the soft
 // keyboard stays up, and while the file is focused the page fits the visible area above that keyboard (lib/terminal/viewport.ts).
-const KEYS: [string, string][] = [["Tab", "Tab"], ["Esc", "Escape"], ["{", "{"], ["}", "}"], ["(", "("], [")", ")"], ["[", "["], ["]", "]"], [";", ";"], ['"', '"']];
+const KEYS: [string, string][] = [
+  ["Tab", "Tab"],
+  ["Esc", "Escape"],
+  ["{", "{"],
+  ["}", "}"],
+  ["(", "("],
+  [")", ")"],
+  ["[", "["],
+  ["]", "]"],
+  [";", ";"],
+  ['"', '"'],
+];
 const key = "h-8 min-w-8 shrink-0 rounded-md bg-muted px-2 font-mono text-xs text-foreground active:bg-accent";
 
 export function EditorKeys({ engine }: { engine: () => EditorHandle | null }) {
@@ -34,12 +45,20 @@ export function EditorKeys({ engine }: { engine: () => EditorHandle | null }) {
         ref={space}
         type="button"
         aria-label="Space: hold and slide to move the cursor"
-        className={key + " min-w-28 font-sans text-muted-foreground [&.on]:bg-[var(--accent)] [&.on]:text-[var(--on-accent)]"}
+        className={
+          key + " min-w-28 font-sans text-muted-foreground [&.on]:bg-[var(--accent)] [&.on]:text-[var(--on-accent)]"
+        }
       >
         Space · slide
       </button>
       {KEYS.map(([label, k]) => (
-        <button key={k} type="button" className={key} onPointerDown={(e) => e.preventDefault()} onClick={() => press(k)}>
+        <button
+          key={k}
+          type="button"
+          className={key}
+          onPointerDown={(e) => e.preventDefault()}
+          onClick={() => press(k)}
+        >
           {label}
         </button>
       ))}

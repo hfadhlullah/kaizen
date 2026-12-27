@@ -1,11 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  SettingsLoading,
-  SettingsNav,
-  Tile,
-  UpdateBar,
-  SettingsSection,
-} from "@components/settings";
+import { SettingsLoading, SettingsNav, Tile, UpdateBar, SettingsSection } from "@components/settings";
 import { PageFrame } from "@components/layout";
 import { panelBody } from "@lib/run";
 import { useNarrow } from "@lib/shared";

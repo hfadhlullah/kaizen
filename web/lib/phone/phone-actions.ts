@@ -56,8 +56,7 @@ export async function newSheet(dir?: string, ws?: string) {
       const kind = kinds[i]!,
         cmd = kind.cmd;
       // Home: the Home window starts it (POST /shell {home:true}) and opens full screen.
-      if (pick < 0)
-        return void host.open.homeStart({ agent: cmd, yolo: !!kind.yolo && yolo });
+      if (pick < 0) return void host.open.homeStart({ agent: cmd, yolo: !!kind.yolo && yolo });
       const at = spots[pick]!;
       const r = await fetch("/shell", {
         method: "POST",

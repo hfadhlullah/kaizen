@@ -59,7 +59,8 @@ export async function upgrade(v: Version): Promise<"no" | "restarting" | "opened
     : v.desktop
       ? {
           title: `Update the Kaizen app to ${v.latest}?`,
-          description: "The Kaizen app on that computer restarts, and agents it runs stop. This page reloads when it is back.",
+          description:
+            "The Kaizen app on that computer restarts, and agents it runs stop. This page reloads when it is back.",
           confirmLabel: "Update",
         }
       : {

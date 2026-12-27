@@ -19,7 +19,8 @@ const settle = () => {
   panelWaiters.clear();
 };
 // The live copy of the open card; the one the open passed only while its own first draw has not happened.
-const cardOf = (fresh: boolean) => getServer().state.cards.find((x: any) => key(x) === getPanel().openKey) ?? (fresh ? getPanel().card : null);
+const cardOf = (fresh: boolean) =>
+  getServer().state.cards.find((x: any) => key(x) === getPanel().openKey) ?? (fresh ? getPanel().card : null);
 
 export function usePanelRun() {
   const k = usePanel((s) => s.openKey),
@@ -110,7 +111,9 @@ export function usePanelRun() {
       ptabs: d.tabs.map((t) => t.k),
       fix: d.fix,
       footer: d.footer,
-      ...(d.kind === "doc" ? { body: "doc" as const, doc: { ...d.doc!, mark: d.needle && first ? ++markN : 0 }, top: s.top + 1 } : {}),
+      ...(d.kind === "doc"
+        ? { body: "doc" as const, doc: { ...d.doc!, mark: d.needle && first ? ++markN : 0 }, top: s.top + 1 }
+        : {}),
       ...(d.kind === "notes" ? { body: "notes" as const, top: s.top + 1 } : {}),
     }));
     if (d.kind === "notes") setNotes({ view: d.notes! });

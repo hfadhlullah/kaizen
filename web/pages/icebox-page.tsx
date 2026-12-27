@@ -59,7 +59,11 @@ import { Button, Checkbox, Icon, Input, Popover, PopoverContent, PopoverTrigger,
 export function IceboxPage() {
   return useRoute((r) => r.page === "icebox") ? <Icebox /> : null;
 }
-const KIND_TEXT: Record<string, string> = { client: "text-kind-client", finding: "text-kind-finding", people: "text-kind-people" };
+const KIND_TEXT: Record<string, string> = {
+  client: "text-kind-client",
+  finding: "text-kind-finding",
+  people: "text-kind-people",
+};
 function Icebox() {
   useIceData();
   // The board's project pickers change what shows: the "Showing" choice is a store, the board's data redraws it.
@@ -440,11 +444,15 @@ function Icebox() {
             label="More"
             className="w-56"
             items={[
-              ...(order.some(isWaiting)
-                ? [{ id: "ice-sw", label: "Swipe through them", onSelect: startSwipe }]
+              ...(order.some(isWaiting) ? [{ id: "ice-sw", label: "Swipe through them", onSelect: startSwipe }] : []),
+              ...(narrow
+                ? [{ id: "src-tog", label: `Sources · ${d.list.length}`, onSelect: () => setIce({ srcShow: true }) }]
                 : []),
-              ...(narrow ? [{ id: "src-tog", label: `Sources · ${d.list.length}`, onSelect: () => setIce({ srcShow: true }) }] : []),
-              { id: "ice-nb2", label: "New collection…", onSelect: () => void newCollection(to, single ? "" : capP?.label || "this project") },
+              {
+                id: "ice-nb2",
+                label: "New collection…",
+                onSelect: () => void newCollection(to, single ? "" : capP?.label || "this project"),
+              },
             ]}
           />
         </div>

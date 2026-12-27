@@ -4,8 +4,16 @@ import { EMPTY } from "./layout-store.ts";
 
 const ctx = { dir: "/p", ws: "/p/wt", k: "/p\n/p/wt" };
 const base = (o: Partial<DeriveIn> = {}): DeriveIn => ({
-  ctx, cards: [], shells: [], agents: [{ name: "Claude", cmd: "claude" }], serverAgents: [], elsewhere: new Set(), saved: EMPTY,
-  wsOfCard: () => "/p/wt", key: (c) => c.id, ...o,
+  ctx,
+  cards: [],
+  shells: [],
+  agents: [{ name: "Claude", cmd: "claude" }],
+  serverAgents: [],
+  elsewhere: new Set(),
+  saved: EMPTY,
+  wsOfCard: () => "/p/wt",
+  key: (c) => c.id,
+  ...o,
 });
 const run = (o: any = {}) => ({ kind: "run", id: "r1", state: "/p", status: "building", column: 2, ...o });
 
@@ -34,9 +42,18 @@ test("a run whose session is open elsewhere gets a wait tab", () => {
 });
 
 test("tabs opened by hand follow the terminals; a saved local tab is the Browser; duplicates go", () => {
-  const saved = { ...EMPTY, tabs: [{ id: "local", kind: "local", title: "localhost" }, { id: "sh:a", kind: "shell", title: "dup", key: "a" }] };
+  const saved = {
+    ...EMPTY,
+    tabs: [
+      { id: "local", kind: "local", title: "localhost" },
+      { id: "sh:a", kind: "shell", title: "dup", key: "a" },
+    ],
+  };
   const { tabs } = deriveTabs(base({ saved, shells: [{ key: "a", run: ctx.k, title: "Shell" }] }));
-  expect(tabs.map((t) => [t.id, t.title])).toEqual([["sh:a", "Shell"], ["local", "Browser"]]);
+  expect(tabs.map((t) => [t.id, t.title])).toEqual([
+    ["sh:a", "Shell"],
+    ["local", "Browser"],
+  ]);
 });
 
 test("a closed agent tab stays hidden, and returns when the agent was born again", () => {

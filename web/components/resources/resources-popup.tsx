@@ -361,7 +361,11 @@ function PortRow({ p }: { p: Port }) {
             <button type="button" className={btn} onClick={() => setResources({ confirmPort: 0 })}>
               Keep
             </button>
-            <button type="button" className={cn(btn, "border-danger/40 text-danger")} onClick={() => void stopPortOf(p.port)}>
+            <button
+              type="button"
+              className={cn(btn, "border-danger/40 text-danger")}
+              onClick={() => void stopPortOf(p.port)}
+            >
               Stop
             </button>
           </>
@@ -376,7 +380,10 @@ function PortRow({ p }: { p: Port }) {
             </button>
             <button
               type="button"
-              className={cn(btn, "[@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100")}
+              className={cn(
+                btn,
+                "[@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+              )}
               aria-label={`Stop localhost:${p.port}`}
               onClick={() => setResources({ confirmPort: p.port })}
             >

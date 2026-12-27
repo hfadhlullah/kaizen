@@ -15,7 +15,19 @@ import { pick as pickProject } from "@lib/project";
 import { setSettings } from "@lib/settings";
 import { rich } from "@lib/notes";
 import { dataUrls } from "@lib/shared";
-import { closePanel, getPanel, openAt, openPanel, openTabIn, openTermIn, openWorkspace, openWsIn, redrawPanel, refetchPanel, setPanel } from "@lib/run";
+import {
+  closePanel,
+  getPanel,
+  openAt,
+  openPanel,
+  openTabIn,
+  openTermIn,
+  openWorkspace,
+  openWsIn,
+  redrawPanel,
+  refetchPanel,
+  setPanel,
+} from "@lib/run";
 
 // A card's run or task, in place. A card of another project switches the board to that project first; one the board does not
 // have (not loaded, or another project) is false, and the caller changes the address.
@@ -25,7 +37,7 @@ function openCardIn({ dir, id, text }: { dir: string; id?: string; text?: string
       (x: any) => x.state === dir && (id ? x.kind === "run" && x.id === id : x.kind === "idea" && x.text === text),
     );
   const c = find();
-  if (c) return openWorkspace(c), true;
+  if (c) return (openWorkspace(c), true);
   if (!dir || dir === getServer().dir) return false;
   const href = cardHref({ state: dir, kind: id ? "run" : "idea", id, text });
   pickProject(dir)
@@ -67,7 +79,8 @@ export function initHost() {
     pop: () => soundPick() !== "off" && playSound("pop"),
     motion,
     agentLine: via,
-    openCard: (c, tab, item) => (item != null ? openAt(c, tab === "backlog" ? "backlog" : "finding", item) : openPanel(c)),
+    openCard: (c, tab, item) =>
+      item != null ? openAt(c, tab === "backlog" ? "backlog" : "finding", item) : openPanel(c),
     openWorkspace,
     loadBoard: () => load(),
     launched: (c, pty) => {

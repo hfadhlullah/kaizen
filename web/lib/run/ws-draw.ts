@@ -16,10 +16,22 @@ export const mineNow = () => getServer().state.cards.filter((c) => c.state === c
 export function tabs(): Tab[] {
   const w = getWs(),
     { tabs: out, revive } = deriveTabs({
-      ctx: cx(), cards: getServer().state.cards, shells: w.shells, agents: w.agents, serverAgents: getServer().state.agents ?? [],
-      elsewhere: new Set(w.elsewhere), saved: saved(), wsOfCard, key,
+      ctx: cx(),
+      cards: getServer().state.cards,
+      shells: w.shells,
+      agents: w.agents,
+      serverAgents: getServer().state.agents ?? [],
+      elsewhere: new Set(w.elsewhere),
+      saved: saved(),
+      wsOfCard,
+      key,
     });
-  if (revive.length) edit((s) => ({ ...s, hidden: s.hidden.filter((h) => !revive.includes(h)), hb: Object.fromEntries(Object.entries(s.hb ?? {}).filter(([x]) => !revive.includes(x))) }));
+  if (revive.length)
+    edit((s) => ({
+      ...s,
+      hidden: s.hidden.filter((h) => !revive.includes(h)),
+      hb: Object.fromEntries(Object.entries(s.hb ?? {}).filter(([x]) => !revive.includes(x))),
+    }));
   return out;
 }
 
@@ -46,7 +58,10 @@ export function draw() {
   const ts = tabs(),
     ctx = cx();
   // Every item sits in exactly one screen: new ones are placed, closed ones leave.
-  placeItems(ctx.k, ts.map((t) => t.id));
+  placeItems(
+    ctx.k,
+    ts.map((t) => t.id),
+  );
   const s = saved(),
     scs = s.screens,
     cur = scs.find((sc) => sc.id === s.on);
@@ -60,7 +75,13 @@ export function draw() {
     screens: scs.map((sc) => {
       const ids = leaves(sc.tree),
         { id, kind, title, agent } = item(ids[0]);
-      return { id: sc.id, ids, focus: sc.focus, title: ids.map((x) => item(x).title).join(" + "), first: { id, kind, title, agent } };
+      return {
+        id: sc.id,
+        ids,
+        focus: sc.focus,
+        title: ids.map((x) => item(x).title).join(" + "),
+        first: { id, kind, title, agent },
+      };
     }),
     on: s.on,
     split: !!cur,
@@ -71,7 +92,12 @@ export function draw() {
     items: ts,
     wsk: ctx.k,
     ws: ctx,
-    history: historyOf(getServer().state.cards, ctx.dir, ctx.ws, wsOfCard).map((c) => ({ k: key(c), title: titleOf(c), state: stateOf(c), line: `${c.status} · ${age(c.moved ?? now, now)} ago` })),
+    history: historyOf(getServer().state.cards, ctx.dir, ctx.ws, wsOfCard).map((c) => ({
+      k: key(c),
+      title: titleOf(c),
+      state: stateOf(c),
+      line: `${c.status} · ${age(c.moved ?? now, now)} ago`,
+    })),
     empty: !scs.length,
   });
   // Every pane stays mounted when the workspace is left, up to the cap (kept.ts): this one is the most recent.
@@ -96,7 +122,14 @@ export function mountPanel() {
   setWs({ card: c });
   // The picker is React (components/run/run-picker.tsx): the run shown, a dot when another needs you, the runs, then History.
   const now = Date.now(),
-    row = (r) => ({ k: key(r), title: titleOf(r), state: stateOf(r), line: `${gitDue(r) ? `waiting on you · ${dueWord(r)}` : awaiting(r) ? "needs you" : r.status} · ${age(r.moved ?? now, now)}` });
-  setRunView({ picker: { cur: row(c), live: live.map(row), hist: hist.map(row), other: live.some((r) => r !== c && awaiting(r)) } });
+    row = (r) => ({
+      k: key(r),
+      title: titleOf(r),
+      state: stateOf(r),
+      line: `${gitDue(r) ? `waiting on you · ${dueWord(r)}` : awaiting(r) ? "needs you" : r.status} · ${age(r.moved ?? now, now)}`,
+    });
+  setRunView({
+    picker: { cur: row(c), live: live.map(row), hist: hist.map(row), other: live.some((r) => r !== c && awaiting(r)) },
+  });
   if (getPanel().openKey !== key(c)) openPanel(c);
 }

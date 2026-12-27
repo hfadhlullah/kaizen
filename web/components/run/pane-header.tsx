@@ -1,6 +1,13 @@
 import { run, useRunView } from "@lib/run";
 import { IconButton } from "@components/shared";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger, Icon } from "@web/ui";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+  Icon,
+} from "@web/ui";
 
 // What a pane's header holds (the header element, its handle for dragging, is pane.tsx's): the title, a menu that moves
 // the pane into another tab or a tab of its own, and × that closes it.
@@ -29,7 +36,13 @@ export function PaneHeader({ id }: { id: string }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <IconButton size="sm" icon="x" label="Close" aria-label={`Close ${title}`} onClick={() => run.act.closeItem(id)} />
+      <IconButton
+        size="sm"
+        icon="x"
+        label="Close"
+        aria-label={`Close ${title}`}
+        onClick={() => run.act.closeItem(id)}
+      />
     </>
   );
 }

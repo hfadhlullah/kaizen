@@ -6,7 +6,17 @@ export const EVERY: Record<string, { label: string; when: string }> = {
   month: { label: "month", when: "On the 1st." },
 };
 // The word in a sentence that changes: "Back up every day".
-export function EveryPick({ id, value, disabled, onPick }: { id: string; value: string; disabled?: boolean; onPick: (every: string) => void }) {
+export function EveryPick({
+  id,
+  value,
+  disabled,
+  onPick,
+}: {
+  id: string;
+  value: string;
+  disabled?: boolean;
+  onPick: (every: string) => void;
+}) {
   return (
     <Select value={value} disabled={disabled} onValueChange={onPick}>
       <SelectTrigger

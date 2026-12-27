@@ -78,7 +78,10 @@ export function TerminalTile({
       <header
         draggable
         title={`${c.kind === "run" ? c.id : c.text} · ${c.where}${index < 9 ? ` · Alt+${index + 1}` : ""}`}
-        className={cn("flex min-h-[26px] cursor-default select-none active:cursor-grabbing items-center gap-2 pr-1 pl-2.5", phone && "hidden")}
+        className={cn(
+          "flex min-h-[26px] cursor-default select-none active:cursor-grabbing items-center gap-2 pr-1 pl-2.5",
+          phone && "hidden",
+        )}
         onDragStart={(e) => {
           e.dataTransfer.setData("text/kz-term", k);
           e.dataTransfer.effectAllowed = "move";
@@ -111,9 +114,7 @@ export function TerminalTile({
             Resume
           </Button>
         )}
-        {c.kind !== "shell" && (
-          <IconButton icon="open" label="Open card" size="sm" onClick={() => host.openCard(c)} />
-        )}
+        {c.kind !== "shell" && <IconButton icon="open" label="Open card" size="sm" onClick={() => host.openCard(c)} />}
         <IconButton
           icon={max ? "min" : "max"}
           label={`${maxLabel} (Ctrl+Shift+M)`}
@@ -121,12 +122,7 @@ export function TerminalTile({
           onClick={() => (terminalLayout.toggleMax(k), focusTerminal(k))}
         />
         {!ended && <IconButton icon="dash" label="Hide" size="sm" onClick={hide} />}
-        <IconButton
-          icon="close"
-          label={ended ? "Close" : "Exit session"}
-          size="sm"
-          onClick={ended ? hide : exit}
-        />
+        <IconButton icon="close" label={ended ? "Close" : "Exit session"} size="sm" onClick={ended ? hide : exit} />
       </header>
       <TerminalPane
         sessionKey={k}

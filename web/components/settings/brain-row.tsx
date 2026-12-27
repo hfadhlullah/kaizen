@@ -73,11 +73,15 @@ function AutoRow({ b }: { b: any }) {
           <>
             {EVERY[a.every]?.when} Runs with kaizen closed. Claude only reads its memory; it uses a little of your plan.
             Your own edits stay.
-            {a.enabled && !a.timer && <span className="text-warning"> The timer is not running: turn this off and on.</span>}
+            {a.enabled && !a.timer && (
+              <span className="text-warning"> The timer is not running: turn this off and on.</span>
+            )}
             {(a.running || a.last) && (
               <>
                 <br />
-                {a.running ? "Updating now…" : `${a.last.ok ? "Last update" : "Last update failed"}, ${when(a.last.at)}: ${a.last.note}`}
+                {a.running
+                  ? "Updating now…"
+                  : `${a.last.ok ? "Last update" : "Last update failed"}, ${when(a.last.at)}: ${a.last.note}`}
               </>
             )}
           </>
@@ -154,8 +158,8 @@ function SyncRow({ b }: { b: any }) {
           >
             Make an empty private repository
           </a>
-          , then paste its SSH address here. Use the same one on each computer, and they share one brain. A public one on
-          GitHub is refused; anywhere else, make sure it is private.
+          , then paste its SSH address here. Use the same one on each computer, and they share one brain. A public one
+          on GitHub is refused; anywhere else, make sure it is private.
         </>
       }
     >

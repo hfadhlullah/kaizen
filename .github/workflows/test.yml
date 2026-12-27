@@ -27,4 +27,6 @@ jobs:
       - if: steps.bun.outcome == 'failure'
         uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      - if: runner.os == 'Linux'
+        run: bun run format:check
       - run: bun test --timeout 30000

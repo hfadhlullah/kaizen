@@ -3,7 +3,17 @@ import { addTask, taskDirs } from "@lib/board";
 import { pastedFiles, useDraft } from "@lib/shared";
 import { short } from "@lib/icebox";
 import { startDir, toast } from "@lib/core";
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Icon, Input, Label, Textarea } from "@web/ui";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Icon,
+  Input,
+  Label,
+  Textarea,
+} from "@web/ui";
 import { AttachButton, FormFrame, MicButton, Picker, ProjectMark } from "@components/shared";
 
 // The last project a new task went to, offered first next time.

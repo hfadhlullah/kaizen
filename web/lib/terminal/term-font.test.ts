@@ -1,7 +1,14 @@
 import { expect, test } from "bun:test";
 import { FONT_BASE, FONT_MAX, FONT_MIN, fontStep } from "./term-font.ts";
 
-const key = (code: string, mods = {}) => ({ code, shiftKey: false, altKey: false, ctrlKey: true, metaKey: false, ...mods });
+const key = (code: string, mods = {}) => ({
+  code,
+  shiftKey: false,
+  altKey: false,
+  ctrlKey: true,
+  metaKey: false,
+  ...mods,
+});
 
 test("font keys step within the bounds", () => {
   expect(fontStep(12, key("Equal"))).toBe(13);

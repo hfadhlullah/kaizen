@@ -1,6 +1,13 @@
 import { useEffect } from "react";
 import { runOf, setGit, useGit } from "@lib/git";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@web/ui";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@web/ui";
 import { GitIcon } from "./git-icon.tsx";
 
 // The two questions the tab asks in a dialog: discard changes (the file named, Cancel or Discard), and the preflight that

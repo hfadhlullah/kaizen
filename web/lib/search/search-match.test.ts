@@ -11,7 +11,11 @@ test("an empty query keeps every item", () => {
 test("every word must be present, in title, sub or keywords", () => {
   const l = [it("Global search", 0, "kaizen"), it("Search tests"), it("Board")];
   expect(match(l, "search kaizen").map((i) => i.title)).toEqual(["Global search"]);
-  expect(match(l, "SEARCH").map((i) => i.title).sort()).toEqual(["Global search", "Search tests"]);
+  expect(
+    match(l, "SEARCH")
+      .map((i) => i.title)
+      .sort(),
+  ).toEqual(["Global search", "Search tests"]);
 });
 
 test("title prefix beats title contains beats keywords, then recency", () => {

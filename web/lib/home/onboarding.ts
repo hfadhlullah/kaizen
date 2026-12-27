@@ -47,9 +47,24 @@ export const COPY = [
 export const STEP = { works: 0, agent: 1, ask: 2, look: 3, phone: 4 } as const;
 // The three presets in plain words. `id` is the preset's own name, which Settings → Runs shows.
 export const ASK = [
-  { id: "low", name: "You approve every step", tag: "Low · cheapest", text: "One agent session does the work. You approve the plan and the result." },
-  { id: "medium", name: "Balanced", tag: "Medium · recommended", text: "Separate agents plan, build and check. You approve the plan; problems the checker finds are fixed for you." },
-  { id: "ultra", name: "Hands-off", tag: "Ultra · costs the most", text: "Runs start to finish without asking, fixes problems itself and saves the work in git." },
+  {
+    id: "low",
+    name: "You approve every step",
+    tag: "Low · cheapest",
+    text: "One agent session does the work. You approve the plan and the result.",
+  },
+  {
+    id: "medium",
+    name: "Balanced",
+    tag: "Medium · recommended",
+    text: "Separate agents plan, build and check. You approve the plan; problems the checker finds are fixed for you.",
+  },
+  {
+    id: "ultra",
+    name: "Hands-off",
+    tag: "Ultra · costs the most",
+    text: "Runs start to finish without asking, fixes problems itself and saves the work in git.",
+  },
 ];
 // The steps' order of the flow in the first card: who does each, for the picture's colours.
 export const FLOW = [
@@ -253,8 +268,8 @@ function offerBun(b: { command: string; version: string }) {
 export function initOnboarding() {
   let alive = true;
   // A project was added: the board stops offering setup, so the Setup row goes now, not on the next reload.
-  const off = onProjectAdded(() =>
-    void call("/onboarding").then((c: Cfg | null) => c && alive && (set({ cfg: c }), setSetupRow(c))),
+  const off = onProjectAdded(
+    () => void call("/onboarding").then((c: Cfg | null) => c && alive && (set({ cfg: c }), setSetupRow(c))),
   );
   void (async () => {
     const cfg: Cfg | null = await call("/onboarding");

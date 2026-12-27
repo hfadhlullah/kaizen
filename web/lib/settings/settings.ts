@@ -269,15 +269,27 @@ export function genericSections(d: Data, env: Env): Map<string, Map<string, Item
   if (d.brain) {
     const w = "brain memory notes knowledge ";
     put("brain", "Your brain", item("br-row", "brain", w + "now update open", "notes"));
-    put("brain", "Your brain", item("br-auto", "brain", w + "auto update schedule every day week month itself", "auto"));
+    put(
+      "brain",
+      "Your brain",
+      item("br-auto", "brain", w + "auto update schedule every day week month itself", "auto"),
+    );
     put("brain", "Your other computers", item("br-sync", "brain", w + "sync git github repository private", "sync"));
-    put("brain", "Your AI agents", item("br-agents", "brain", w + "claude codex gemini agents connect start", "agents"));
+    put(
+      "brain",
+      "Your AI agents",
+      item("br-agents", "brain", w + "claude codex gemini agents connect start", "agents"),
+    );
   }
   if (d.backup) {
     const w = "backup restic encrypted restore daily copy ";
     put("backup", "Status", item("bk-state", "backup", w + "status last", "state"));
     put("backup", "Status", item("bk-now", "backup", w + "now test", "run"));
-    put("backup", "Schedule", item("bk-daily", "backup", w + "every day week month weekly monthly timer schedule often", "daily"));
+    put(
+      "backup",
+      "Schedule",
+      item("bk-daily", "backup", w + "every day week month weekly monthly timer schedule often", "daily"),
+    );
     put("backup", "Schedule", item("bk-time", "backup", w + "time clock", "time"));
     put("backup", "Status", item("bk-recovery", "backup", w + "password recovery file save download json", "recovery"));
     put("backup", "Contents", item("bk-where", "backup", w + "destination drive storage", "where"));
@@ -391,7 +403,10 @@ export function pageSections(page: string, d: Data, env: Env, generic = genericS
     out.push(top);
     if (tab === "store" && !env.searching)
       // Titled, so the page counts as a match and stays shown (an untitled section never does).
-      out.push({ title: "Find skills", items: [item("sk-store", "skill-store", "find skills store search install skills.sh")] });
+      out.push({
+        title: "Find skills",
+        items: [item("sk-store", "skill-store", "find skills store search install skills.sh")],
+      });
     if (tab === "kaizen" || env.searching)
       SKILL_GROUPS.filter(([g]) => d.skills.skills.some((s: any) => s.group === g)).forEach(([g, label], i) =>
         out.push({
@@ -422,7 +437,10 @@ export function pageSections(page: string, d: Data, env: Env, generic = genericS
         ),
       ].sort((x, y) => x.ref!.localeCompare(y.ref!));
       // Re-check scans the agents' folders again (it also happens each time the page loads and after any install or remove).
-      const [mine] = filterSections([{ title: "On this computer", extra: env.searching ? undefined : "recheck", items: rows }], sq).filter((x) => x.items.length);
+      const [mine] = filterSections(
+        [{ title: "On this computer", extra: env.searching ? undefined : "recheck", items: rows }],
+        sq,
+      ).filter((x) => x.items.length);
       if (mine && !env.skillAll && !sq && mine.items.length > MINE_SHOWN)
         mine.items = [...mine.items.slice(0, MINE_SHOWN), item("so-more", "skill-more", "show all skills")];
       if (mine) out.push(mine);

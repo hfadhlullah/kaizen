@@ -24,7 +24,11 @@ export async function kitFor() {
     navigate: leave,
     // The Notebook keeps its own project choice: pick it for the board too, then reload onto it.
     pickProject: async (dir: string) => {
-      await fetch("/cd", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ dir }) }).catch(() => null);
+      await fetch("/cd", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ dir }),
+      }).catch(() => null);
       try {
         localStorage.setItem("kz-proj", dir);
       } catch {}
@@ -37,7 +41,10 @@ function addProject(o: AddOpts) {
   if (onBoard) return openAdd(o);
   const q = new URLSearchParams({ view: "board", add: o.start ?? "1" });
   if (o.dir) q.set("adddir", o.dir);
-  kitFor().then((k) => k.openAdd(o), () => leave("/?" + q));
+  kitFor().then(
+    (k) => k.openAdd(o),
+    () => leave("/?" + q),
+  );
 }
 // Arriving from the notebook or Video with the sheet asked for.
 function openAsked() {
@@ -48,7 +55,14 @@ function openAsked() {
   q.delete("add");
   q.delete("adddir");
   history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
-  return setTimeout(() => openAdd({ dir, ...(add === "ws" || add === "folder" || add === "clone" || add === "create" ? { start: add } : {}) }), 400);
+  return setTimeout(
+    () =>
+      openAdd({
+        dir,
+        ...(add === "ws" || add === "folder" || add === "clone" || add === "create" ? { start: add } : {}),
+      }),
+    400,
+  );
 }
 // Rows are redrawn on every refresh, which restarts a CSS animation from 0deg: the state
 // icons jumped back mid-turn. Pinning each to the page clock's origin keeps them in phase

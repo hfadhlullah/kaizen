@@ -85,7 +85,15 @@ export function Panel() {
     phone = usePhone(),
     framed = inRun && !phone;
   const cls = usePanel((s) =>
-      cn(s.open && "open", s.docked && "docked", s.wide && "wide", s.parked && "parked", s.pn && "pn", s.pn && (s.pk === "files" ? "pkf" : "pkn"), s.ro && "ro"),
+      cn(
+        s.open && "open",
+        s.docked && "docked",
+        s.wide && "wide",
+        s.parked && "parked",
+        s.pn && "pn",
+        s.pn && (s.pk === "files" ? "pkf" : "pkn"),
+        s.ro && "ro",
+      ),
     ),
     on = usePanel((s) => s.open),
     parked = usePanel((s) => s.parked),
@@ -160,13 +168,7 @@ export function Panel() {
               >
                 <Icon id="t-book" />
               </button>
-              <button
-                className="pnotes"
-                id="pfiles"
-                title="Editor"
-                aria-label="Editor"
-                onClick={openProjectFiles}
-              >
+              <button className="pnotes" id="pfiles" title="Editor" aria-label="Editor" onClick={openProjectFiles}>
                 <Icon id="i-folder" />
               </button>
             </>

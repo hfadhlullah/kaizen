@@ -13,7 +13,17 @@ import { MicRow } from "./mic-row.tsx";
 import { PhoneCard, WhatsAppCard } from "@components/phone";
 import { OrchestrationFlow } from "./orchestration-flow.tsx";
 import { SettingRow } from "./setting-row.tsx";
-import { AgentSetupCard, BunCard, MoreSkills, MySkillsSearch, NoSkills, OutsideSkillCard, PluginSkillCard, SkillCard, SkillTabs } from "./skill-card.tsx";
+import {
+  AgentSetupCard,
+  BunCard,
+  MoreSkills,
+  MySkillsSearch,
+  NoSkills,
+  OutsideSkillCard,
+  PluginSkillCard,
+  SkillCard,
+  SkillTabs,
+} from "./skill-card.tsx";
 import { SkillStore } from "./skill-store.tsx";
 
 // One row of a Settings page, drawn by its kind from what the store holds (lib/settings/settings.ts decides which rows a page has).

@@ -390,7 +390,7 @@ test("shared side-menu code only opens React hosts the page has; no page wipes a
   const rd = (p: string) => readFileSync(join(web, p), "utf8");
   const ws = rd("lib/rail/rail-boot.ts");
   expect(ws.match(/\bopenAdd\(/g)?.length).toBe(3); // the board branch, the kit's, and the ?add= arrival
-  expect(ws).toMatch(/function addProject[\s\S]*?if \(onBoard\) return openAdd[\s\S]*?kitFor\(\)\.then\(\(k\) => k\.openAdd\(o\), \(\) => leave\(/);
+  expect(ws).toMatch(/function addProject[\s\S]*?if \(onBoard\) return openAdd[\s\S]*?kitFor\(\)\.then\(\s*\(k\) => k\.openAdd\(o\),\s*\(\) => leave\(/);
   // The list and the popups are gone from the old code and have a mount on each page that has them.
   expect(ws).not.toMatch(/drawList|drawPop|pfpop|wsMenu|rankDrag|innerHTML = drawn/);
   expect(existsSync(join(web, "board/resources.ts"))).toBe(false);

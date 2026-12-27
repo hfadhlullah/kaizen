@@ -1,6 +1,13 @@
 import { useState } from "react";
 import { cn } from "@lib/core";
-import { installStorePlugin, installStoreSkill, searchSkills, useSettings, type PluginHit, type StoreHit } from "@lib/settings";
+import {
+  installStorePlugin,
+  installStoreSkill,
+  searchSkills,
+  useSettings,
+  type PluginHit,
+  type StoreHit,
+} from "@lib/settings";
 import { Segmented } from "@components/shared";
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@web/ui";
 
@@ -28,7 +35,9 @@ const count = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 
 
 // The Install button's word: looking first, then installing.
 function useStep(name: string) {
-  return useSettings((s) => (s.busy === "look-" + name ? "Checking…" : s.busy === "store-" + name ? "Installing…" : ""));
+  return useSettings((s) =>
+    s.busy === "look-" + name ? "Checking…" : s.busy === "store-" + name ? "Installing…" : "",
+  );
 }
 const letter = (name: string) => (/[a-z0-9]/i.exec(name)?.[0] ?? "?").toUpperCase();
 const mark =
@@ -126,7 +135,11 @@ function PluginRow({ p, onInstalled }: { p: PluginHit; onInstalled: () => void }
         {p.installed ? (
           <span className="text-xs text-muted-foreground">Installed</span>
         ) : (
-          <Button data-install-plugin={p.name} disabled={!!step} onClick={() => void installStorePlugin(p).then((ok) => ok && onInstalled())}>
+          <Button
+            data-install-plugin={p.name}
+            disabled={!!step}
+            onClick={() => void installStorePlugin(p).then((ok) => ok && onInstalled())}
+          >
             {step || "Install…"}
           </Button>
         )}
@@ -187,7 +200,11 @@ export function SkillStore() {
       >
         <Input
           aria-label="Search skills"
-          placeholder={source === "skills" ? "Search skills.sh, for example pdf, design or testing" : "Filter Anthropic's official plugins"}
+          placeholder={
+            source === "skills"
+              ? "Search skills.sh, for example pdf, design or testing"
+              : "Filter Anthropic's official plugins"
+          }
           value={q}
           onChange={(e) => setQ(e.target.value)}
           maxLength={100}
@@ -198,7 +215,9 @@ export function SkillStore() {
       </form>
       {/* How each source is checked, in a popup by the field (a tap opens it, so it works on a phone too). */}
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        {source === "skills" ? "Audited by Gen, Socket and Snyk, and scanned before install." : "Anthropic's official plugins. No audit, so every install asks twice."}
+        {source === "skills"
+          ? "Audited by Gen, Socket and Snyk, and scanned before install."
+          : "Anthropic's official plugins. No audit, so every install asks twice."}
         <Popover>
           <PopoverTrigger asChild>
             <button

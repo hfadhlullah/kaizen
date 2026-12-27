@@ -19,51 +19,55 @@ let asked: Set<string> | null = null;
 // column slides to the new one, one that starts needing you flashes. null: the first load is not news.
 let before: Seen | null = null;
 
-export const initOnState = () => setEngine(async (next, prev) => {
-  const was = getPanel().openKey && prev.cards.find((x) => key(x) === getPanel().openKey);
-  for (const c of next.cards) {
-    if (c.kind !== "run" || c.archived) continue;
-    if (due(key(c), c.notice, c.status === "done", next.now)) notifyUser(c.notice);
-  }
-  {
-    const now = askingNow(next.cards);
-    if (document.hidden)
-      for (const c of newlyAsking(asked, now))
-        notifyUser(`${c.kind === "run" ? c.id : String(c.text).split("\n")[0].slice(0, 80)} needs you`, "ask:" + c.pty.key);
-    asked = new Set(now.keys());
-  }
-  const { moved, flash, next: seen } = changes(before, next.cards);
-  before = seen;
-  // The old and new element of a moved card share a view-transition-name, so the browser slides one into the other:
-  // the names go on the cards as they are, then the new state is drawn inside the transition.
-  const names = Object.fromEntries(moved.map((k, i) => [k, "kzm" + i]));
-  setBoard({ flash: [...flash] });
-  if (moved.length) {
-    flushSync(() => setBoard({ names }));
-    await vt(() => refreshBoard(true));
-    setBoard({ names: {}, flash: [] });
-  } else {
-    refreshBoard();
-    setBoard({ flash: [] });
-  }
-  termsChanged();
-  pruneTerms();
-  // Run on a task closed the panel: open the card on its agent once the board knows the session.
-  if (getPanel().wantTerm && !getPanel().openKey && !getBoard().form) {
-    const n = getServer().state.cards.find((x) => key(x) === getPanel().wantTerm && x.pty);
-    if (n) {
-      setPanel({ wantTerm: null });
-      openPanel(n);
-      return;
+export const initOnState = () =>
+  setEngine(async (next, prev) => {
+    const was = getPanel().openKey && prev.cards.find((x) => key(x) === getPanel().openKey);
+    for (const c of next.cards) {
+      if (c.kind !== "run" || c.archived) continue;
+      if (due(key(c), c.notice, c.status === "done", next.now)) notifyUser(c.notice);
     }
-  }
-  // The open card's panel reads and draws itself after a changed /state (usePanelRun); a task that became a run is followed here.
-  if (getPanel().openKey && !getServer().state.cards.some((x) => key(x) === getPanel().openKey)) {
-    // The textarea is hidden under the rich editor: focus anywhere in the notes counts.
-    if (editingNotes()) return;
-    if (was && was.kind === "idea") follow(was);
-  }
-});
+    {
+      const now = askingNow(next.cards);
+      if (document.hidden)
+        for (const c of newlyAsking(asked, now))
+          notifyUser(
+            `${c.kind === "run" ? c.id : String(c.text).split("\n")[0].slice(0, 80)} needs you`,
+            "ask:" + c.pty.key,
+          );
+      asked = new Set(now.keys());
+    }
+    const { moved, flash, next: seen } = changes(before, next.cards);
+    before = seen;
+    // The old and new element of a moved card share a view-transition-name, so the browser slides one into the other:
+    // the names go on the cards as they are, then the new state is drawn inside the transition.
+    const names = Object.fromEntries(moved.map((k, i) => [k, "kzm" + i]));
+    setBoard({ flash: [...flash] });
+    if (moved.length) {
+      flushSync(() => setBoard({ names }));
+      await vt(() => refreshBoard(true));
+      setBoard({ names: {}, flash: [] });
+    } else {
+      refreshBoard();
+      setBoard({ flash: [] });
+    }
+    termsChanged();
+    pruneTerms();
+    // Run on a task closed the panel: open the card on its agent once the board knows the session.
+    if (getPanel().wantTerm && !getPanel().openKey && !getBoard().form) {
+      const n = getServer().state.cards.find((x) => key(x) === getPanel().wantTerm && x.pty);
+      if (n) {
+        setPanel({ wantTerm: null });
+        openPanel(n);
+        return;
+      }
+    }
+    // The open card's panel reads and draws itself after a changed /state (usePanelRun); a task that became a run is followed here.
+    if (getPanel().openKey && !getServer().state.cards.some((x) => key(x) === getPanel().openKey)) {
+      // The textarea is hidden under the rich editor: focus anywhere in the notes counts.
+      if (editingNotes()) return;
+      if (was && was.kind === "idea") follow(was);
+    }
+  });
 // A task's card goes when its run starts. Follow it to that run rather than keep
 // offering "Run again": the newest run in its project whose request holds the task's
 // text, the rule boardCards() retires it by. No such run: close the panel.
@@ -73,8 +77,8 @@ async function follow(task) {
   const k = key(task),
     norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim(),
     t = norm(task.text);
-  for (const r of getServer().state.cards
-    .filter((x) => x.kind === "run" && x.state === task.state)
+  for (const r of getServer()
+    .state.cards.filter((x) => x.kind === "run" && x.state === task.state)
     .sort((a, b) => (b.moved ?? 0) - (a.moved ?? 0))
     .slice(0, 5)) {
     const d = await fetch(`/run/${encodeURIComponent(r.id)}?dir=${encodeURIComponent(r.state)}`)

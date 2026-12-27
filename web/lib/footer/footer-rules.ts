@@ -1,5 +1,10 @@
 // The footer's words, with no DOM: what the phone chip says, and how the terminal count reads.
-export type PhoneNet = { tailscale?: boolean; online?: boolean; phones?: number; devices?: { name: string; os: string }[] };
+export type PhoneNet = {
+  tailscale?: boolean;
+  online?: boolean;
+  phones?: number;
+  devices?: { name: string; os: string }[];
+};
 // `icons` are the sprite's i-<name>: one per online phone, apple or android, or the plain phone when the kind is unknown.
 export type PhoneStatus = { text: string; on: boolean; tip: string };
 export function phoneStatus(d: PhoneNet): PhoneStatus {

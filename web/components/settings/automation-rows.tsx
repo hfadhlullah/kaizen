@@ -1,5 +1,15 @@
 import { automationOp, setDraft, useSettings } from "@lib/settings";
-import { Button, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch, Textarea } from "@web/ui";
+import {
+  Button,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+  Textarea,
+} from "@web/ui";
 import { Field } from "@components/shared";
 
 const when = (t: number) =>

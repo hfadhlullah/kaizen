@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import { evict, keepKeys, liveKeys, pruneDead, touch, type Kept } from "./kept.ts";
 
 const t = (key: string) => ({ id: "sh:" + key, kind: "shell", title: key, key });
-const w = (n: number, extra: any[] = []) => ({ items: [...Array.from({ length: n }, (_, i) => t(`s${i}`)), ...extra], ws: { dir: "d", ws: "w" } });
+const w = (n: number, extra: any[] = []) => ({
+  items: [...Array.from({ length: n }, (_, i) => t(`s${i}`)), ...extra],
+  ws: { dir: "d", ws: "w" },
+});
 const mk = (spec: Record<string, number>): Kept => Object.fromEntries(Object.entries(spec).map(([k, n]) => [k, w(n)]));
 
 test("touch moves a workspace to the end of the recent list", () => {
@@ -36,7 +39,12 @@ test("no shown workspace (another page) keeps the most recent ones", () => {
   const kept = mk({ a: 1, b: 1, c: 1, d: 1, e: 1 });
   expect(Object.keys(evict(kept, ["a", "b", "c", "d", "e"], null)).sort()).toEqual(["b", "c", "d", "e"]);
   // a key missing from the recent list is the oldest
-  expect(Object.keys(evict(mk({ a: 1, b: 1, c: 1, d: 1, e: 1 }), ["b", "c", "d", "e"], null)).sort()).toEqual(["b", "c", "d", "e"]);
+  expect(Object.keys(evict(mk({ a: 1, b: 1, c: 1, d: 1, e: 1 }), ["b", "c", "d", "e"], null)).sort()).toEqual([
+    "b",
+    "c",
+    "d",
+    "e",
+  ]);
 });
 
 test("a dead session's terminal is pruned from a hidden workspace; frames, the shown workspace and live ones stay", () => {

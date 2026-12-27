@@ -128,8 +128,17 @@ test("navigate sets the store, pushes the address once, calls the engine hooks i
 
 test("a note's deep link names a card, a tab and an item; a workspace address is not one", () => {
   expect(deepOf("?run=r1&dir=/p&tab=work")).toEqual({ dir: "/p", run: "r1", idea: null, tab: "impl", item: null });
-  expect(deepOf("?run=r1&dir=/p&item=finding-3")).toEqual({ dir: "/p", run: "r1", idea: null, tab: "review", item: { type: "finding", n: 3 } });
-  expect(deepOf("?run=r1&dir=/p&item=backlog-2&tab=plan")).toMatchObject({ tab: "plan", item: { type: "backlog", n: 2 } });
+  expect(deepOf("?run=r1&dir=/p&item=finding-3")).toEqual({
+    dir: "/p",
+    run: "r1",
+    idea: null,
+    tab: "review",
+    item: { type: "finding", n: 3 },
+  });
+  expect(deepOf("?run=r1&dir=/p&item=backlog-2&tab=plan")).toMatchObject({
+    tab: "plan",
+    item: { type: "backlog", n: 2 },
+  });
   expect(deepOf("?idea=do+it&dir=/p")).toMatchObject({ run: null, idea: "do it", tab: "", item: null });
   expect(deepOf("?idea=&dir=/p")).toMatchObject({ idea: "" }); // an empty task text still names a task
   expect(deepOf("?view=run&idea=x&dir=/p")).toBeNull();

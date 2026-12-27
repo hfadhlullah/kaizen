@@ -45,4 +45,5 @@ export function foldTile(which: "mem" | "disk") {
   useResources.setState({ [k]: v });
 }
 // The popup closed: a half-answered Kill question and an old failure go with it.
-export const setOpen = (open: boolean) => useResources.setState(open ? { open } : { open, confirm: "", confirmPort: 0, failed: "" });
+export const setOpen = (open: boolean) =>
+  useResources.setState(open ? { open } : { open, confirm: "", confirmPort: 0, failed: "" });

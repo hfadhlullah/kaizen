@@ -22,7 +22,8 @@ export function groupWs(cards: any[], projects: any[], wsOfCard) {
   for (const p of projects ?? []) {
     if (!p.workspaces?.length) continue;
     listed.set(p.dir, new Set(p.workspaces.map((w) => w.path)));
-    for (const w of p.workspaces) out.push({ dir: p.dir, w, cs: cards.filter((c) => c.state === p.dir && wsOfCard(c) === w.path) });
+    for (const w of p.workspaces)
+      out.push({ dir: p.dir, w, cs: cards.filter((c) => c.state === p.dir && wsOfCard(c) === w.path) });
   }
   for (const c of cards) {
     const paths = listed.get(c.state);
@@ -43,5 +44,7 @@ export function cardLine(lead: any, leadState: string, sub: string) {
   if (lead?.signal === "stale" || lead?.signal === "unverified") return lead.signal;
   if (!lead) return "no runs";
   if (leadState !== "wait" || lead.kind !== "run") return sub;
-  return lead.status === "waiting" && sub.includes(" · ") ? `waiting on you · ${sub.split(" · ").slice(1).join(" · ")}` : "waiting on you";
+  return lead.status === "waiting" && sub.includes(" · ")
+    ? `waiting on you · ${sub.split(" · ").slice(1).join(" · ")}`
+    : "waiting on you";
 }

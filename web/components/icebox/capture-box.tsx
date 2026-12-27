@@ -1,5 +1,14 @@
 import { useEffect, useRef } from "react";
-import { sameName, short, type Board, pickCaptureBoard, removeCollection, saveCapture, patchCap, useIce } from "@lib/icebox";
+import {
+  sameName,
+  short,
+  type Board,
+  pickCaptureBoard,
+  removeCollection,
+  saveCapture,
+  patchCap,
+  useIce,
+} from "@lib/icebox";
 import { useNarrow } from "@lib/shared";
 import { Button, Icon, Textarea } from "@web/ui";
 import { ClientMark, IconButton, MicButton, Picker, ProjectMark } from "@components/shared";
@@ -139,7 +148,13 @@ export function CaptureBox({
           ]}
           onRemove={(name) => {
             const b = boards.find((x) => sameName(x.name, name));
-            if (b) void removeCollection(b.dir, b.name, (useIce.getState().data?.icebox ?? []).filter((it) => it.dir === b.dir && sameName(it.board, b.name)).length);
+            if (b)
+              void removeCollection(
+                b.dir,
+                b.name,
+                (useIce.getState().data?.icebox ?? []).filter((it) => it.dir === b.dir && sameName(it.board, b.name))
+                  .length,
+              );
           }}
           onChange={async (v) => {
             await pickCaptureBoard(v, to);

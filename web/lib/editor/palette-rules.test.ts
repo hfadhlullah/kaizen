@@ -30,11 +30,36 @@ test("recent files: the shown one last", () => {
   expect(recentPaths([], null)).toEqual([]);
 });
 test("replace plan skips unsaved files and says what it did", () => {
-  const hits = { total: 3, truncated: false, files: [{ path: "a", hash: "1", matches: [{ line: 1, col: 1, text: "" }, { line: 2, col: 1, text: "" }], hits: 2 }, { path: "b", hash: "2", matches: [{ line: 1, col: 1, text: "" }], hits: 1 }] };
+  const hits = {
+    total: 3,
+    truncated: false,
+    files: [
+      {
+        path: "a",
+        hash: "1",
+        matches: [
+          { line: 1, col: 1, text: "" },
+          { line: 2, col: 1, text: "" },
+        ],
+        hits: 2,
+      },
+      { path: "b", hash: "2", matches: [{ line: 1, col: 1, text: "" }], hits: 1 },
+    ],
+  };
   const plan = replacePlan(hits, ["b"]);
   expect([plan.files.map((f) => f.path), plan.skipped, plan.matches]).toEqual([["a"], ["b"], 2]);
-  expect(replaceSummary([{ path: "a", status: "replaced", count: 2 }, { path: "c", status: "changed", count: 0 }, { path: "d", status: "failed", count: 0 }], ["b"]))
-    .toBe("Replaced 2 in 1 file; 1 skipped (unsaved in the editor); 1 skipped (changed on disk since the search); 1 could not be changed.");
+  expect(
+    replaceSummary(
+      [
+        { path: "a", status: "replaced", count: 2 },
+        { path: "c", status: "changed", count: 0 },
+        { path: "d", status: "failed", count: 0 },
+      ],
+      ["b"],
+    ),
+  ).toBe(
+    "Replaced 2 in 1 file; 1 skipped (unsaved in the editor); 1 skipped (changed on disk since the search); 1 could not be changed.",
+  );
 });
 test("a rename moves the paths inside a folder too", () => {
   expect(movedPath("src/a.ts", "src/a.ts", "src/b.ts")).toBe("src/b.ts");

@@ -8,7 +8,11 @@ export const imageFiles = <F extends { type: string }>(files: ArrayLike<F> | nul
 export function osc52Text(data: string): string | null {
   const b64 = data.slice(data.indexOf(";") + 1);
   if (!data.includes(";") || !b64 || b64 === "?") return null;
-  try { return new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))) || null; } catch { return null; }
+  try {
+    return new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))) || null;
+  } catch {
+    return null;
+  }
 }
 
 // Paths with spaces (C:\Users\Jane Doe\...) are quoted; empty ones, from a refused upload, dropped.

@@ -1,5 +1,13 @@
 import { useEffect, useState } from "react";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle, Checkbox } from "@web/ui";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  Checkbox,
+} from "@web/ui";
 
 // "Delete this task?": one question, Cancel and one confirming button. Closing by Escape or the backdrop cancels.
 export function ConfirmDialog({
