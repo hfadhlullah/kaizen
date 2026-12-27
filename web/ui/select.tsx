@@ -16,7 +16,7 @@ export function SelectTrigger({
     <SelectPrimitive.Trigger
       className={cn(
         "inline-flex max-w-full items-center justify-between gap-2 rounded-sm border border-border bg-card px-2.5 text-base text-foreground hover:border-muted-foreground data-[placeholder]:text-muted-foreground",
-        size === "sm" ? "h-7 text-sm" : "h-(--btn-s)",
+        size === "sm" ? "h-7 text-sm max-[640px]:h-10" : "h-(--btn-s)",
         className,
       )}
       {...props}

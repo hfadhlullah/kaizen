@@ -4,6 +4,7 @@
 // page names a video by its place number and folder name only.
 import { refreshEvery } from "@lib/server";
 import { initRail } from "@lib/rail/rail-boot.ts";
+import { initMenu } from "./menu.ts";
 
 type Format = "9x16" | "16x9" | "4x5";
 type Job = {
@@ -1360,5 +1361,6 @@ setInterval(() => {
 route();
 load();
 initRail();
+initMenu();
 void refreshEvery();
 listen();

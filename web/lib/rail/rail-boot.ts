@@ -11,7 +11,7 @@ import { railActions } from "./rail-actions.ts";
 
 // The Projects list, the sheet and the right-click menu are React. The board's App draws them; the Notebook page does the
 // same in its own bundle (notebook/kit.ts, registered as window.kzKit) and opens them in place. On Video, which has no kit,
-// the + button sends the person to the board with the sheet asked for (?add=), as Search does, and Video lists no projects.
+// the + button sends the person to the board with the sheet asked for (?add=), as Search does, and its Projects list is plain links (video/menu.ts).
 // Set by the board's own start: the Notebook and Video are not the board.
 let onBoard = false;
 // The kit for this page, with what only this page knows handed over: where a new workspace opens, the Projects list, and

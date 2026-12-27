@@ -811,6 +811,10 @@ Google Drive and similar.
 
 **Models.** Settings → Models has a row per installed agent. Claude Code's row sets its stage subagents. Other tools run every stage in one session, so their row sets the model they launch with, using the tool's own model name.
 
+**Terminals and agents come back.** Close kaizen, or turn the computer off, with terminals and agents open, and they are there again the next time you open it, in the same tabs, however long it was closed. An agent continues its own conversation. A terminal shows its last screen and a new prompt; on Linux it is in the folder you left it in, elsewhere in the folder it started in. A command that was running in a terminal does not start again. One you closed yourself stays closed.
+
+**Tabs on a phone.** The tabs scroll and + stays where it is. With more than three open, the button with the count lists them all by name. Only the tab you are on has a ×.
+
 **Terminal keys.** In a workspace or the Home window, whichever the cursor is in, Ctrl+Space puts focus in the current pane. Within 2 seconds, one more key moves it, as in tmux: arrows or h j k l between panes, 1-9 for a tab by number, n and p for the next and previous tab. c opens the new-tab menu: arrows or j k choose, Enter opens, Escape closes. r splits right and d splits down with a new terminal like the focused one (the same agent, or a shell) straight away; on a Browser, Preview or note pane they open the split menu to pick from, as do the split buttons at the top right. x closes the current pane, like its × button. ? lists these keys. With the Home window docked on the right, right from the last pane goes into it, and left from its first pane comes back.
 
 Ctrl+= makes the text of every terminal bigger, Ctrl+- smaller, and Ctrl+0 puts it back to 12px; Settings → Terminal → Terminal font size does the same. The size is kept per browser.

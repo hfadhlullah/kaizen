@@ -68,7 +68,7 @@ function ImageView({ href, name }: { href: string; name: string }) {
             type="button"
             aria-label={label}
             {...{ [`data-zoom-${k}`]: "" }}
-            className="grid h-7 min-w-7 place-items-center rounded-sm px-1.5 text-[14px] tabular-nums text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="grid h-7 min-w-7 max-[640px]:h-10 max-[640px]:min-w-10 place-items-center rounded-sm px-1.5 text-[14px] tabular-nums text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             {text}
           </button>

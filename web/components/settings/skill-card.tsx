@@ -69,7 +69,7 @@ function HowItWorks() {
         title="How kaizen works"
         data-how-it-works
         onClick={() => setOpen(true)}
-        className="ml-1.5 inline-grid size-4 place-items-center rounded-full border border-border align-middle text-[10px] leading-none text-muted-foreground hover:text-foreground"
+        className="relative ml-1.5 before:absolute before:-inset-3.5 min-[641px]:before:hidden inline-grid size-4 place-items-center rounded-full border border-border align-middle text-[10px] leading-none text-muted-foreground hover:text-foreground"
       >
         ?
       </button>

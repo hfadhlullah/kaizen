@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { cn, isPhone } from "@lib/core";
 import { leaves, rects } from "@lib/run";
 import { useServer } from "@lib/server";
+import { numbered } from "@lib/shared";
 import {
   BUTTON_AT,
   closeAllHome,
@@ -27,6 +28,7 @@ import {
   useHomeWs,
   WINDOW_AT,
 } from "@lib/home";
+import { TabMenu } from "@components/shared";
 import { Icon, Tooltip, TooltipContent, TooltipTrigger } from "@web/ui";
 import { TerminalPane } from "@components/panes";
 import { PaneGutter } from "@components/run";
@@ -222,6 +224,9 @@ export function HomeWindow() {
     addEventListener("keydown", key, true);
     return () => removeEventListener("keydown", key, true);
   }, []);
+  const panes = s.screens.map((sc) => leaves(sc.tree).flatMap((k) => tabs.find((t) => t.key === k) ?? [])),
+    names = numbered(panes.map((ts) => ts.map((x) => x.title).join(" | "))),
+    bar = s.screens.map((sc, i) => ({ key: sc.id, agent: panes[i]![0]?.agent, title: names[i]! }));
   return (
     <>
       {hint && (
@@ -266,10 +271,8 @@ export function HomeWindow() {
             aria-label="Home terminals"
             className="ml-1.5 flex min-w-0 self-stretch overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
           >
-            {s.screens.map((sc) => {
-              const ts = leaves(sc.tree).flatMap((k) => tabs.find((t) => t.key === k) ?? []),
-                t = { key: sc.id, agent: ts[0]?.agent, title: ts.map((x) => x.title).join(" | ") },
-                cur = s.on;
+            {bar.map((t) => {
+              const cur = s.on;
               return (
                 <div
                   key={t.key}
@@ -301,8 +304,8 @@ export function HomeWindow() {
                     title="Close tab"
                     onClick={() => void closeHomeTab(t.key)}
                     className={cn(
-                      "grid size-5 flex-none place-items-center rounded-sm opacity-0 group-hover:opacity-60 hover:bg-muted hover:opacity-100 max-[640px]:size-7 max-[640px]:opacity-60",
-                      t.key === cur && "opacity-60",
+                      "grid size-5 flex-none place-items-center rounded-sm opacity-0 group-hover:opacity-60 hover:bg-muted hover:opacity-100 max-[640px]:size-10",
+                      t.key === cur ? "opacity-60" : "max-[640px]:hidden",
                     )}
                   >
                     <Icon name="x" className="size-(--ico)" />
@@ -311,6 +314,15 @@ export function HomeWindow() {
               );
             })}
           </div>
+          <TabMenu
+            tabs={bar.map((t) => ({
+              id: t.key,
+              title: t.title,
+              icon: t.agent && AGENT_MARKS.includes(t.agent) ? t.agent : "term",
+              on: t.key === s.on,
+            }))}
+            onPick={selectHomeTab}
+          />
           <HomeWsAdd />
           <span className="flex-1" />
           {!!tabs.length && (

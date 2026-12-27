@@ -44,7 +44,7 @@ export function Header() {
         title={label}
         onClick={toggleMenu}
       >
-        <Icon id="i-more" />
+        <Icon id={menu ? "i-x" : "i-menu"} />
       </button>
       <button
         className="ib"

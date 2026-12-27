@@ -18,7 +18,8 @@ const KEYS: [string, string][] = [
   [";", ";"],
   ['"', '"'],
 ];
-const key = "h-8 min-w-8 shrink-0 rounded-md bg-muted px-2 font-mono text-xs text-foreground active:bg-accent";
+const key =
+  "h-8 min-w-8 max-[640px]:h-10 shrink-0 rounded-md bg-muted px-2 font-mono text-xs text-foreground active:bg-accent";
 
 export function EditorKeys({ engine }: { engine: () => EditorHandle | null }) {
   const space = useRef<HTMLButtonElement>(null),

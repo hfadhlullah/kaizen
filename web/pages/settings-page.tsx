@@ -71,7 +71,7 @@ export function SettingsPage() {
           <div data-page={p.id} className="mx-auto max-w-[720px]">
             <button
               type="button"
-              className="mb-3 hidden items-center gap-1.5 text-base text-muted-foreground hover:text-foreground max-[640px]:flex"
+              className="-ml-2 mb-1 hidden min-h-11 items-center gap-1.5 px-2 text-base text-muted-foreground hover:text-foreground max-[640px]:flex"
               onClick={() => pickPage("")}
             >
               <Icon name="chev" className="size-(--ico) rotate-90" />

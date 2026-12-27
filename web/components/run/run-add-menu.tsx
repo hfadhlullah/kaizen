@@ -78,6 +78,11 @@ export function RunAddMenu({ mode, children }: { mode: RvMenu; children: ReactEl
             <DropdownMenuSeparator />
           </>
         )}
+        {mode === "tab" && (
+          <div className="hidden max-[640px]:block">
+            <Row icon="play" name="Run app" note="start the dev server and open it" onSelect={() => run.act.runApp()} />
+          </div>
+        )}
         {pty && <Row icon="term" name="Shell" note="a terminal in this folder" onSelect={() => pick("shell")} />}
         <Row icon="pen" name="Editor" note="edit the files of this folder" onSelect={() => pick("editor")} />
         <Row icon="link" name="Browser" note="localhost pages, e.g. the dev server" onSelect={() => pick("local")} />

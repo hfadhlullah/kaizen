@@ -1,5 +1,30 @@
 [
   {
+    "version": "1.94.5",
+    "highlights": [
+      {
+        "title": "Your terminals and agents are still there",
+        "text": "Close kaizen or restart the computer, and the terminals and agents you had open come back when you open it again, in the same tabs. Agents continue their own conversation; a terminal shows its last screen in the same folder. A command that was running in a terminal does not restart."
+      },
+      {
+        "title": "Buttons made for a finger",
+        "text": "On a phone, buttons, switches and menus are now large enough to tap. The row of filters in the Icebox, which could hardly be tapped at all, works again."
+      },
+      {
+        "title": "Phone tabs that stay in reach",
+        "text": "The + never scrolls away, and with more than three tabs a button with the count lists them all by name. Only the tab you are on shows a ×, so a tap on another cannot close it."
+      }
+    ],
+    "fixes": [
+      "Scheduled automations start their agent again.",
+      "The Icebox opens on a phone, from Search.",
+      "Icebox link cards show the picture above the title, not under it.",
+      "Pale text in a terminal is readable in the light theme.",
+      "The Video page's menu lists your projects.",
+      "Another local app can no longer change the board's settings through your browser."
+    ]
+  },
+  {
     "version": "1.94.4",
     "highlights": [
       {

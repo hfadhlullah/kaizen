@@ -167,7 +167,7 @@ const IconBtn = ({
     title={title}
     aria-label={label}
     onClick={onClick}
-    className="grid size-7 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-strong"
+    className="grid size-7 max-[640px]:size-10 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-strong"
   >
     <svg
       viewBox="0 0 24 24"
@@ -257,7 +257,8 @@ function Storage({ slim }: { slim: boolean }) {
 const MARKS = ["claude", "codex", "gemini"];
 function TermRow({ t }: { t: Terminal }) {
   const ask = useResources((s) => s.confirm === t.key);
-  const btn = "h-[26px] rounded-sm border border-border bg-card px-2 text-xs text-foreground hover:bg-muted";
+  const btn =
+    "h-[26px] max-[640px]:h-10 rounded-sm border border-border bg-card px-2 text-xs text-foreground hover:bg-muted";
   return (
     <div className="group grid grid-cols-[24px_minmax(0,1fr)_auto_auto] items-center gap-2.5 border-t border-border/70 py-[7px] first:border-t-0">
       <span className="grid size-6 place-items-center rounded-md border border-border bg-card">
@@ -343,7 +344,8 @@ function Terminals() {
 
 function PortRow({ p }: { p: Port }) {
   const ask = useResources((s) => s.confirmPort === p.port);
-  const btn = "h-[26px] rounded-sm border border-border bg-card px-2 text-xs text-foreground hover:bg-muted";
+  const btn =
+    "h-[26px] max-[640px]:h-10 rounded-sm border border-border bg-card px-2 text-xs text-foreground hover:bg-muted";
   return (
     <div className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 border-t border-border/70 py-[7px] first:border-t-0">
       <b className="min-w-12 font-mono text-sm font-medium text-strong tabular-nums">:{p.port}</b>

@@ -1,7 +1,8 @@
 import { PAGE_SIZES } from "@lib/shared";
 import { Button, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@web/ui";
 
-// Rows per page, the range and Prev/Next; absent while the whole list fits the smallest page.
+// Rows per page, the range and Prev/Next; absent while the whole list fits the smallest page. On a computer the right end is
+// kept free for the round Home workspace button, which floats there.
 export function Pager({
   at,
   size,
@@ -19,7 +20,7 @@ export function Pager({
   const from = at * size + 1,
     to = Math.min(total, from + size - 1);
   return (
-    <div className="sticky bottom-0 z-[1] flex items-center justify-end gap-2.5 border-t border-border bg-background px-3 py-2 text-sm text-muted-foreground">
+    <div className="sticky bottom-0 z-[1] flex items-center justify-end gap-2.5 border-t border-border bg-background py-2 pr-14 pl-3 text-sm max-[640px]:pr-3 text-muted-foreground">
       <label className="mr-auto flex items-center gap-1.5">
         Rows
         <Select value={String(size)} onValueChange={(v) => onSize(Number(v))}>

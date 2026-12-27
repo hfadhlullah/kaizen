@@ -266,7 +266,7 @@ function Icebox() {
             placeholder="Search icebox…"
             aria-label="Search the icebox"
             spellCheck={false}
-            className="h-8 pl-8 pr-8 text-sm"
+            className="h-8 pl-8 pr-8 text-sm max-[640px]:h-10"
           />
           {!s.q && (
             <kbd className="pointer-events-none absolute right-2 rounded-xs border border-border px-1 text-[11px] text-muted-foreground max-sm:hidden">
@@ -306,7 +306,7 @@ function Icebox() {
           </Button>
         </div>
       )}
-      <div className="mb-2.5 flex items-center justify-between gap-3 max-sm:-mx-4 max-sm:mb-1.5 max-sm:gap-1.5 max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-0.5 max-sm:[scrollbar-width:none]">
+      <div className="mb-2.5 flex shrink-0 items-center justify-between gap-3 max-sm:-mx-4 max-sm:mb-1.5 max-sm:gap-1.5 max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-0.5 max-sm:[scrollbar-width:none]">
         <div
           role="group"
           aria-label="Collections"

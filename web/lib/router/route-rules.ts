@@ -5,12 +5,11 @@ export type View =
   "home" | "chat" | "device" | "board" | "tasks" | "task" | "run" | "sources" | "terminal" | "settings";
 const KNOWN = ["settings", "sources", "terminal", "board", "tasks", "task", "run", "chat", "device"];
 // The view a name (the ?view= value or a menu item) asks for. Aliases: icebox is sources, ws is the run workspace, ideas is
-// tasks; anything unknown is Home. A phone keeps Runs and Tasks reachable and has no Board, Icebox or Chat page; a computer
-// has no Runs page.
+// tasks; anything unknown is Home. A phone has no Board page; a computer has no Chat or Runs page.
 export function resolveView(name: string | null | undefined, phone: boolean): View {
   let v = name === "icebox" ? "sources" : name === "ws" ? "run" : name === "ideas" ? "tasks" : (name ?? "");
   if (!KNOWN.includes(v)) v = "home";
-  if (phone ? v === "board" || v === "sources" : v === "chat" || v === "device") v = "home";
+  if (phone ? v === "board" : v === "chat" || v === "device") v = "home";
   return v as View;
 }
 export const viewOf = (search: string, phone: boolean) => resolveView(new URLSearchParams(search).get("view"), phone);

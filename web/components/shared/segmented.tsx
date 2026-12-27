@@ -25,7 +25,10 @@ export function Segmented<T extends string>({
       aria-label={labelledBy ? undefined : label}
       aria-labelledby={labelledBy}
       id={idPrefix}
-      className={cn("inline-flex overflow-hidden rounded-sm border border-border bg-card", className)}
+      className={cn(
+        "inline-flex max-w-full overflow-x-auto overflow-y-hidden rounded-sm border border-border bg-card",
+        className,
+      )}
     >
       {options.map((o) => (
         <Toggle
@@ -33,7 +36,7 @@ export function Segmented<T extends string>({
           id={idPrefix ? `${idPrefix}-${o.id}` : undefined}
           pressed={value === o.id}
           onPressedChange={() => onChange(o.id)}
-          className="h-7 px-3 text-sm text-muted-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+          className="h-7 px-3 max-[640px]:h-10 max-[640px]:min-w-10 text-sm text-muted-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
         >
           {o.label}
         </Toggle>

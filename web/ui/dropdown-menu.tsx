@@ -29,7 +29,7 @@ export function DropdownMenuContent({
 export const DropdownMenuItem = ({ className, ...props }: ComponentProps<typeof MenuPrimitive.Item>) => (
   <MenuPrimitive.Item
     className={cn(
-      "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-muted-foreground outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted data-[highlighted]:text-foreground",
+      "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 max-[640px]:min-h-10 text-muted-foreground outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-muted data-[highlighted]:text-foreground",
       className,
     )}
     {...props}
@@ -46,7 +46,7 @@ export const DropdownMenuRadioGroup = MenuPrimitive.RadioGroup;
 export const DropdownMenuRadioItem = ({ className, ...props }: ComponentProps<typeof MenuPrimitive.RadioItem>) => (
   <MenuPrimitive.RadioItem
     className={cn(
-      "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-foreground outline-none data-[highlighted]:bg-muted data-[state=checked]:text-primary",
+      "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 max-[640px]:min-h-10 text-foreground outline-none data-[highlighted]:bg-muted data-[state=checked]:text-primary",
       className,
     )}
     {...props}

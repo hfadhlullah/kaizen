@@ -12,7 +12,14 @@ const Mark = ({ m }: { m: SourceMark }) => {
       </svg>
     );
   return broken ? null : (
-    <img src={m.id} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+    <img
+      className="rounded-xs bg-white"
+      src={m.id}
+      alt=""
+      loading="lazy"
+      referrerPolicy="no-referrer"
+      onError={() => setBroken(true)}
+    />
   );
 };
 export function SourceMarks() {

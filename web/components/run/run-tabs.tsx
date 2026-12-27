@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { run, useRunView, type RvScreen } from "@lib/run";
 import { cn } from "@lib/core";
+import { numbered } from "@lib/shared";
 import { Icon } from "@web/ui";
-import { IconButton } from "@components/shared";
+import { FEW_TABS, IconButton, TabMenu } from "@components/shared";
 import { RunAddMenu } from "./run-add-menu.tsx";
 
 const MARKS = ["claude", "codex", "gemini"];
@@ -23,9 +24,11 @@ const zone = (e: React.DragEvent) => {
     f = (e.clientX - r.left) / r.width;
   return f < 0.25 ? "before" : f > 0.75 ? "after" : "in";
 };
-function Tab({ sc, on, next }: { sc: RvScreen; on: boolean; next?: string }) {
-  const [over, setOver] = useState<"in" | "before" | "after" | null>(null),
-    first = sc.first;
+const iconOf = ({ first }: RvScreen) =>
+  first.agent && MARKS.includes(first.agent) ? first.agent : (KIND[first.kind] ?? "ai");
+// `many`: more tabs than fit a phone, where the ones not shown keep only the start of their name.
+function Tab({ sc, on, next, many }: { sc: RvScreen; on: boolean; next?: string; many: boolean }) {
+  const [over, setOver] = useState<"in" | "before" | "after" | null>(null);
   return (
     <div
       draggable
@@ -52,6 +55,8 @@ function Tab({ sc, on, next }: { sc: RvScreen; on: boolean; next?: string }) {
       }}
       className={cn(
         "group/tab flex h-auto min-w-35 max-w-60 items-center gap-2 pl-3 pr-2 text-muted-foreground hover:bg-muted hover:text-foreground max-[640px]:min-w-0 max-[640px]:max-w-[min(15rem,60vw)] max-[640px]:shrink-0 max-[640px]:gap-1.5 max-[640px]:pl-2.5 max-[640px]:pr-0.5 max-[640px]:text-sm max-[640px]:hover:bg-transparent",
+        many && !on && "max-[640px]:max-w-28",
+        !on && "max-[640px]:pr-2.5",
         on && "text-strong shadow-[inset_0_-2px_var(--ink-hi)] hover:text-strong",
         over === "in" && "bg-muted shadow-[inset_0_-2px_0_var(--accent)]",
         over === "before" && "shadow-[inset_3px_0_0_var(--accent)]",
@@ -63,12 +68,9 @@ function Tab({ sc, on, next }: { sc: RvScreen; on: boolean; next?: string }) {
         role="tab"
         aria-selected={on}
         onClick={() => run.act.select(sc.id)}
-        className="flex min-w-0 flex-1 items-center gap-2 text-left max-[640px]:gap-1.5"
+        className="flex min-w-0 flex-1 items-center gap-2 self-stretch text-left max-[640px]:gap-1.5"
       >
-        <Icon
-          name={first.agent && MARKS.includes(first.agent) ? first.agent : (KIND[first.kind] ?? "ai")}
-          className="size-(--ico) shrink-0"
-        />
+        <Icon name={iconOf(sc)} className="size-(--ico) shrink-0" />
         <span className="min-w-0 flex-1 truncate">{sc.title}</span>
       </button>
       <button
@@ -77,8 +79,9 @@ function Tab({ sc, on, next }: { sc: RvScreen; on: boolean; next?: string }) {
         title="Close tab"
         onClick={() => run.act.close(sc.id)}
         className={cn(
-          "grid size-5 shrink-0 place-items-center rounded-sm opacity-0 hover:bg-muted hover:opacity-100 focus-visible:opacity-60 group-hover/tab:opacity-60 max-[640px]:grid max-[640px]:size-7 max-[640px]:place-items-center max-[640px]:p-0 max-[640px]:opacity-60",
-          on && "opacity-60",
+          "grid size-5 shrink-0 place-items-center rounded-sm opacity-0 hover:bg-muted hover:opacity-100 focus-visible:opacity-60 group-hover/tab:opacity-60 max-[640px]:size-10 max-[640px]:place-items-center max-[640px]:p-0 max-[640px]:opacity-60",
+          // On a phone only the tab shown can be closed: the others are for a finger to pick.
+          on ? "opacity-60" : "max-[640px]:hidden",
         )}
       >
         <Icon name="x" className="size-(--ico)" />
@@ -90,16 +93,32 @@ function Tab({ sc, on, next }: { sc: RvScreen; on: boolean; next?: string }) {
 // A tab or the + is a drop target for a dragged pane header (run-view.ts moves the item).
 export function RunTabs() {
   const message = useRunView((s) => s.message),
-    screens = useRunView((s) => s.screens),
+    open = useRunView((s) => s.screens),
     on = useRunView((s) => s.on),
     split = useRunView((s) => s.split),
     [plus, setPlus] = useState(false);
+  const names = numbered(open.map((sc) => sc.title)),
+    screens = open.map((sc, i) => ({ ...sc, title: names[i]! }));
+  const many = screens.length > FEW_TABS;
   if (message) return <span className="px-3 text-muted-foreground">{message}</span>;
   return (
     <>
-      {screens.map((sc, i) => (
-        <Tab key={sc.id} sc={sc} on={sc.id === on} next={screens[i + 1]?.id} />
-      ))}
+      {/* On a phone the tabs scroll in a strip of their own, so + and the buttons after it never leave the screen. */}
+      <div
+        className={cn(
+          "contents max-[640px]:flex max-[640px]:min-w-0 max-[640px]:self-stretch max-[640px]:overflow-x-auto max-[640px]:[scrollbar-width:none]",
+          many &&
+            "max-[640px]:pr-5 max-[640px]:[mask-image:linear-gradient(to_right,#000_calc(100%-20px),transparent)]",
+        )}
+      >
+        {screens.map((sc, i) => (
+          <Tab key={sc.id} sc={sc} on={sc.id === on} next={screens[i + 1]?.id} many={many} />
+        ))}
+      </div>
+      <TabMenu
+        tabs={screens.map((sc) => ({ id: sc.id, title: sc.title, icon: iconOf(sc), on: sc.id === on }))}
+        onPick={run.act.select}
+      />
       <RunAddMenu mode="tab">
         <IconButton
           size="sm"
@@ -130,7 +149,8 @@ export function RunTabs() {
         label="Run app: start the dev server if it is off and open the app"
         aria-label="Run app"
         onClick={() => run.act.runApp()}
-        className={"self-center"}
+        // With many tabs a phone keeps the room for them: the + menu has it then.
+        className={cn("self-center", many && "max-[640px]:hidden")}
       />
       {split && (
         <>

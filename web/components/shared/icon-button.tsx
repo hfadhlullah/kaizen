@@ -3,8 +3,8 @@ import { cn } from "@lib/core";
 import { Icon, Tooltip, TooltipContent, TooltipTrigger } from "@web/ui";
 
 // The board's one icon button: a square with one icon, always named (aria-label and tooltip). Two sizes: "md" (32px, the
-// default: header and standalone actions) and "sm" (24px, 14px icon, 32px on a phone: bars, tab strips and the collapse
-// buttons), so every button of a kind is the same size. `active` marks a control that currently changes what the page
+// default: header and standalone actions) and "sm" (24px, 14px icon: bars, tab strips and the collapse buttons); on a phone
+// every one is 40px, whatever size its place gives it, so every button of a kind is the same size. `active` marks a control that currently changes what the page
 // shows, such as a filter that is not "all".
 export function IconButton({
   icon,
@@ -28,7 +28,8 @@ export function IconButton({
           aria-label={active ? `${label} (on)` : label}
           className={cn(
             "relative grid shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-            size === "sm" ? "size-(--btn-xs) max-[640px]:size-8 [&_svg]:size-(--ico)" : "size-(--btn-s)",
+            "max-[640px]:size-10",
+            size === "sm" ? "size-(--btn-xs) [&_svg]:size-(--ico)" : "size-(--btn-s)",
             active && "text-foreground",
             className,
           )}

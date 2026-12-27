@@ -30,7 +30,7 @@ export function WhatsNewCard() {
         </div>
         <button
           type="button"
-          className="px-0.5 py-1 text-sm text-muted-foreground underline underline-offset-[3px] hover:text-foreground"
+          className="px-0.5 py-1 max-[640px]:min-h-10 max-[640px]:px-2 text-sm text-muted-foreground underline underline-offset-[3px] hover:text-foreground"
           onClick={() => void closeWhatsNew()}
         >
           Hide
@@ -55,7 +55,7 @@ export function WhatsNewCard() {
         </div>
       )}
       <a
-        className="mt-3.5 inline-block text-sm text-foreground underline underline-offset-[3px]"
+        className="mt-3.5 inline-block text-sm max-[640px]:mt-1 max-[640px]:py-3 text-foreground underline underline-offset-[3px]"
         href="https://github.com/hfadhlullah/kaizen/releases"
         target="_blank"
         rel="noopener"

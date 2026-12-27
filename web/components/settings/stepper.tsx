@@ -35,7 +35,8 @@ export function Stepper({
     if (!delay) return onChange(values[n]!);
     timer.current = setTimeout(() => ((timer.current = undefined), onChange(values[n]!)), delay);
   };
-  const arrow = "size-7 rounded-sm text-[16px] text-muted-foreground hover:bg-card hover:text-foreground";
+  const arrow =
+    "size-7 max-[640px]:size-10 rounded-sm text-[16px] text-muted-foreground hover:bg-card hover:text-foreground";
   return (
     <span
       id={id}

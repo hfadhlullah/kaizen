@@ -64,7 +64,7 @@ export function Composer({
           aria-label={label}
           title={label}
           disabled={pending}
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity disabled:opacity-50"
+          className="grid size-8 max-[640px]:size-10 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground transition-opacity disabled:opacity-50"
         >
           <Icon name="send" className="size-4" />
         </button>

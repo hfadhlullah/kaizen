@@ -1807,6 +1807,27 @@ export function firstSession(st: string, id: string, cmd: string, cwd: string): 
   return null;
 }
 
+// The same for a terminal the board's + menu opened, which has no record: how its tool is told a new conversation's id
+// (null: the tool picks its own), and how one is continued.
+export const startArgs = (cmd: string, id: string): string[] | null => SESSION_FLAGS[cmd]?.start?.(id) ?? null;
+export const resumeArgs = (cmd: string, id: string): string[] => SESSION_FLAGS[cmd]?.resume(id) ?? [];
+// The conversation such a terminal had: the one it is known by when that is on disk (a tool opened and never talked to has
+// none, and resuming it would end at once), else the one its tool began in the folder after `since` and before `next`.
+export function terminalSession(cmd: string, cwd: string, o: { known?: string; since?: number; next?: number; account?: string; taken: Set<string> }): string | null {
+  const f = SESSION_FLAGS[cmd];
+  if (!f) return null;
+  let real = cwd;
+  try { real = realpathSync(cwd); } catch { /* the folder as given */ }
+  return inAccount(cmd, o.account, () => {
+    for (const c of new Set([cwd, real])) {
+      if (o.known) { if (f.has(c, o.known)) return o.known; continue; }
+      const found = o.since && f.find ? f.find(c, o.since, Math.min(o.next ?? Infinity, o.since + FIND_WINDOW_MS), o.taken) : null;
+      if (found) return found;
+    }
+    return null;
+  });
+}
+
 // The tool and model a run was started with: its latest recorded launch, else the
 // agent its state.json names. A decision continues on these whatever the config says now.
 export function runAgent(st: string, id: string): { cmd: string; model: string | null } | null {

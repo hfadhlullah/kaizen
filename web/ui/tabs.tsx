@@ -10,7 +10,7 @@ export const TabsList = ({ className, ...props }: ComponentProps<typeof TabsPrim
 export const TabsTrigger = ({ className, ...props }: ComponentProps<typeof TabsPrimitive.Trigger>) => (
   <TabsPrimitive.Trigger
     className={cn(
-      "inline-flex min-h-[26px] items-center gap-1.5 rounded-full px-2 text-sm text-muted-foreground data-[state=active]:bg-[color-mix(in_srgb,var(--dim)_14%,transparent)] data-[state=active]:font-medium data-[state=active]:text-foreground",
+      "inline-flex min-h-[26px] max-[640px]:min-h-10 items-center gap-1.5 rounded-full px-2 text-sm text-muted-foreground data-[state=active]:bg-[color-mix(in_srgb,var(--dim)_14%,transparent)] data-[state=active]:font-medium data-[state=active]:text-foreground",
       className,
     )}
     {...props}

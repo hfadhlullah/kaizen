@@ -43,23 +43,18 @@ export function RequestCard({ item, ctx }: { item: IceItem; ctx: RowCtx }) {
           rel="noopener noreferrer"
           data-img={img || undefined}
           style={{ "--h": hue(site) } as React.CSSProperties}
-          className="group/lk relative flex min-h-[88px] data-[img]:min-h-[160px] flex-col justify-end gap-[3px] overflow-hidden rounded-t-lg bg-[hsl(var(--h)_42%_40%)] px-3 pb-2.5 pt-3.5 text-white"
+          className="group/lk relative flex min-h-[88px] data-[img]:min-h-0 flex-col justify-end gap-[3px] overflow-hidden rounded-t-lg bg-[hsl(var(--h)_42%_30%)] px-3 pb-2.5 pt-3.5 text-white"
         >
           {img && (
-            <>
-              <img
-                src={img}
-                alt=""
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                onError={(e) => (e.currentTarget.hidden = true)}
-                className="absolute inset-0 h-full w-full object-cover"
-              />
-              <span
-                aria-hidden
-                className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent"
-              />
-            </>
+            // The picture stands above the words, never under them: many carry a title of their own.
+            <img
+              src={img}
+              alt=""
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              onError={(e) => (e.currentTarget.hidden = true)}
+              className="-mx-3 -mt-3.5 mb-2 aspect-[1.91] w-[calc(100%+24px)] max-w-none object-cover"
+            />
           )}
           <b className="relative break-words text-base leading-[1.35] group-hover/lk:underline">{lk.title || site}</b>
           {lk.summary && <span className="relative line-clamp-2 text-sm leading-[1.4] opacity-90">{lk.summary}</span>}

@@ -16,7 +16,8 @@ const killWinTree = (pid: number) => {
 };
 
 type Pty = { opened?: boolean; // a page has shown it
-  lastOut?: number; proc: Bun.Subprocess; out: string[]; size: number; listeners: Set<(d: string | null) => void>; exit: number | null; asking: boolean; busy: boolean; quiet?: Timer; total: number; since: number; askedSince: number; askedAt: number; askCheck: number; onChange?: () => void; tmux?: string; last: string; lastAt: number; typedAt: number; born: number; draft?: boolean };
+  lastOut?: number; proc: Bun.Subprocess; out: string[]; size: number; listeners: Set<(d: string | null) => void>; exit: number | null; asking: boolean; busy: boolean; quiet?: Timer; total: number; since: number; askedSince: number; askedAt: number; askCheck: number; onChange?: () => void; tmux?: string; last: string; lastAt: number; typedAt: number; born: number; draft?: boolean;
+  endedAt?: number; closed?: boolean }; // closed: kaizen ended it, at someone's ask or because the board stops
 
 // What a page attaching late gets replayed. A full-screen tool redraws often, so the
 // tail of its output is enough to rebuild the screen.
@@ -209,6 +210,7 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
   }
   p.proc.exited.then((code) => {
     p.exit = code;
+    p.endedAt = Date.now();
     clearTimeout(p.quiet);
     p.asking = false;
     p.busy = false;
@@ -308,6 +310,7 @@ const send = (p: Pty, d: string) => {
 export function exitPty(key: string, grace = 5000): boolean {
   const p = ptys.get(key);
   if (!p || p.exit !== null) return false;
+  p.closed = true;
   send(p, "\x1b");
   setTimeout(() => send(p, "/exit\r"), 100);
   setTimeout(() => {
@@ -322,6 +325,7 @@ export function exitPty(key: string, grace = 5000): boolean {
 export function killPty(key: string): boolean {
   const p = ptys.get(key);
   if (!p || p.exit !== null) return false;
+  p.closed = true;
   if (p.tmux) killTmux(p.tmux);
   if (WIN) { killWinTree(p.proc.pid); p.proc.kill(); }
   else { try { process.kill(-p.proc.pid, "SIGKILL"); } catch { p.proc.kill(); } }
@@ -348,6 +352,18 @@ export const ptyTmux = (key: string) => ptys.get(key)?.tmux ?? null;
 
 // The line a resumed card shows below what the agent printed before the board restarted.
 export const RESUMED = "\r\n\x1b[0m\x1b[2m— board restarted · agent resumed · the step it was on was cut off —\x1b[0m\r\n";
+
+// The same for a terminal of the + menu that starts afresh. Full-screen, mouse and paste modes the old program left on are
+// switched off first, or the new shell would start inside them.
+export const REOPENED = "\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?25h\r\n\x1b[0m\x1b[2m— kaizen was closed · this terminal was opened again —\x1b[0m\r\n";
+
+// A computer that shuts down ends the terminals and the board together, and a terminal can go a moment before the board is
+// told: ended by a hang-up, kill or terminate signal just now, and not by kaizen, it still counts as open.
+const CUT_MS = 5000;
+export const cutOff = (key: string) => {
+  const p = ptys.get(key);
+  return !!p && !p.closed && [129, 137, 143].includes(p.exit ?? 0) && Date.now() - (p.endedAt ?? 0) < CUT_MS;
+};
 
 // tmux keep-alive (agent.keep_alive: tmux). A server of kaizen's own (-L kaizen) with no
 // user config (-f /dev/null), so the user's sessions and key bindings are never touched:

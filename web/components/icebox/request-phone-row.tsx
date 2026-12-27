@@ -89,7 +89,7 @@ export function RequestPhoneRow({ item, ctx, chat }: { item: IceItem; ctx: RowCt
                         type="button"
                         aria-label={`Kind: ${item.text}`}
                         title="Kind"
-                        className="min-h-7 rounded-xs px-1 text-[10px]"
+                        className="min-h-10 -my-2 rounded-xs px-1 text-[10px]"
                       >
                         <KindLabel kind={item.kind} />
                       </button>

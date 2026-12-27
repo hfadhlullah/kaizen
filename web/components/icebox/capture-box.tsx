@@ -118,7 +118,7 @@ export function CaptureBox({
           <Picker
             label="Project"
             placeholder="Choose project"
-            className="h-[30px] text-sm max-sm:h-[30px] max-sm:max-w-[120px] max-sm:border-transparent max-sm:bg-muted"
+            className="h-[30px] text-sm max-sm:h-10 max-sm:max-w-[120px] max-sm:border-transparent max-sm:bg-muted"
             value={to ?? ""}
             options={projects.map((p) => ({
               value: p.dir,
@@ -131,7 +131,7 @@ export function CaptureBox({
         )}
         <Picker
           label="Collection"
-          className="h-[30px] text-sm max-sm:max-w-[120px] max-sm:border-transparent max-sm:bg-muted"
+          className="h-[30px] text-sm max-sm:h-10 max-sm:max-w-[120px] max-sm:border-transparent max-sm:bg-muted"
           value={board}
           options={[
             { value: "", label: "Inbox" },

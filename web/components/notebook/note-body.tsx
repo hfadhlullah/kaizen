@@ -8,6 +8,7 @@ import {
   openNote,
   removeNote,
   renameNote,
+  setDrawer,
   setFull,
   setVault,
   setWide,
@@ -153,7 +154,16 @@ export function NoteBody() {
   if (count)
     return (
       <div className="blank" id="pick">
-        <p>Pick a note on the left, or start a new one.</p>
+        <p>
+          <span className="max-[900px]:hidden">Pick a note on the left, or start a new one.</span>
+          <button
+            type="button"
+            className="btn min-[901px]:hidden"
+            onClick={(e) => (e.stopPropagation(), setDrawer(true))}
+          >
+            Show all notes
+          </button>
+        </p>
       </div>
     );
   return (

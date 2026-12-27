@@ -5,7 +5,7 @@ import { test, expect } from "bun:test";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { startPty, exitPty, killPty, ptyState, tmuxOk, tmuxName, tmuxAlive, killTmux, detachPty, attachPty, panePid, scopeCmd, writePty } from "./pty.ts";
+import { startPty, exitPty, killPty, ptyState, tmuxOk, tmuxName, tmuxAlive, killTmux, detachPty, attachPty, panePid, scopeCmd, writePty, cutOff } from "./pty.ts";
 import { keepAlive } from "./state.ts";
 import { processTable, treeRss } from "./resources.ts";
 
@@ -176,6 +176,84 @@ test.skipIf(!posix)("a stopped or crashed board resumes its card agents, once af
     Bun.spawnSync(["pkill", "-f", `${bin}/claude`]);
   }
 }, 40_000);
+
+// Closing kaizen is not closing what was open in it: the + menu's shells and agents come back under the same keys (the
+// pages' saved tabs name them by those), however long it was closed.
+test.skipIf(process.platform !== "linux")("terminals and agents of the + menu come back after kaizen was closed for days", async () => {
+  const homeDir = join(root, "home-tabs"), proj = join(homeDir, "a"), st = join(proj, ".kaizen"), sub = join(proj, "sub"), bin = join(root, "bin-tabs");
+  for (const d of [st, sub, join(homeDir, ".kaizen"), join(homeDir, ".claude"), bin]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(homeDir, ".kaizen", "projects"), proj + "\n");
+  for (const a of ["claude", "codex"]) writeFileSync(join(bin, a), '#!/bin/sh\necho "args:$*."\nwhile read x; do echo "got:$x"; done\n', { mode: 0o755 });
+  // Not a login shell: this computer's own profile may print, or read what is typed, for seconds.
+  writeFileSync(join(bin, "quiet-sh"), "#!/bin/sh\nexec /bin/sh\n", { mode: 0o755 });
+  const repo = join(import.meta.dir, ".."), port = freePort(), at = `http://127.0.0.1:${port}`, file = join(homeDir, ".kaizen", "resume-after-upgrade.json");
+  const board = async () => {
+    const p = Bun.spawn([process.execPath, join(repo, "cli", "install.ts"), "web", "--port", String(port), "--no-open", "--foreground"], {
+      cwd: proj, stdout: "ignore", stderr: "ignore",
+      env: { ...process.env, HOME: homeDir, USERPROFILE: homeDir, KAIZEN_HOME: repo, CLAUDE_CONFIG_DIR: join(homeDir, ".claude"), CODEX_HOME: join(homeDir, ".codex"),
+        PATH: `${bin}:/usr/bin:/bin`, SHELL: join(bin, "quiet-sh"), DISPLAY: "", WAYLAND_DISPLAY: "", TERMINAL: "", TMUX: "" },
+    });
+    for (let i = 0; ; i++) { try { await fetch(at + "/state"); return p; } catch { if (i > 150) throw new Error("board did not start"); await Bun.sleep(50); } }
+  };
+  const post = async (body: object) => (await fetch(at + "/shell", { method: "POST", headers: { "content-type": "application/json", origin: at }, body: JSON.stringify({ dir: st, ...body }) })).json() as any;
+  // Types a line when given one, and reads the screen until it shows `re`.
+  const screen = async (key: string, re: RegExp, type = "") => {
+    let seen = "";
+    const ws = new WebSocket(`${at}/pty?key=${key}`.replace("http", "ws"), { headers: { origin: at } } as any);
+    ws.onmessage = (e) => { seen += String(e.data); };
+    await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+    if (type) ws.send(JSON.stringify({ t: "i", d: type + "\r" }));
+    for (let i = 0; i < 200 && !re.test(seen); i++) await Bun.sleep(30);
+    ws.close();
+    return seen;
+  };
+  let b = await board();
+  try {
+    const shell = await post({}), talked = await post({ agent: "claude", prompt: "first words" }), idle = await post({ agent: "claude" }), codex = await post({ agent: "codex" }), shut = await post({});
+    await screen(shell.key, /in-\/.*\/sub/, `cd ${sub}; echo in-$PWD`);
+    const sid = /--session-id ([\w-]+) .*first words/.exec(await screen(talked.key, /first words/))![1]!;
+    const tr = join(homeDir, ".claude", "projects", proj.replace(/[^A-Za-z0-9]/g, "-"));
+    mkdirSync(tr, { recursive: true });
+    writeFileSync(join(tr, sid + ".jsonl"), "{}\n");
+    const cid = crypto.randomUUID(), now = new Date(), day = join(homeDir, ".codex", "sessions", String(now.getFullYear()), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0"));
+    mkdirSync(day, { recursive: true });
+    writeFileSync(join(day, `rollout-x-${cid}.jsonl`), JSON.stringify({ timestamp: now.toISOString(), payload: { cwd: proj } }) + "\n");
+    // Closed by the person: that one stays closed.
+    await fetch(at + "/pty/exit", { method: "POST", headers: { "content-type": "application/json", origin: at }, body: JSON.stringify({ key: shut.key }) });
+    for (let i = 0; i < 100 && ((await (await fetch(at + "/shells?dir=" + encodeURIComponent(st))).json()) as any[]).some((x) => x.key === shut.key); i++) await Bun.sleep(100);
+
+    b.kill("SIGTERM");
+    await b.exited;
+    const saved = JSON.parse(readFileSync(file, "utf8"));
+    expect(saved.crash).toBe(false);
+    writeFileSync(file, JSON.stringify({ ...saved, at: Date.now() - 5 * 86_400_000 }));
+
+    b = await board();
+    const back = (await (await fetch(at + "/shells?dir=" + encodeURIComponent(st))).json()) as any[];
+    expect(back.map((x) => x.key).sort()).toEqual([shell.key, talked.key, idle.key, codex.key].sort());
+    // The shell: its last screen, then a new prompt in the folder it was in.
+    expect(await screen(shell.key, /now-\/.*\/sub/, "echo now-$PWD")).toMatch(/in-\/.*\/sub[\s\S]*opened again[\s\S]*now-\/.*\/sub/);
+    // The agents: their own conversations, the first message not sent twice; one never talked to starts afresh.
+    const claude = await screen(talked.key, /args:.*\./);
+    expect(claude).toContain(`--resume ${sid}.`);
+    expect(claude).not.toContain("first words");
+    expect(await screen(codex.key, /args:.*\./)).toContain(`resume ${cid}.`);
+    expect(await screen(idle.key, /opened again[\s\S]*args:.*\./)).not.toContain("--resume");
+  } finally {
+    b.kill("SIGKILL");
+    Bun.spawnSync(["pkill", "-f", `${bin}/`]);
+  }
+}, 60_000);
+
+// A computer shutting down ends terminals and board together.
+test.skipIf(!posix)("a terminal ended from outside a moment ago still counts as open; one kaizen closed, or that ended by itself, does not", async () => {
+  for (const [k, cmd] of [["cut-term", "sleep 60"], ["cut-shut", "sleep 60"], ["cut-done", "exit 0"]] as const) startPty(k, ["sh", "-c", cmd], root);
+  expect(cutOff("cut-term")).toBe(false);
+  process.kill(ptyState("cut-term")!.pid, "SIGTERM");
+  killPty("cut-shut");
+  for (let i = 0; i < 100 && ["cut-term", "cut-shut", "cut-done"].some((k) => ptyState(k)!.alive); i++) await Bun.sleep(20);
+  expect(["cut-term", "cut-shut", "cut-done"].map(cutOff)).toEqual([true, false, false]);
+});
 
 // A phone reaches the board through a proxy pinned to its port, so the board an update
 // starts has to outwait the old one instead of walking to the next port.

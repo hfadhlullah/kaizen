@@ -9,7 +9,7 @@ export const Command = ({ className, ...props }: ComponentProps<typeof CommandPr
 export const CommandInput = ({ className, ...props }: ComponentProps<typeof CommandPrimitive.Input>) => (
   <CommandPrimitive.Input
     className={cn(
-      "mb-1.5 h-8 w-full rounded-sm border border-border bg-card px-2.5 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-muted-foreground",
+      "mb-1.5 h-8 max-[640px]:h-10 w-full rounded-sm border border-border bg-card px-2.5 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:border-muted-foreground",
       className,
     )}
     {...props}
@@ -24,7 +24,7 @@ export const CommandEmpty = ({ className, ...props }: ComponentProps<typeof Comm
 export const CommandItem = ({ className, ...props }: ComponentProps<typeof CommandPrimitive.Item>) => (
   <CommandPrimitive.Item
     className={cn(
-      "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-muted-foreground data-[selected=true]:bg-muted data-[selected=true]:text-foreground",
+      "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 max-[640px]:min-h-10 text-muted-foreground data-[selected=true]:bg-muted data-[selected=true]:text-foreground",
       className,
     )}
     {...props}

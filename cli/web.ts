@@ -3,7 +3,7 @@
 import { ensureWhisper, findServer, MAX_AUDIO, MODELS, stopWhisper, transcribe, whisperStatus } from "./whisper.ts";
 import { bypassForLaunch, agentEnabled, argsOf, commandOf, prefersBypass, publicPref, readPrefs, savePrefs, withEnv } from "./agent-prefs.ts";
 import { awakeHolder, wantAwake } from "./keep-awake.ts";
-import { existsSync, readdirSync, readlinkSync, statSync, lstatSync, realpathSync, readFileSync, watch, appendFileSync, mkdirSync, cpSync, rmSync, writeFileSync, type FSWatcher } from "node:fs";
+import { existsSync, readdirSync, readlinkSync, statSync, lstatSync, realpathSync, readFileSync, renameSync, watch, appendFileSync, mkdirSync, cpSync, rmSync, writeFileSync, type FSWatcher } from "node:fs";
 import { join, dirname, resolve, sep, basename } from "node:path";
 import { lookup as dnsLookup } from "node:dns/promises";
 import {
@@ -25,11 +25,11 @@ import * as store from "./skills-store.ts";
 import * as plugins from "./plugin-store.ts";
 import { gate } from "./store-gate.ts";
 import * as rea from "./rea.ts";
-import { accountEnv, accountForRun, agentUsable, CHILD_ENV, detectDefaultAgent, promptArgs, heartbeatMinutes, keepAwake, launchPreview, trustFolder, YOLO_FLAGS, bypassFlags } from "./state.ts";
+import { accountEnv, accountForRun, agentUsable, CHILD_ENV, detectDefaultAgent, promptArgs, startArgs, resumeArgs, terminalSession, heartbeatMinutes, keepAwake, launchPreview, trustFolder, YOLO_FLAGS, bypassFlags } from "./state.ts";
 import { agentLine, failStart, handoffModel, markRunning, readWorkers, requested, startWorker, sweep, workerStale } from "./workers.ts";
 import { childDied, childQuiet, markWoken, move, requestOpen, readHandoff, refused, started, wakeAction, wakeLine, type Handoff } from "./handoff.ts";
 import { processTable, storage, systemMemory, treeRss, type Root } from "./resources.ts";
-import { attachPty, frames, writePty, submitPty, resizePty, exitPty, killPty, panePid, ptyState, ptyKeys, adoptLoginEnv, startPty, ptySupported, detachPty, ptyTail, ptyTmux, tmuxAlive, RESUMED } from "./pty.ts";
+import { attachPty, frames, writePty, submitPty, resizePty, exitPty, killPty, panePid, ptyState, ptyKeys, adoptLoginEnv, startPty, ptySupported, detachPty, ptyTail, ptyTmux, tmuxAlive, cutOff, REOPENED, RESUMED } from "./pty.ts";
 import { conflictPort, holders, inProjects, isKaizenProcess, listeners, stopPort } from "./ports.ts";
 import { snapshot, snapWorker } from "./state-snap.ts";
 import { claudeUsage, claudeUsageAt, codexUsage, codexUsageAt, phonePeers, type Usage } from "./usage.ts";
@@ -511,8 +511,10 @@ export async function web(repoDir: string, opts: Opts = {}) {
   const SHELL_CAP = 8;
   // The floating Home workspace's folder: kaizen's own, never a project, so agents start before one is chosen.
   const HOME_WS = join(home, ".kaizen", "home");
-  // The argv each of those started with, kept off the page's copy: saveLive writes it so the next board can start them again.
-  const shellCmd = new Map<string, string[]>();
+  // How to start each of those again, kept off the page's copy: saveLive writes it for the next board. cmd has no first
+  // message and no conversation in it; cwd is where the shell last was; a sign-in has no conversation to look for.
+  type Again = { cmd: string[]; at: number; cwd: string; sid?: string; account?: string; signIn?: boolean };
+  const again = new Map<string, Again>();
   // A terminal shows where its live run builds, not where it launched: tabs follow `run`, the rail `ws`.
   const shown = <S extends { key: string; dir: string; run: string; ws?: string }>(x: S): S => {
     const w = linkedWs(x.dir, x.key), project = projectOf(x.dir);
@@ -605,13 +607,15 @@ export async function web(repoDir: string, opts: Opts = {}) {
   const written = new Map<string, number>();
   const owners = new Map<string, { dir: string; run: string | null }>(), unrecorded = new Set<string>();
   let stopping = false, lastList = "";
-  const sidOf = new Map<string, string>();
+  type SavedShell = { dir: string; title: string; agent: string; run: string; ws: string; key: string } & Again;
+  // Written beside and moved into place: a computer that loses power mid-write keeps the list before it.
+  const writeList = (body: object) => { writeFileSync(RESUME_LIST + ".tmp", JSON.stringify(body), { mode: 0o600 }); renameSync(RESUME_LIST + ".tmp", RESUME_LIST); };
   const saveLive = (crash = false) => {
     if (stopping) return;
-    const live = new Set(ptyKeys().filter((k) => ptyState(k)?.alive));
-    for (const k of sidOf.keys()) if (!live.has(k)) sidOf.delete(k);
+    const live = new Set(ptyKeys().filter((k) => ptyState(k)?.alive || cutOff(k)));
+    for (const k of again.keys()) if (!live.has(k)) again.delete(k);
     if (!live.size) {
-      if (crash && lastList) { rmSync(RESUME_LIST, { force: true }); lastList = ""; }
+      if (lastList) { rmSync(RESUME_LIST, { force: true }); lastList = ""; }
       return;
     }
     // Which project and run each session belongs to, found once: a run owns its session
@@ -630,22 +634,25 @@ export async function web(repoDir: string, opts: Opts = {}) {
       const o = owners.get(key);
       return o ? [{ dir: o.dir, key, run: o.run, ...(ptyTmux(key) ? { tmux: ptyTmux(key)! } : {}), ...(autoResumed.has(key) ? { resumed: autoResumed.get(key) } : {}) }] : [];
     });
-    // Terminals and agents the board's own + menu started (no run owns them): started again by their argv, a Claude
-    // agent with its conversation (--resume). The session id is kept per key, as Claude drops its file on /exit.
-    const shellList = [...shells.values()].flatMap((x) => {
-      const cmd = shellCmd.get(x.key), st = ptyState(x.key);
-      if (!cmd || !st?.alive || !x.ws) return [];
-      if (x.agent === "claude" && st.pid && !sidOf.has(x.key)) { const sid = claudeSid(st.pid); if (sid) sidOf.set(x.key, sid); }
-      return [{ dir: x.dir, title: x.title, agent: x.agent, run: x.run, ws: x.ws, cmd, sid: sidOf.get(x.key), key: x.key }];
+    // Terminals and agents the board's own + menu started (no run owns them): started again by their argv, an agent
+    // with its conversation. Claude's is read as it runs, since /clear begins another; the other tools' at the start.
+    const shellList: SavedShell[] = [...shells.values()].flatMap((x) => {
+      const a = again.get(x.key), st = ptyState(x.key);
+      if (!a || !live.has(x.key) || !x.ws) return [];
+      if (st?.alive && st.pid) {
+        if (x.agent === "claude") a.sid = claudeSid(st.pid) ?? a.sid;
+        else if (!x.agent) try { a.cwd = readlinkSync(`/proc/${st.pid}/cwd`); } catch { /* Linux only: elsewhere the folder it began in */ }
+      }
+      return [{ dir: x.dir, title: x.title, agent: x.agent, run: x.run, ws: x.ws, key: x.key, ...a }];
     });
     try {
-      mkdirSync(TAILS, { recursive: true });
-      for (const { key } of list) {
+      mkdirSync(TAILS, { recursive: true, mode: 0o700 });
+      for (const { key } of [...list, ...shellList]) {
         const total = ptyState(key)!.total, t = written.get(key) === total ? null : ptyTail(key);
-        if (t) { writeFileSync(tailOf(key), t); written.set(key, total); }
+        if (t) { writeFileSync(tailOf(key), t, { mode: 0o600 }); written.set(key, total); }
       }
       const body = JSON.stringify([list, shellList]);
-      if (!crash || body !== lastList) writeFileSync(RESUME_LIST, JSON.stringify({ at: Date.now(), crash, list, shells: shellList }));
+      if (!crash || body !== lastList) writeList({ at: Date.now(), crash, list, shells: shellList });
       lastList = body;
     } catch { /* nothing resumes; the card offers Resume */ }
     if (crash) return;
@@ -1345,6 +1352,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         let cmd: string[] | undefined;
         let agent = "";
         let bypass = false;
+        let kept: Partial<Again> = {};
         // The run's own agent session, resumed here ("run:<dir>:<id>" names the run; the session
         // id is read from that run's state.json, never taken from the page). Claude only: it is
         // the agent whose session id runs record. Refused while that session is still running
@@ -1374,7 +1382,9 @@ export async function web(repoDir: string, opts: Opts = {}) {
           agent = "claude";
           const acct = accountForRun(projectOf(dir), id, "claude");
           if (acct.error) return bad(acct.error, 400);
-          cmd = acct.dir ? ["env", ...accountEnv(acct), "claude", "--resume", sid] : ["claude", "--resume", sid];
+          const line = acct.dir ? ["env", ...accountEnv(acct), "claude"] : ["claude"];
+          cmd = [...line, "--resume", sid];
+          kept = { cmd: line, sid, account: acct.account?.id };
         } else if (body.agent != null) {
           const a = KNOWN_AGENTS.find((k) => k.cmd === body.agent);
           if (!a || !agentUsable(a.cmd)) return bad("unknown agent", 400);
@@ -1388,8 +1398,13 @@ export async function web(repoDir: string, opts: Opts = {}) {
           // A first message for the agent (the Storage panel's Cleanup: "/disk-cleanup"), passed as its
           // argument the way a run's prompt is (promptArgs), never through a shell.
           const first = !signIn && typeof body.prompt === "string" && body.prompt.trim() && body.prompt.length <= 2000 ? body.prompt.trim() : "";
-          const line = signIn ? [commandOf(a.cmd), ...(a.cmd === "codex" ? ["login"] : [])] : withEnv([commandOf(a.cmd), ...(bypass ? bypassFlags(a.cmd) : []), ...argsOf(a.cmd), ...promptArgs(a.cmd, first)], a.cmd);
-          cmd = acct.dir ? ["env", ...accountEnv(acct), ...line] : line;
+          const env = acct.dir ? ["env", ...accountEnv(acct)] : [], own = argsOf(a.cmd);
+          const line = [commandOf(a.cmd), ...(bypass ? bypassFlags(a.cmd) : []), ...own];
+          // The conversation gets its id here where the tool takes one, so it is known after a restart. Not when the
+          // person's own arguments already say which conversation.
+          const sid = crypto.randomUUID(), begin = signIn || own.some((x) => /^(-c|-r|--continue|--resume|--session-id)(=|$)/.test(x)) ? null : startArgs(a.cmd, sid);
+          cmd = signIn ? [...env, commandOf(a.cmd), ...(a.cmd === "codex" ? ["login"] : [])] : [...env, ...withEnv([...line, ...(begin ?? []), ...promptArgs(a.cmd, first)], a.cmd)];
+          kept = { cmd: signIn ? cmd : [...env, ...withEnv(line, a.cmd)], account: acct.account?.id, ...(begin ? { sid } : {}), ...(signIn ? { signIn } : {}) };
         }
         // A workspace folder: only an exact path from this project's own `git worktree list`.
         let cwd = homeWs ? HOME_WS : projectOf(dir);
@@ -1434,7 +1449,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         });
         // The run workspace that opened it (its card key), so each run keeps its own centre.
         shells.set(key, { key, dir, title, agent, run: runKey, ws: cwd, pid });
-        shellCmd.set(key, cmd);
+        again.set(key, { cmd, at: Date.now(), cwd: targetDir, ...kept });
         changed();
         return json(shells.get(key));
       }
@@ -3472,18 +3487,16 @@ export async function web(repoDir: string, opts: Opts = {}) {
   }); }
 
   // Read once and removed first, so a board that fails to start one does not retry it
-  // forever. A stop's list older than an hour is from an upgrade whose board never came
-  // back (a failed Windows hand-off): too late to pick its runs up unasked. A crash's
-  // list is current to the last few seconds of the board that wrote it, however old.
+  // forever. However old: closing kaizen for the night, or turning the computer off, is
+  // not closing what was open in it.
   // Every agent starts again in its card, never in a window: a board set to open
   // terminals leaves those runs on their Resume button.
   if (existsSync(RESUME_LIST)) {
-    let saved: { at?: number; crash?: boolean; list?: Live[]; shells?: { dir: string; title: string; agent: string; run: string; ws: string; cmd: string[]; sid?: string; key: string }[] } = {};
+    let saved: { at?: number; crash?: boolean; list?: Live[]; shells?: SavedShell[] } = {};
     try { saved = JSON.parse(readText(RESUME_LIST)); } catch { /* unreadable: nothing to resume */ }
     rmSync(RESUME_LIST, { force: true });
     const done = new Set<string>(), viaRun = new Set<string>();
-    const fresh = saved.crash || Date.now() - (saved.at ?? 0) < 3600_000;
-    for (const { dir, key, run, tmux, resumed } of fresh ? saved.list ?? [] : []) {
+    for (const { dir, key, run, tmux, resumed } of saved.list ?? []) {
       // Kept in tmux and still there: the same agent, mid-step, shown in its card again.
       if (tmux && tmuxAlive(tmux)) {
         try {
@@ -3503,16 +3516,28 @@ export async function web(repoDir: string, opts: Opts = {}) {
       console.log(`  ${"error" in r || !r.ok ? "could not resume" : "resumed"} ${id}${"error" in r ? ` (${r.error})` : !r.ok ? ` (${r.why})` : ""}`);
     }
     // The + menu's terminals and agents, unless a run's own resume above already brought that agent back.
-    for (const x of fresh ? saved.shells ?? [] : []) {
+    const open = saved.shells ?? [], taken = new Set(open.flatMap((x) => (x.sid ? [x.sid] : [])));
+    for (const x of open) {
       try {
         if (viaRun.has(x.key) || !(states(true).includes(x.dir) || x.dir === HOME_WS) || !existsSync(x.ws) || !Array.isArray(x.cmd) || !x.cmd.every((a) => typeof a === "string")) continue;
-        const key = "sh-" + crypto.randomUUID().slice(0, 8);
-        const cmd = x.sid && /^[\w-]{8,80}$/.test(x.sid) && !x.cmd.includes("--resume") ? [...x.cmd, "--resume", x.sid] : x.cmd;
+        // The same key, which is what the pages' saved tabs and splits name it by.
+        const key = /^sh-[\da-f]{8}$/.test(x.key) && !ptyState(x.key) ? x.key : "sh-" + crypto.randomUUID().slice(0, 8);
         // A Home terminal ran in ~ (its record says ~/.kaizen/home): resume there, where Claude keeps that conversation.
-        const pid = startPty(key, cmd, x.dir === HOME_WS ? home : x.ws, undefined, changed, { env: { KAIZEN_TERM: key } });
+        const base = x.dir === HOME_WS ? home : x.ws;
+        const known = x.sid && /^[\w-]{8,80}$/.test(x.sid) ? x.sid : undefined;
+        const next = Math.min(...[...open, ...(x.dir === HOME_WS ? [] : readSessions(x.dir).map((s) => ({ agent: s.cmd, at: s.started, ws: x.ws })))].filter((o) => o.agent === x.agent && o.ws === x.ws && o.at > x.at).map((o) => o.at));
+        const sid = x.agent && !x.signIn && !x.cmd.includes("--resume") ? terminalSession(x.agent, base, { known, since: x.at, next, account: x.account, taken }) : null;
+        if (sid) taken.add(sid);
+        // An agent that has its conversation back draws it itself; anything else shows its last screen.
+        let seed: string | undefined;
+        try { if (!sid) seed = readText(tailOf(x.key)) + REOPENED; } catch { /* shown without it */ }
+        const cwd = !x.agent && x.cwd && existsSync(x.cwd) ? x.cwd : base;
+        // A new id for the conversation of an agent nobody had talked to yet, as at its first start.
+        const begin = crypto.randomUUID(), fresh = !sid && known && !x.cmd.includes("--resume") ? startArgs(x.agent, begin) ?? [] : [];
+        const pid = startPty(key, [...x.cmd, ...(sid ? resumeArgs(x.agent, sid) : fresh)], cwd, undefined, changed, { env: { KAIZEN_TERM: key }, seed });
         shells.set(key, { key, dir: x.dir, title: x.title, agent: x.agent, run: x.run, ws: x.ws, pid });
-        shellCmd.set(key, x.cmd);
-        console.log(`  resumed ${x.title}${x.sid ? " (conversation)" : ""}`);
+        again.set(key, { cmd: x.cmd, at: Date.now(), cwd, sid: sid ?? (fresh.length ? begin : known), account: x.account, signIn: x.signIn });
+        console.log(`  resumed ${x.title}${sid ? " (conversation)" : ""}`);
       } catch (err: any) { console.log(`  could not resume ${x.title}: ${err?.message ?? err}`); }
     }
   }
@@ -3581,6 +3606,8 @@ export function sessionPty(id: string): string | null {
 // The Claude session running under a pty (its pid, or a child of it): the reverse of sessionPty. Linux only.
 export function claudeSid(ptyPid: number): string | null {
   const root = join(home, ".claude", "sessions");
+  // The nearest to the pty: a Claude the agent itself started (claude -p) is further down.
+  let best: string | null = null, depth = 32;
   try {
     for (const f of readdirSync(root)) {
       if (!/^\d+\.json$/.test(f)) continue;
@@ -3588,14 +3615,14 @@ export function claudeSid(ptyPid: number): string | null {
         const rec = JSON.parse(readFileSync(join(root, f), "utf8"));
         if (typeof rec.sessionId !== "string" || !/^[\w-]{8,80}$/.test(rec.sessionId)) continue;
         let pid = Number(rec.pid);
-        for (let i = 0; i < 32 && pid > 1; i++) {
-          if (pid === ptyPid) return rec.sessionId;
+        for (let i = 0; i < depth && pid > 1; i++) {
+          if (pid === ptyPid) { best = rec.sessionId; depth = i; break; }
           pid = Number(/^PPid:\s*(\d+)/m.exec(readFileSync(`/proc/${pid}/status`, "utf8"))?.[1]);
         }
       } catch { /* gone or unreadable */ }
     }
   } catch { /* no such folder, or no /proc */ }
-  return null;
+  return best;
 }
 
 // Whether a Claude Code session is running somewhere: a process whose command line names

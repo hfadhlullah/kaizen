@@ -125,7 +125,7 @@ export function PanelStrip({
           aria-pressed={!folded && it.id === active}
           onClick={() => onPick(it.id)}
           className={cn(
-            "relative grid size-8 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground",
+            "relative grid size-8 max-[640px]:size-10 place-items-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground",
             !folded && it.id === active && "bg-muted text-foreground",
           )}
         >
@@ -188,7 +188,7 @@ export function PanelPicker({
         <button
           type="button"
           title="Choose another"
-          className="-ml-2 flex min-h-[30px] w-full items-center gap-2 rounded-sm px-2 text-foreground hover:bg-muted [&[aria-expanded=true]_svg:last-child]:rotate-180"
+          className="-ml-2 flex min-h-[30px] max-[640px]:min-h-10 w-full items-center gap-2 rounded-sm px-2 text-foreground hover:bg-muted [&[aria-expanded=true]_svg:last-child]:rotate-180"
         >
           {mark}
           <b className="min-w-0 flex-1 truncate text-left text-sm font-medium leading-[1.4]">{current}</b>
@@ -200,7 +200,11 @@ export function PanelPicker({
         className="max-h-[min(60vh,420px)] w-(--radix-dropdown-menu-trigger-width) min-w-[260px] overflow-y-auto"
       >
         {items.map((it) => (
-          <DropdownMenuItem key={it.id} onSelect={() => onPick(it.id)} className="min-h-[30px] gap-2 text-sm">
+          <DropdownMenuItem
+            key={it.id}
+            onSelect={() => onPick(it.id)}
+            className="min-h-[30px] gap-2 text-sm max-[640px]:min-h-10"
+          >
             {it.mark}
             <b className="min-w-0 flex-1 truncate font-medium text-foreground">{it.label}</b>
             {it.hint && <small className="max-w-[40%] shrink truncate text-xs text-muted-foreground">{it.hint}</small>}

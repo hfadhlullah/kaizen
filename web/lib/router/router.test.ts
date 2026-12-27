@@ -16,8 +16,9 @@ test("names and addresses resolve to a view; aliases and unknown names", () => {
   expect(viewOf("", false)).toBe("home");
 });
 
-test("a phone has no Board or Icebox page, a computer no Chat or Runs page", () => {
-  for (const v of ["board", "sources", "icebox"]) expect(resolveView(v, true)).toBe("home");
+test("a phone has no Board page, a computer no Chat or Runs page", () => {
+  expect(resolveView("board", true)).toBe("home");
+  for (const v of ["sources", "icebox"]) expect(resolveView(v, true)).toBe("sources");
   expect(resolveView("device", true)).toBe("device");
   expect(resolveView("tasks", true)).toBe("tasks");
   expect(resolveView("chat", true)).toBe("chat");

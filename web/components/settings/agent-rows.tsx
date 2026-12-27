@@ -95,11 +95,17 @@ export function AgentCard({ cmd }: { cmd: string }) {
   if (!ap || !a) return null;
   const id = "ag-" + cmd;
   return (
-    <div className={cn("px-3.5 py-2.5", !a.installed && "opacity-65")}>
+    <div className="px-3.5 py-2.5">
       <div className="flex flex-wrap items-center gap-2.5">
-        <img src={AGENT_FAVICONS[cmd] ?? ""} alt="" width={28} height={28} className="size-7 shrink-0 rounded-sm" />
+        <img
+          src={AGENT_FAVICONS[cmd] ?? ""}
+          alt=""
+          width={28}
+          height={28}
+          className={cn("size-7 shrink-0 rounded-sm", !a.installed && "opacity-65")}
+        />
         <span className="min-w-0 flex-[1_1_120px]">
-          <b className="block font-medium">{a.name}</b>
+          <b className={cn("block font-medium", !a.installed && "text-muted-foreground")}>{a.name}</b>
           <code className="break-words text-xs text-muted-foreground">{a.command || a.cmd}</code>
         </span>
         {a.installed ? (

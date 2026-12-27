@@ -97,6 +97,8 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
     scrollback: 5000,
     allowProposedApi: true, // search match decorations
     theme: theme(),
+    // Text a program prints in a grey made for the other theme is darkened or lightened until it can be read.
+    minimumContrastRatio: 4.5,
   });
   // The board's theme toggle, or the system's scheme when none is set: the terminal follows live.
   // getComputedStyle is live, so the same tokens read the new values.
