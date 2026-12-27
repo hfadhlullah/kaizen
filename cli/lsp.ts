@@ -3,6 +3,7 @@
 // these, only from PATH, never what a request names), the framing both ways, and the process's life.
 import { existsSync, realpathSync } from "node:fs";
 import { dirname, extname, join, sep } from "node:path";
+import { killWinTree } from "./pty.ts";
 
 export type Server = {
   id: string;
@@ -152,6 +153,8 @@ export function startServer(bin: string, args: string[], cwd: string, onMessage:
     send(msg) { try { (proc.stdin as { write(b: Uint8Array): unknown; flush(): unknown }).write(frame(msg)); (proc.stdin as { flush(): unknown }).flush(); } catch { /* gone */ } },
     stop() {
       if (done) return;
+      // npm installs a server as a .cmd on Windows: what runs is cmd.exe, and ending that alone leaves the server itself.
+      if (process.platform === "win32") return killWinTree(proc.pid);
       try { proc.kill("SIGTERM"); } catch { /* gone */ }
       const t = setTimeout(() => { try { proc.kill("SIGKILL"); } catch { /* gone */ } }, 2000);
       void proc.exited.then(() => clearTimeout(t), () => clearTimeout(t));

@@ -94,9 +94,12 @@ export function HomeComposer({
         if (e.dataTransfer.files.length) (e.preventDefault(), addFiles([...e.dataTransfer.files]));
       }}
       style={{ viewTransitionName: "hbox" }}
-      className="relative flex w-[calc(100%-40px)] max-w-[960px] items-end gap-2 rounded-[22px] border border-border bg-card py-2.5 pl-4 pr-2.5 shadow-md transition-[border-color,box-shadow] focus-within:border-primary focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_15%,transparent),var(--shadow-2)] max-[640px]:w-[calc(100%-32px)] max-[640px]:order-2"
+      className="relative flex w-[calc(100%-40px)] max-w-[960px] items-end gap-1 rounded-[26px] border border-border bg-card p-2 shadow-md transition-[border-color,box-shadow] focus-within:border-primary focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_15%,transparent),var(--shadow-2)] max-[640px]:w-[calc(100%-32px)] max-[640px]:order-2 max-[640px]:p-1.5"
     >
-      <AttachButton onFiles={addFiles} className={cn(sending && "pointer-events-none opacity-50")} />
+      <AttachButton
+        onFiles={addFiles}
+        className={cn("size-[34px] rounded-full max-[640px]:size-10", sending && "pointer-events-none opacity-50")}
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         {!!files.length && (
           <div className="flex flex-wrap gap-1.5">
@@ -125,7 +128,7 @@ export function HomeComposer({
           rows={1}
           value={text}
           aria-label="Message the agent"
-          placeholder={phone() ? "Ask or describe what to build…" : "Ask anything, or describe what to build…"}
+          placeholder={phone() ? "Ask or describe…" : "Ask anything, or describe what to build…"}
           onChange={(e) => change(e.target.value)}
           onPaste={(e) => {
             const f = pastedFiles(e);
@@ -136,19 +139,20 @@ export function HomeComposer({
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !phone())
               (e.preventDefault(), submit());
           }}
-          className="max-h-[220px] min-h-[34px] w-full resize-none bg-transparent py-[5px] text-lg leading-6 text-foreground outline-none max-[640px]:text-[16px]"
+          className="max-h-[220px] min-h-[34px] w-full resize-none bg-transparent px-1 py-[5px] text-lg leading-6 text-foreground outline-none max-[640px]:min-h-10 max-[640px]:py-2 max-[640px]:text-[16px]"
         />
       </div>
       <MicButton
         field={box}
         // After the render that takes the words in: submit() reads the text from state.
         send={() => setTimeout(() => box.current?.form?.requestSubmit())}
-        className="flex-none self-center"
+        className="flex-none"
+        buttonClass="size-[34px] rounded-full max-[640px]:size-10"
       />
       {where !== undefined && (
         <span
           title="Project"
-          className="flex h-[34px] max-w-[30%] flex-none items-center gap-1.5 overflow-hidden text-ellipsis whitespace-nowrap text-sm text-muted-foreground"
+          className="flex h-[34px] max-[640px]:h-10 max-w-[30%] flex-none items-center gap-1.5 overflow-hidden text-ellipsis whitespace-nowrap text-sm text-muted-foreground"
         >
           <Icon name="board" className="size-[13px]" />
           {where}
@@ -159,7 +163,7 @@ export function HomeComposer({
           id="hstop"
           icon="x"
           label="Stop"
-          className="size-[34px] rounded-full bg-foreground text-background hover:bg-foreground hover:text-background"
+          className="size-[34px] rounded-full max-[640px]:size-10 bg-foreground text-background hover:bg-foreground hover:text-background"
           onClick={stop}
         />
       ) : (
@@ -167,7 +171,7 @@ export function HomeComposer({
           icon="send"
           label="Send (Enter)"
           type="submit"
-          className="size-[34px] rounded-full bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground hover:brightness-110 active:scale-90"
+          className="size-[34px] rounded-full max-[640px]:size-10 bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground hover:brightness-110 active:scale-90"
         />
       )}
     </form>

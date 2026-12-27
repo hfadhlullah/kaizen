@@ -58,6 +58,7 @@ The page a project folder opens into. Across the top is a row of tabs: agents, t
   - [[Web board/Kept panes]] — which panes stay mounted, and the cap.
 
 ## Watch out
+- The panel button (`#rside`, `run-bar.tsx`) always shows. With no run in progress the panel is parked, and the button asks `run.act.past(true)`: the last finished run opens read-only (`pastOpen` in `ws-draw.ts`), or, where the workspace has none, the History tab, which also lists the finished runs of the project's other workspaces (`elsewhere`). It opens only when asked, so an idle workspace keeps its full width.
 - Nothing may write `#pfoot.innerHTML`: it is a React root and would be deleted.
 - Anything that finds backlog rows by DOM order or text in the panel body must skip `[data-prog]` (the progress list, `doc-body.tsx`).
 - The plan-approval answer form reads the Open questions shape pinned in `skills/kaizen/spec-plan.md` (`Q:` line, options with `(recommended)`). Changing that shape or the heading silently drops the board back to a plain Approve that sends no answers.

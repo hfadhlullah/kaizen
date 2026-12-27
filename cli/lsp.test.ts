@@ -1,7 +1,7 @@
 import { test, expect } from "bun:test";
 import { chmodSync, realpathSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { installServer, withTsserver, tsserverBeside, Unframer, frame, startServer, MAX_SERVERS, serversRunning, serverFor, serverById, binOf, languageOf, SERVERS } from "./lsp.ts";
 
 const bytes = (s: string) => new TextEncoder().encode(s);
@@ -44,7 +44,10 @@ test("the /lsp relay on a real board: Origin, unknown server, a round trip, and 
   writeFileSync(join(home, ".kaizen", "projects"), project + "\n");
   writeFileSync(join(project, "a.ts"), "let a = 1;\n");
   const pidFile = join(home, "pid"), cwdFile = join(home, "cwd");
-  writeFileSync(join(bin, "typescript-language-server"), `#!${process.execPath}
+  // As npm installs it: a program with a #! line, and on Windows a .cmd that starts it.
+  const win = process.platform === "win32", fake = join(bin, win ? "server.mjs" : "typescript-language-server");
+  if (win) writeFileSync(join(bin, "typescript-language-server.cmd"), `@"${process.execPath}" "%~dp0server.mjs" %*\r\n`);
+  writeFileSync(fake, `#!${process.execPath}
 import { writeFileSync } from "node:fs";
 writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); writeFileSync(${JSON.stringify(cwdFile)}, process.cwd());
 let buf = Buffer.alloc(0);
@@ -59,10 +62,14 @@ for await (const c of Bun.stdin.stream()) {
   }
 }
 `);
-  chmodSync(join(bin, "typescript-language-server"), 0o755);
+  chmodSync(fake, 0o755);
   const port = 20000 + Math.floor(Math.random() * 20000), repo = join(import.meta.dir, "..");
+  // Windows names it "Path": one key, whatever its case, or the child may read the other.
+  const env: Record<string, string | undefined> = { ...process.env, HOME: home, USERPROFILE: home, KAIZEN_HOME: repo };
+  for (const k of Object.keys(env)) if (k.toUpperCase() === "PATH") delete env[k];
+  env.PATH = bin + delimiter + process.env.PATH;
   const proc = Bun.spawn([process.execPath, join(repo, "cli", "install.ts"), "web", "--port", String(port), "--no-open", "--foreground"], {
-    cwd: project, env: { ...process.env, HOME: home, USERPROFILE: home, KAIZEN_HOME: repo, PATH: bin + ":" + process.env.PATH }, stdout: "ignore", stderr: "ignore",
+    cwd: project, env, stdout: "ignore", stderr: "ignore",
   });
   try {
     const base = `http://127.0.0.1:${port}`, dir = join(project, ".kaizen");

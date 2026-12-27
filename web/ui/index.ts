@@ -8,6 +8,7 @@ export * from "./dropdown-menu.tsx";
 export * from "./icon.tsx";
 export * from "./input.tsx";
 export * from "./label.tsx";
+export * from "./native-select.tsx";
 export * from "./popover.tsx";
 export * from "./select.tsx";
 export * from "./sheet.tsx";

@@ -174,7 +174,8 @@ function DockGrip({ win }: { win: React.RefObject<HTMLElement | null> }) {
 // The panel over the board: a header (drag it by the empty part) with a tab per Home terminal, then the terminal of the
 // tab shown. It stays in the page when minimized or closed, so its spot and size are kept; the terminal is only
 // mounted while it is open. Docked (its button, or a drag to the right edge of the page) it stands beside the page, which makes
-// room for it (html.hdock, board.css). On a phone it is full screen, with no drag, split, dock, minimize or maximize.
+// room for it (html.hdock, board.css). On a phone it is full screen, with no drag, split, dock or maximize; on its side a phone is wide
+// enough for the window, and then it docks too.
 export function HomeWindow() {
   const s = useHomeWs(),
     el = useRef<HTMLElement>(null),
@@ -341,7 +342,10 @@ export function HomeWindow() {
               <path d="M14 5v14" />
             </svg>
           </BarButton>
-          <BarButton label="Minimize to the sidebar" onClick={() => showHomeWs("min")} className="max-[640px]:hidden">
+          <BarButton
+            label={isPhone() ? "Minimize (agents keep running)" : "Minimize to the sidebar"}
+            onClick={() => showHomeWs(isPhone() ? "closed" : "min", !isPhone())}
+          >
             <svg viewBox="0 0 24 24" aria-hidden="true" className={glyph}>
               <path d="M5 18h14" />
             </svg>
@@ -353,8 +357,7 @@ export function HomeWindow() {
           </BarButton>
           <BarButton
             label="Close the Home workspace"
-            // On a phone × goes back and leaves the agents running (a tab's × ends one); on a computer it ends them all.
-            onClick={() => (isPhone() ? showHomeWs("closed", false) : void closeAllHome())}
+            onClick={() => void closeAllHome()}
             className="max-[640px]:size-10"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true" className={glyph}>

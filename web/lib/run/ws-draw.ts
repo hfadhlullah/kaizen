@@ -6,7 +6,7 @@ import { cardState as stateOf, titleOf, wsOfCardNow as wsOfCard } from "@lib/rai
 import { cardKey as key, getServer } from "@lib/server";
 import { openPanel } from "./panel-actions.ts";
 import { deriveTabs, type Tab } from "./ws-derive.ts";
-import { awaiting, chosen, dueWord, gitDue, historyOf, leaves, liveIn, newRun, pickable } from "./ws-tabs.ts";
+import { awaiting, chosen, dueWord, finished, gitDue, historyOf, leaves, liveIn, newRun, pickable } from "./ws-tabs.ts";
 import { evict, touch } from "./kept.ts";
 import { getWs, cx, edit, saved, setWs } from "./ws-store.ts";
 import { placeItems, setPanel, getPanel, setRunView } from "./index.ts";
@@ -41,6 +41,8 @@ export function tabs(): Tab[] {
 // collapsed, the panel button show a dot. Only a run created during the visit takes the pick
 // (followNew). With no run the panel is parked.
 export const picked = new Map<string, string>();
+// The workspaces with no run in progress whose last finished run the person opened with the panel button.
+export const pastOpen = new Set<string>();
 // Every card seen in the workspace this visit. It only grows, so a restored run or a /state tick
 // missing cards never reads as new.
 export const seenRuns = new Map<string, Set<string>>();
@@ -69,7 +71,14 @@ export function draw() {
   // The chrome and the panes are React (components/run): they are handed what to show, never an element. A pane is
   // made once per item and kept (hidden while its screen is not shown), so terminals never reconnect.
   const now = Date.now(),
-    w = getWs();
+    w = getWs(),
+    hist = historyOf(getServer().state.cards, ctx.dir, ctx.ws, wsOfCard),
+    past = (c) => ({
+      k: key(c),
+      title: titleOf(c),
+      state: stateOf(c),
+      line: `${c.status} · ${age(c.moved ?? now, now)} ago`,
+    });
   setRunView({
     message: null,
     screens: scs.map((sc) => {
@@ -92,12 +101,12 @@ export function draw() {
     items: ts,
     wsk: ctx.k,
     ws: ctx,
-    history: historyOf(getServer().state.cards, ctx.dir, ctx.ws, wsOfCard).map((c) => ({
-      k: key(c),
-      title: titleOf(c),
-      state: stateOf(c),
-      line: `${c.status} · ${age(c.moved ?? now, now)} ago`,
-    })),
+    history: hist.map(past),
+    elsewhere: getServer()
+      .state.cards.filter((c) => c.kind === "run" && c.state === ctx.dir && finished(c) && !hist.includes(c))
+      .sort((a, b) => (b.moved ?? 0) - (a.moved ?? 0))
+      .slice(0, 50)
+      .map(past),
     empty: !scs.length,
   });
   // Every pane stays mounted when the workspace is left, up to the cap (kept.ts): this one is the most recent.
@@ -112,7 +121,7 @@ export function mountPanel() {
   const ctx = cx(),
     live = pickable(getServer().state.cards, ctx.dir, ctx.ws, wsOfCard),
     hist = historyOf(getServer().state.cards, ctx.dir, ctx.ws, wsOfCard),
-    c = chosen(live, hist, picked.get(ctx.k), key);
+    c = chosen(live, hist, picked.get(ctx.k), key) ?? (pastOpen.has(ctx.k) ? (hist[0] ?? null) : null);
   setPanel({ parked: !c });
   // Collapsed (a phone: sheet down) and a run waits: a dot on the panel button, no pop-open.
   setRunView({ awaiting: live.some(awaiting) });
@@ -129,7 +138,13 @@ export function mountPanel() {
       line: `${gitDue(r) ? `waiting on you · ${dueWord(r)}` : awaiting(r) ? "needs you" : r.status} · ${age(r.moved ?? now, now)}`,
     });
   setRunView({
-    picker: { cur: row(c), live: live.map(row), hist: hist.map(row), other: live.some((r) => r !== c && awaiting(r)) },
+    picker: {
+      cur: row(c),
+      live: live.map(row),
+      hist: hist.map(row),
+      other: live.some((r) => r !== c && awaiting(r)),
+      past: !live.length && pastOpen.has(ctx.k),
+    },
   });
   if (getPanel().openKey !== key(c)) openPanel(c);
 }

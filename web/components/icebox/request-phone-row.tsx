@@ -89,7 +89,7 @@ export function RequestPhoneRow({ item, ctx, chat }: { item: IceItem; ctx: RowCt
                         type="button"
                         aria-label={`Kind: ${item.text}`}
                         title="Kind"
-                        className="min-h-10 -my-2 rounded-xs px-1 text-[10px]"
+                        className="relative z-[1] -my-2.5 min-h-10 rounded-xs px-1 text-[10px]"
                       >
                         <KindLabel kind={item.kind} />
                       </button>
@@ -109,9 +109,9 @@ export function RequestPhoneRow({ item, ctx, chat }: { item: IceItem; ctx: RowCt
                   data-title
                   aria-expanded={open}
                   onClick={() => toggleOpen(item)}
-                  className="line-clamp-2 bg-transparent py-0.5 text-left text-[15px] leading-[1.35] text-foreground"
+                  className="-my-2 bg-transparent py-2.5 text-left text-[15px] leading-[1.35] text-foreground"
                 >
-                  {item.text}
+                  <span className="line-clamp-2">{item.text}</span>
                 </button>
                 <span className="flex min-w-0 gap-2 text-sm text-muted-foreground">
                   {ctx.many && (

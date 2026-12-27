@@ -9,13 +9,14 @@
 // visited stay mounted, hidden, up to a cap, so leaving a workspace and coming back keeps a Browser page, a note's scroll and
 // a terminal's screen; the run panel (#panel, usePanelRun) docks on the right and shows one run, chosen in its picker.
 // A workspace with no tab opens a shell in its folder. Split right or down shows a second tab beside the first.
+import { isPhone } from "@lib/core";
 import { cardHref, projName, titleOf, wsHref, wsOfCardNow as wsOfCard } from "@lib/rail";
 import { getRoute, navigate, setTitle, touchRoute } from "@lib/router";
 import { cardKey as key, getServer, load, onServer, onState, railDataNow, readShells } from "@lib/server";
 import { preview } from "@lib/markdown";
 import { pick } from "@lib/project";
 import { isTerm, liveKeys, pruneDead } from "./kept.ts";
-import { followNew, mineNow, picked, seenRuns, tabs, draw } from "./ws-draw.ts";
+import { followNew, mineNow, pastOpen, picked, seenRuns, tabs, draw } from "./ws-draw.ts";
 import {
   byKey,
   autoTab,
@@ -31,6 +32,8 @@ import {
   show,
 } from "./ws-actions.ts";
 import { cx, edit, getWs, saved, setWs } from "./ws-store.ts";
+import { setFlip } from "./run-view-store.ts";
+import { historyOf } from "./ws-tabs.ts";
 import {
   devUrl,
   finished,
@@ -318,6 +321,14 @@ export function bindRunView() {
     },
     openHere: (k) => byKey(k) && void openAgent(byKey(k), true),
     pick: (k) => byKey(k) && (picked.set(cx().k, k), draw()),
+    openRun: (k) => byKey(k) && openWorkspace(byKey(k)),
+    past: (on) => {
+      const { k, dir, ws } = cx();
+      if (on && !historyOf(getServer().state.cards, dir, ws, wsOfCard).length) return openNew("history", "tab");
+      on ? pastOpen.add(k) : (pastOpen.delete(k), picked.delete(k));
+      setFlip(on === isPhone());
+      draw();
+    },
     openNote: openNoteTab,
     termEnded: ended,
     currentRun: () => (getWs().card?.id ? { dir: getWs().card.state, id: getWs().card.id } : null),

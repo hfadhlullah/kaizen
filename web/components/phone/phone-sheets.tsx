@@ -1,18 +1,6 @@
 import { useState } from "react";
 import { agentMark, closeSheet, useSheet, type NewSheet, type PickSheet } from "@lib/phone";
-import {
-  Icon,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  BottomSheetContent,
-  Sheet,
-  SheetDescription,
-  SheetTitle,
-  Switch,
-} from "@web/ui";
+import { Icon, NativeSelect, BottomSheetContent, Sheet, SheetDescription, SheetTitle, Switch } from "@web/ui";
 import { StateDot } from "@components/shared";
 
 const mark = agentMark;
@@ -62,19 +50,19 @@ function Fresh({ s }: { s: NewSheet }) {
   return (
     <>
       <SheetTitle className="mb-2 font-mono text-base font-normal text-foreground">New agent in</SheetTitle>
-      <Select value={spot} onValueChange={setSpot}>
-        <SelectTrigger aria-label="Workspace" className="mb-2 min-h-11 w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="-1">Home — no project</SelectItem>
-          {s.spots.map((x, i) => (
-            <SelectItem key={i} value={String(i)}>
-              {x.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <NativeSelect
+        aria-label="Workspace"
+        className="mb-2"
+        value={spot}
+        onChange={(e) => setSpot(e.currentTarget.value)}
+      >
+        <option value="-1">Home — no project</option>
+        {s.spots.map((x, i) => (
+          <option key={i} value={String(i)}>
+            {x.name}
+          </option>
+        ))}
+      </NativeSelect>
       <label className="flex items-center justify-between gap-3 border-t border-border py-2.5 text-lg">
         <span>
           Yolo / bypass permissions

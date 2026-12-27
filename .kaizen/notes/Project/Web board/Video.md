@@ -1,7 +1,7 @@
 ---
 description: The Video page and its version store
 tags: [project, web-board]
-sources: [cli/versions.ts, cli/video.ts, cli/localsend.ts, web/html/video.html, web/video/video.ts]
+sources: [web/video/menu.ts, cli/versions.ts, cli/video.ts, cli/localsend.ts, web/html/video.html, web/video/video.ts]
 updated: 2026-12-28
 ---
 # Video

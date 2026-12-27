@@ -1,5 +1,28 @@
 [
   {
+    "version": "1.94.6",
+    "highlights": [
+      {
+        "title": "Look back at past runs",
+        "text": "The panel button at the top right of a workspace now always works. With no run in progress it opens the last finished one, and the History tab also lists finished runs from the project's other workspaces."
+      },
+      {
+        "title": "A tidier phone",
+        "text": "The chat list stays closed until you ask for it, and the message box is lined up. New on the phone's Home is a proper button, and it uses your phone's own picker to choose a workspace."
+      },
+      {
+        "title": "Close or minimize Home on a phone",
+        "text": "The × on the Home window now ends its terminals on a phone too, after asking. To keep them running, use the new minimize button beside it."
+      }
+    ],
+    "fixes": [
+      "A window exactly 640 pixels wide no longer mixes the phone and computer layouts.",
+      "The menu button's icon is centred on a phone.",
+      "The last small phone buttons are bigger: search boxes, tabs, and the editor and terminal search buttons.",
+      "On Windows, closing the editor also stops its language helper."
+    ]
+  },
+  {
     "version": "1.94.5",
     "highlights": [
       {

@@ -234,7 +234,7 @@ select.sel,button.sel{cursor:pointer;appearance:none;padding-right:30px;max-widt
 .chip.on{border-color:var(--accent);color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,transparent)}
 /* library: CSS columns, each tile at its video's real shape */
 .find{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
-.find input{flex:1;min-width:200px;height:36px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg-2);padding:0 12px}
+.find input{flex:1;min-width:200px;height:max(36px,var(--btn-s));border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg-2);padding:0 12px}
 .grid{columns:200px;column-gap:16px}
 .vid{width:100%;break-inside:avoid;margin-bottom:16px;background:var(--bg-2);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;text-align:left;display:flex;flex-direction:column;cursor:pointer}
 .vid:hover{box-shadow:var(--shadow-2)}

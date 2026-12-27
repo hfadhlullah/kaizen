@@ -17,7 +17,7 @@ export type RvAgent = { name: string; cmd: string; yolo?: boolean; bypassDefault
 export type RvHistory = { k: string; title: string; state: string; line: string };
 // One row of the run picker at the top of the panel: a run, its state dot and what it waits on.
 export type RvRun = { k: string; title: string; state: string; line: string };
-export type RvPicker = { cur: RvRun; live: RvRun[]; hist: RvRun[]; other: boolean };
+export type RvPicker = { cur: RvRun; live: RvRun[]; hist: RvRun[]; other: boolean; past: boolean }; // past: a finished run, opened with the panel button
 export type RvMenu = "tab" | "cols" | "rows";
 export type RvNotes = { names?: string[]; loading?: boolean; failed?: boolean } | null;
 export type RunView = {
@@ -33,6 +33,7 @@ export type RunView = {
   wsk: string | null; // the workspace shown (its layout's key); null: none shown (the terminals of workspaces visited stay mounted in `kept`)
   ws: { dir: string; ws: string } | null;
   history: RvHistory[];
+  elsewhere: RvHistory[]; // finished runs of the project's other workspaces
   empty: boolean;
   menu: RvMenu | null; // which add menu is open
   hint: boolean; // the Ctrl+Space key hint
@@ -60,6 +61,8 @@ export type RunActions = {
   drop(to: string | null, beforeScreen?: string): void; // dropped on a tab, or on + (null: a tab of its own, in front of `beforeScreen` when given)
   openHere(runKey: string): void;
   pick(runKey: string): void;
+  openRun(runKey: string): void; // a run of another workspace: that workspace opens
+  past(on: boolean): void; // no run in progress: the panel shows the last finished one, or closes again
   openNote(name: string): void;
   termEnded(): void; // a terminal's session ended: the board reads /state again
   currentRun(): { dir: string; id: string } | null; // the run the panel shows (the annotator sends notes to it)
@@ -94,6 +97,7 @@ export const useRunView = create<RunView>()(() => ({
   wsk: null,
   ws: null,
   history: [],
+  elsewhere: [],
   empty: false,
   menu: null,
   hint: false,
@@ -125,6 +129,8 @@ export const run: { act: RunActions } = {
     drop: noop,
     openHere: noop,
     pick: noop,
+    openRun: noop,
+    past: noop,
     openNote: noop,
     termEnded: noop,
     currentRun: () => null,

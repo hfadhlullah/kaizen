@@ -280,7 +280,7 @@ export async function closeAllHome() {
   )
     return;
   await Promise.all(ts.map((t) => exit(t.key)));
-  showHomeWs("closed");
+  showHomeWs("closed", !isPhone());
 }
 export function toggleHome() {
   if (get().st === "open") return showHomeWs("min");

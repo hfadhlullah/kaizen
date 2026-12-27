@@ -63,13 +63,10 @@ function AgentCards() {
           Agents
           {!!asking && <span className="float-right tracking-normal normal-case">{asking} asking</span>}
         </h3>
-        <button
-          type="button"
-          onClick={() => void newSheet()}
-          className={cn("flex min-h-11 items-center pr-1 pl-3 text-[14px] font-semibold", press)}
-        >
+        <Button onClick={() => void newSheet()} className="gap-1.5 px-3">
+          <Icon name="plus" className="size-3.5" />
           New
-        </button>
+        </Button>
       </div>
       {groups.length ? (
         <div
@@ -268,7 +265,7 @@ function Group({ title, cards, shut }: { title: string; cards: any[]; shut?: boo
   if (!cards.length) return null;
   return (
     <details open={!shut} className="group mt-1.5">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-1 pt-3 pb-1.5 text-[13px] font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-1 pt-3 pb-1.5 max-[640px]:min-h-10 text-[13px] font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
         <span className="size-1.5 -rotate-45 border-r-[1.5px] border-b-[1.5px] border-current motion-safe:transition-transform group-open:rotate-45" />
         {title}
         <span>{cards.length}</span>

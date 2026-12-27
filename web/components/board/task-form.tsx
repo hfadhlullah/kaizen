@@ -130,7 +130,7 @@ export function TaskForm({
             <DropdownMenuTrigger asChild>
               <Button
                 variant="primary"
-                className="rounded-l-none border-l-[color-mix(in_srgb,var(--on-accent)_30%,transparent)] px-2"
+                className="rounded-l-none border-l-[color-mix(in_srgb,var(--on-accent)_30%,transparent)] px-2 max-[640px]:min-w-10"
                 aria-label="More ways to add"
               >
                 <Icon name="chev" className="size-3" />

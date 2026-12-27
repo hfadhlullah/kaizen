@@ -217,7 +217,12 @@ export async function send(text: string) {
 // The Home view opens: every chat, and the open one kept.
 let started = false;
 export async function openHome() {
-  if (!started) ((started = true), setHome({ side: sideAtStart() }));
+  if (!started) {
+    started = true;
+    setHome({ side: sideAtStart() });
+    // A window made as narrow as a phone turns the list into a drawer over the chat: closed until asked for.
+    matchMedia("(max-width:640px)").addEventListener("change", () => setHome({ side: sideAtStart() }));
+  }
   syncHere();
   await refreshChats();
   const { chats } = getHome();

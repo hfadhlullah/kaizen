@@ -192,7 +192,7 @@ body.homev #hsidetop{margin:-5px 0}body.homev #hnewtop,body.phomev #newtop{displ
 body.homev #hnewtop svg,body.phomev #newtop svg{display:block;width:18px;height:18px}body.phomev #newtop span{display:none}
 /* the run workspace: a page header with the run's title, the Runs tab lit; a lone pane drops its own header */
 html body.runv .app{grid-template-rows:auto minmax(0,1fr)}html body.runv .hdr{display:flex!important;grid-area:1/1}html body.runv .hdr>:not(h1):not(#phone-menu){display:none!important}html body.runv #runv{grid-area:2/1}
-html body.runv #rtabs{padding:3px 10px}html body.runv .app{margin:0!important}
+html body.runv #rtabs{padding:3px 10px}@media(max-width:640px){html body.runv #rtabs{padding:0 10px}}html body.runv .app{margin:0!important}
 body.phomev .hdr>:not(h1):not(#newtop),body.phomev #board{display:none!important}
 body.phomev:not(.pdevv) #newtop{display:none!important}
 body.phomev #phome{display:block;flex:1;min-height:0;overflow:auto;padding:4px 16px 24px;animation:fi .2s}
@@ -404,6 +404,7 @@ body.taskv #tasksv{flex:1;min-height:0;display:flex;flex-direction:column;gap:0;
 
 /* Tasks and the task page share the Icebox look: plain bar, pill chips, soft rows, no boxed panels. */
 #tasksv .tk-q input{height:30px;border-radius:var(--r-s);padding-left:32px}#tasksv .tk-q svg{top:8px}
+@media(max-width:640px){#tasksv .tk-q input{height:40px}#tasksv .tk-q svg{top:13px}}
 body.taskpagev #taskpagev{padding:28px;gap:16px;box-sizing:border-box}
 body.taskpagev #taskpagev{overflow:hidden;position:relative;gap:12px}
 @media(max-width:640px){body.taskpagev #taskpagev{padding:12px;gap:12px}}
@@ -444,6 +445,7 @@ body.runv .pstrip{grid-area:1/2/4/3;display:flex;flex-direction:column;align-ite
 
 body.runv #pnotes,body.runv #pfiles{display:grid;place-items:center;width:32px;height:32px;margin:12px auto 0;border-radius:var(--r-s);color:var(--dim);position:relative}body.runv #pnotes::before{content:"";position:absolute;top:-7px;left:6px;right:6px;border-top:1px solid var(--line)}body.runv #ptabs:not(:has(button))+#pnotes{margin-top:0}body.runv #ptabs:not(:has(button))+#pnotes::before{display:none}
 body.runv #pnotes:hover,body.runv #pfiles:hover,body.runv #panel.pn.pkn #pnotes,body.runv #panel.pn.pkf #pfiles{background:var(--hover);color:var(--ink)}body.runv #pnotes svg,body.runv #pfiles svg{width:17px;height:17px}body.runv #pfiles{margin-top:6px}body.runv #pfiles::before{display:none}
+@media(max-width:640px){body.runv #pnotes,body.runv #pfiles{width:40px;height:40px}}
 body.runv #panel.pn #pbody,body.runv #panel.pn #pfoot{display:none}body.runv #panel.pn #pnlist{display:block;grid-area:2/1/4/2;overflow:auto;padding:12px 14px}
 #pnlist h3{margin:0 0 8px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}#pnlist .tf{display:flex;gap:8px;align-items:center;width:100%;text-align:left;padding:4px 6px;border-radius:var(--r-s);font-size:12.5px;color:var(--ink)}#pnlist button.tf:hover{background:var(--hover)}#pnlist .tf svg{width:14px;height:14px;color:var(--dim)}#pnlist .tree{padding-left:14px}#pnlist .dir{color:var(--dim)}
 /* A run tab: the agent terminal (or the stage file) fills the centre; the panel stays docked on the right (Run 3b). */
@@ -554,7 +556,7 @@ body.homev #home{flex:1;min-height:0;display:flex;position:relative;animation:fi
 
 }
 @media(max-width:640px){
-body.homev #hsidetop{display:inline-grid;order:-1;flex:none}body.homev .hdr h1{flex:1 1 auto}body.homev #hnewtop{padding:0;width:38px;height:38px;justify-content:center}body.homev #hnewtop span{display:none}
+body.homev #hsidetop{display:inline-grid;order:-1;flex:none}body.homev .hdr h1{flex:1 1 auto}body.homev #hnewtop{padding:0;width:40px;height:40px;justify-content:center}body.homev #hnewtop span{display:none}
 
 }
 #terms{display:none}body.termv.paged .hdr{display:flex}body.termv #newtop,body.termv #fbtn{display:none!important}
@@ -612,7 +614,7 @@ body.termv #terms{flex:1;min-height:0;display:flex;flex-direction:column;gap:0;p
 /* Its focus is a quiet fill, not the page's ring: it keeps the focus after every tap. */
 #phone-menu:focus-visible{outline:0;background:var(--hover)}
 @media(max-width:640px){
-html body:is(.runv:has(#rpanes .rpane:not([hidden]) .term),.termv:has([data-tile]:not(.hidden) .term)) .hdr>#phone-menu{display:flex!important}
+html body:is(.runv:has(#rpanes .rpane:not([hidden]) .term),.termv:has([data-tile]:not(.hidden) .term)) .hdr>#phone-menu{display:grid!important}
 body:is(.runv:has(#rpanes .rpane:not([hidden]) .term),.termv:has([data-tile]:not(.hidden) .term)):not(.phone-menu-open) .rail{display:none}
 }
 /* A phone has no room for a grid or a stack: one terminal fills the page, and tabs above pick which */
@@ -739,6 +741,7 @@ html.grabbing,html.grabbing *{cursor:grabbing!important}
 /* The terminal's Search and Paste are 24px icon buttons like the other bar buttons, tucked into the corner. */
 .termtools{top:8px;right:10px;gap:2px;align-items:center}
 .termtools button.ti{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;background:transparent;color:var(--dim);border-radius:var(--r-s)}
+@media(max-width:640px){.termtools button.ti{width:40px;height:40px}}
 .termtools button.ti:hover{background:var(--hover);color:var(--ink)}
 .termtools button.ti.bad{color:var(--danger)}
 .termtools .tsearch button{width:24px;height:24px;padding:0;display:inline-grid;place-items:center}

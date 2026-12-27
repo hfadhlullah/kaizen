@@ -63,7 +63,7 @@ export function TerminalBar() {
                   key={k}
                   ref={sel ? on : undefined}
                   className={cn(
-                    "inline-flex h-[30px] max-[640px]:h-10 flex-none items-center gap-1.5 max-[640px]:gap-0 rounded-full border border-border pr-2 pl-2.5 text-xs max-[640px]:text-sm whitespace-nowrap text-muted-foreground",
+                    "inline-flex h-[30px] max-[640px]:h-[42px] flex-none items-center gap-1.5 max-[640px]:gap-0 rounded-full border border-border pr-2 pl-2.5 text-xs max-[640px]:text-sm whitespace-nowrap text-muted-foreground",
                     sel && "border-primary bg-muted text-foreground",
                   )}
                 >

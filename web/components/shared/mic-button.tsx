@@ -26,11 +26,13 @@ export function MicButton({
   also = [],
   send,
   className,
+  buttonClass,
 }: {
   field: RefObject<Box | null>;
   also?: RefObject<Box | null>[]; // more fields it can dictate into (the focused one)
   send?: () => void; // sends the field: the phone's live text then has a Send button
   className?: string;
+  buttonClass?: string; // its size and shape where the default small square does not fit
 }) {
   const id = useId(),
     wrap = useRef<HTMLSpanElement>(null),
@@ -65,7 +67,7 @@ export function MicButton({
           )
         }
         label="Dictate"
-        className={cn("size-[26px] [&_svg]:size-[15px]", (st.on || st.busy) && "text-primary")}
+        className={cn("size-[26px] [&_svg]:size-[15px]", (st.on || st.busy) && "text-primary", buttonClass)}
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();

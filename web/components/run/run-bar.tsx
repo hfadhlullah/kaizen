@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { isPhone } from "@lib/core";
-import { setFlip, useRunView } from "@lib/run";
+import { run, setFlip, useRunView } from "@lib/run";
 import { IconButton } from "@components/shared";
 import { RunTabs } from "./run-tabs.tsx";
 
@@ -10,7 +10,8 @@ export function RunBar() {
   const nav = useRef<HTMLElement>(null),
     on = useRunView((s) => s.on),
     flip = useRunView((s) => s.flip),
-    hidden = useRunView((s) => !s.picker),
+    none = useRunView((s) => !s.picker),
+    past = useRunView((s) => !!s.picker?.past && s.flip === isPhone()),
     dot = useRunView((s) => s.awaiting && s.flip !== isPhone());
   useEffect(() => {
     const id = requestAnimationFrame(() =>
@@ -28,12 +29,12 @@ export function RunBar() {
       <IconButton
         size="sm"
         icon="open"
-        label="Show or hide the run panel"
+        label={none ? "Past runs" : "Show or hide the run panel"}
         id="rside"
         aria-pressed={flip}
-        hidden={hidden}
         data-dot={dot ? "" : undefined}
-        onClick={() => setFlip(!flip)}
+        // With no run in progress it opens the last finished one, and closes it again.
+        onClick={() => (none ? run.act.past(true) : past ? run.act.past(false) : setFlip(!flip))}
       />
     </div>
   );
