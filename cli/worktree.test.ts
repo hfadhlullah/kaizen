@@ -586,8 +586,8 @@ test("R-08 a recorded branch that does not exist is shown as recorded, without a
 
 test("G-07 the spec offers a side run off the default branch to every runner, and the .kaizen copies match", () => {
   const root = join(import.meta.dir, ".."), read = (f: string) => readFileSync(join(root, f), "utf8");
-  const skill = read("skills/kaizen/SKILL.md"), build = read("skills/kaizen/spec-build.md");
-  for (const s of ["Side run: new worktree off the default branch, built by a second agent", "never copy another run's `state.json`", "kaizen worktree start <id> --default"]) expect(skill).toContain(s);
+  const build = read("skills/kaizen/spec-build.md");
+  for (const s of ["Side run: new worktree off the default branch, built by a second agent", "never copy another run's `state.json`", "kaizen worktree start <id> --default"]) expect(read("skills/kaizen/spec.md")).toContain(s); // the rule lives in spec.md; SKILL.md points at it
   expect(build).toContain("under every\nrunner, `lite` included");
   expect(build).toContain("kaizen worktree start <id> --default");
   for (const f of ["spec.md", "spec-plan.md", "spec-main.md"]) expect(read(`.kaizen/${f}`)).toBe(read(`skills/kaizen/${f}`));

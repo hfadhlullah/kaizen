@@ -1,8 +1,8 @@
 ---
 description: What a kaizen run is, which files define it, and where its state lives
 tags: [project, workflow]
-sources: [cli/roadmap.ts, cli/workers.ts, skills/kaizen, skills/kaizen-help, agents, commands, docs/guide.md]
-updated: 2026-12-05
+sources: [cli/roadmap.ts, cli/workers.ts, skills/kaizen, skills/kaizen-help, skills/optional, agents, commands, docs/guide.md]
+updated: 2026-12-28
 ---
 # Workflow
 
@@ -24,13 +24,15 @@ The product itself: a staged workflow (plan, approval, build, independent review
 - Review findings at every severity enter the bounded fix loop by default, including short lite runs; the reviewer says `PASS` only with zero findings. The backlog records only what the user asked to backlog in their own words: open findings, unverified checks and out-of-scope tasks are offered by number at the approval and filed only when named, and in `auto` mode nothing is filed.
 - `skills/kaizen/spec.md` + `spec-plan.md` / `spec-build.md` / `spec-review.md` / `spec-main.md` — the stage contracts; each reader takes core plus its own stage.
 - `skills/kaizen/gather.md`, `discover.md`, `docs.md`, `status.md`, `settings.md`, `install.md` — one file per sub-command.
-- `skills/kaizen/config.default.yml` — every setting and its default. Only keys something reads belong there; the review checks, track and backlog paths are fixed in the spec files, not settings.
+- `skills/kaizen/config.default.yml` — every setting and its default, each with a comment. Only keys something reads belong there; the review checks, track and backlog paths are fixed in the spec files, not settings. Board keys live here too (the `dictation` block: model, `language`, `words`).
+- `skills/kaizen-help/SKILL.md` — the command card (`/kaizen-help`): the slash commands and the `kaizen` shell commands in tables, `kaizen brain` and `kaizen backup` among them.
+- `skills/optional/` — bundled skills outside the workflow, grouped *optional* by `bundledSkills()` in `cli/skills.ts`, which reads each folder's `SKILL.md` and `skill.json` (`title`, `group`, `needs`, `off_by_default`, `status`): `disk-cleanup/` (audits disk use and deletes only what the user picks; `tui.py` is its shared box drawing), `kaizen-computer/` (desktop control through `kaizen computer`, Linux only, off by default) and `lemo-opuscar/` (film styles; off by default; `scripts/setup.sh` clones or updates the style library, which is not shipped; its own `LICENSE`). A skill that is off by default stays unlinked until the user turns it on in Settings → Skills.
 - `skills/kaizen/adapters.md` — running it under Codex or Antigravity.
 - `agents/kaizen-*.md` — the planner, builder and reviewer subagents.
 - Stage subagent models (Claude Code): `subagents.<stage>` (`planner`, `builder`, `reviewer`; the builder also runs fix rounds, the reviewer rechecks), else `subagents.model`. The main agent reads it with `kaizen model <stage>` (`subagentModel` in `cli/state.ts`) and passes it on the Agent call. `launchRun` and `agentLine` (`cli/workers.ts`, so the handoff agent and workers too) add `subagentEnv`: `CLAUDE_CODE_SUBAGENT_MODEL` / `CLAUDE_CODE_SUBAGENT_EFFORT` from `subagents.model` / `.effort`, the defaults Claude Code falls back to when the call names no model. The handoff agent's own model is `agent.handoff_model.<run's tool>` (`handoffModel` in `cli/workers.ts`, passed by `tendOne` in `cli/web.ts` as `agentLine`'s pick), else the run's model.
 - `commands/kaizen-*.md` — Claude Code slash commands, each a one-line hand-off to the skill.
 - Roadmaps: a project too big for one run, of any kind, gets `.kaizen/roadmaps/<name>.md` (phases, status, decisions) on top of child cards. `cli/roadmap.ts` reads it; `skills/kaizen/roadmap.md` holds `/kaizen roadmap`, `next` and `run`. One run stays the default.
-- `docs/guide.md` documents the board's Source control tab and the first-run welcome; `cli/worktree.ts` supplies that tab's branch and pull request state ([[CLI]]).
+- `docs/guide.md` — the user guide: "How a run goes", "Commands", "The board", "Install", "Settings", "Under the hood", and since December "Your brain", "Backup" and the dictation paragraphs (a mic in every terminal and text field, whisper.cpp on the computer, the language and *My words* settings). `cli/worktree.ts` supplies the Source control tab's branch and pull request state ([[CLI]]).
 
 ## How it connects
 - Global knowledge: the reviewer saves lessons that hold beyond the project with `kaizen remember` and lists them in `04-review.md` `## Remembered`, which the final report repeats, and only past a four-test gate in `spec-review.md` (reusable, high-signal, evidenced, new — recall before saving; zero is normal); the planner runs `kaizen recall` and ends its Framing with `Recalled:` (`spec-review.md`, `spec-plan.md`, `spec-main.md`). See [[CLI]].

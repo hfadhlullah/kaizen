@@ -405,3 +405,5 @@ updated: 2026-11-16
 - 2026-12-24 direct change — Web board/Terminals: the Home window stays above the phone's keyboard
 - 2026-12-24 direct change — phone workspace header names the project before the branch or run
 - 2026-12-25 direct change — Web board/Terminals: a wrong keyboard height from iOS no longer blanks the phone terminal
+- 2026-12-28 update (run 2026-12-28-audit-kaizen-code) — every stale note refreshed; split into sub-notes: Conventions and gotchas (React layers, Component map), CLI (Board helpers), Sources and icebox (Gathering and write-back, Social browser and replies, Captures and collections), Web board (Side menu and footer, Phone layout, Browser and Preview, Annotator, Editor, Agent reports and activity, Terminal screen and paste, Terminal on phone, Terminal page, Kept panes, Resource monitor, Dictation, Settings agents and accounts, Settings skills, Skill store, Settings phone and dictation, Updates and restart, Server guards and hosts, File and editor routes); 48 uncovered files given a note
+- 2026-12-28 run 2026-12-28-review-kaizen-skills — Workflow/Final approval and tasks, Workflow/Concept and media skills

@@ -11,6 +11,16 @@ reviewer's contract. The planner and builder do not read it.
 read), `03-impl.md`, and the work produced.
 **Output:** `04-review.md`.
 
+**A `review-only` run** has no `01-plan.md` and no `03-impl.md`. Its input is
+`00-request.md`, which names the target (a folder, a diff, a document, a pull request) and
+the track's three answers, and the target itself. There is no gate, so every acceptance
+criterion is an `R-nn` taken from the request, and check 2 (plan conformance) and the
+`## Preview` and baseline parts of check 4 do not apply: run the target's own checks (its
+test suite, its lint) once and state the result. Say in a `## Coverage` section what was
+read and what was not; where the target is too large to read whole, "nothing was missed"
+is `CANNOT VERIFY` and names what a further review should take. Suggestions that are not
+defects go under `## Enhancements`, unnumbered, so nothing reads them as findings to fix.
+
 **Where the run has a `workers.json`** in its folder, read it too. The code under review
 is the merged branch. Any worker whose status is not `merged`, or a `merge` that is not
 `merged`, is a finding at high severity: say which worker and what its status is.

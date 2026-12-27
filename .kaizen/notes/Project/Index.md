@@ -1,7 +1,7 @@
 ---
 description: Start here — the map of this project's notes
 tags: [project, index]
-updated: 2026-11-07
+updated: 2026-12-28
 ---
 # kaizen — index
 
@@ -14,15 +14,15 @@ kaizen is a staged workflow for AI agents (plan, approval, build, independent re
 - "Task" is the word users see; stored data keeps `idea` (`inbox.md`, `kind: "idea"`, icebox `idea`, bot DB), and `view=ideas` and `/to-idea` stay as aliases. → [[Web board]]
 - Run stages are exactly `explore` (optional), `plan`, `build`, `review`, `done`, `abandoned`. → [[Workflow]]
 - Global skill links point at `~/kaizen`, not this checkout. → [[Workflow]]
-- New board UI is React in `web/ui` -> `web/components` -> `web/pages` (imports only downward, tested); page by page, Tasks first. → [[Conventions and gotchas]]
+- Board UI is React in `web/ui` -> `web/components` -> `web/pages` (imports only downward, tested). → [[Conventions and gotchas/React layers]]
 - Lessons from past runs: `.kaizen/memory.md`.
 
 ## Ask
-- Which route serves X, and who may call it? → [[Web board/Server and routes]]
+- Which route serves X? → [[Web board/Server and routes]]; who may call it? → [[Web board/Server guards and hosts]]
 - Where is a Settings page or setting drawn and saved? → [[Web board/Settings]]
 - How does a card get its column, order or button? → [[Web board/Cards]]
 - What happens when the board types into an agent? → [[Web board/Terminals]]
-- How do Browser, Preview and the annotator work? → [[Web board/Run workspace]]
+- How do Browser, Preview and the annotator work? → [[Web board/Browser and Preview]], [[Web board/Annotator]]
 - Which files does Commit & push take for a run? → [[Web board/Git and landing]]
 - What may a stage read or write, and which `stage` words exist? → [[Workflow]]
 - Which `kaizen` subcommand does X? → [[CLI]]; what does docs lint check? → [[CLI/Docs lint]]

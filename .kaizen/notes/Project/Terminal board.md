@@ -2,7 +2,7 @@
 description: The TUI dashboard that `kaizen` opens in a terminal
 tags: [project, tui]
 sources: [cli/dashboard.ts]
-updated: 2026-11-03
+updated: 2026-12-28
 ---
 # Terminal board
 
@@ -13,8 +13,9 @@ The board you see when you type kaizen in a terminal: your project's runs in col
 What `kaizen` shows once installed: the project's runs as a board in the terminal, plus the few actions you would otherwise open a terminal for (header of `cli/dashboard.ts`). Keys and mouse are described in `docs/guide.md` ("The board", "Mouse").
 
 ## Where it lives
-- `cli/dashboard.ts` — drawing, keys, mouse.
-- State comes from `cli/state.ts` (`boardCards()`, `readRuns()`).
+- `cli/dashboard.ts` — `dashboard()`, its one export: drawing, keys, mouse. `cli/install.ts` opens it for a bare `kaizen` in a terminal once the skills are linked ([[CLI]]).
+- State comes from `cli/state.ts` (`boardCards()`, `readRuns()`). The all-projects view (`survey()`) reads every known project and the global `~/.kaizen`; a card there shows its project's name under it, except cards whose place is `Home`, the label of the global folder.
+- The board skips archived cards (the web board shows the archive) and sends a desktop notification when a run's notice is due (`refresh()`).
 - `cli/dashboard.ts` runs `healRuns` on its project, and a run row's tail shows the final-approval state from `gateOf`: `needs your approval: board, or kaizen done <id> --user-approved`, or `auto-accepted`.
 
 ## How it connects

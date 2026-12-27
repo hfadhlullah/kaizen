@@ -103,12 +103,12 @@ forever. Rejecting takes a reason, which is what stops the same task coming back
 runs later. Closed items stay in their run's file as record and are never printed
 again.
 
-Two commands read across all of it:
+Two commands, typed to your agent, read across all of it:
 
-- **`kaizen backlog`** — every open item, grouped by the run it came from, newest
+- **`/kaizen backlog`** — every open item, grouped by the run it came from, newest
   first, with items rescued from pruned runs last under *Orphaned*. Nothing done,
   nothing rejected.
-- **`kaizen status`** — every run you have, in four groups: waiting on you, in flight,
+- **`/kaizen status`** — every run you have, in four groups: waiting on you, in flight,
   done, and abandoned, with the open backlog count at the bottom.
 
 A run you abort is abandoned, not outstanding: it sits in its own group and its backlog
@@ -120,7 +120,7 @@ a run finishes and no path you have written down elsewhere ever breaks.
 One thing to know about pruning: `kaizen prune` lists the finished runs beyond
 `state.keep_runs`, and `kaizen prune --yes` deletes them. Nothing else deletes a run
 directory. Before a run goes, its still-open items are moved into
-`.kaizen/backlog.md` — that file exists only as an orphanage. `kaizen backlog` reads it
+`.kaizen/backlog.md` — that file exists only as an orphanage. `/kaizen backlog` reads it
 too and prints those items last, under *Orphaned*, so nothing outstanding disappears
 just because its run did. Items already done or rejected are deleted with their run,
 which is the point.

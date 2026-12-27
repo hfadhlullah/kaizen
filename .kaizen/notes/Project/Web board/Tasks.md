@@ -1,19 +1,29 @@
 ---
 description: The Tasks page, the task forms, inbox stamps and when a task retires
 tags: [project, web-board]
-sources: [web/pages/tasks-page.tsx, web/pages/task-page.tsx, web/components, web/lib, cli/tasks.ts, cli/task-results.ts, cli/task-service.ts, cli/state.ts, cli/web-tasks.test.ts, cli/tasks.test.ts, cli/task-results.test.ts]
-updated: 2026-12-03
+sources: [web/pages/tasks-page.tsx, web/pages/task-page.tsx, web/components/task, web/lib/task, cli/tasks.ts, cli/task-results.ts, cli/task-service.ts, cli/state.ts, cli/web-tasks.test.ts, cli/tasks.test.ts, cli/task-results.test.ts]
+updated: 2026-12-28
 ---
 # Tasks
 
 Part of [[Web board]].
+
+## In plain words
+The Tasks page lists what you asked for, the things that need you first. Opening a task shows its plan, its result, the changes and the review on one side and the conversation with the agent on the other. One task keeps its goal, conversation, decisions and saved results through every change, and you approve the plan and the result there.
+
+## Where it lives
+- `web/pages/tasks-page.tsx` — the list: filters (`TASK_FILTERS`: All, Needs you, In progress, Completed), its own search box (the text is the Board's filter text), arrow keys and Enter, and paging through `usePager("tasks")`.
+- `web/pages/task-page.tsx` — one task; a phone gets `web/components/task/task-phone.tsx`.
+- `web/components/task` — the pieces: `task-row`, `task-tabs`, `task-panel`, `plan-view`, `result-view`, `changes-view`, `review-view`, `saved-results`, `artifact-view`, `result-checks`, `conversation`, `chat-bubble`, `composer` (the message box, with the dictation `MicButton` since 2026-12-24), `agent-chip`, `agent-mark`, `filter-menu`, `reference-files`, `status-badge`, `typing-dots`.
+- `web/lib/task` — `use-tasks.ts` and `use-task.ts` (fetch, poll and every action, with `revision` and `operationId` on each `/task` call), `use-task-page.ts`, `use-task-run.ts`, `tasks.ts` (pure rules), `task-tabs.ts`, `task-progress.ts`, `conversation.ts`, `task-results.ts`, `zoom.ts`, `use-saved-text.ts`, `use-live-frame.ts`.
+- `cli/tasks.ts` (records, locks, revisions), `cli/task-service.ts` (launches, actions, reconcile), `cli/task-results.ts` (saved results); tests `cli/tasks.test.ts`, `cli/task-results.test.ts`, `cli/web-tasks.test.ts`.
 
 ## Badge and the picked project (2026-12-03-tasks-badge-preview-images)
 The side menu's Tasks badge counts tasks that need you in every project (`needYouCount`), while the list shows the picked project only (`scope`). With a project picked and others holding such tasks, the list's top line says "N more need you in other projects" with **Show all projects** (`host.pickProject("all")`); the count is `elsewhereNeedYou(tasks, scope)` in `web/lib/task/tasks.ts`. "Needs you" includes drafts ready to start and interrupted tasks.
 
 ## React pages (2026-11-14)
 
-The Tasks list and the task page are React pages: `web/pages/tasks-page.tsx` and `task-page.tsx`, built from `web/components` and `web/ui`, with data and actions in `web/lib` (`hooks/use-tasks.ts`, `hooks/use-task.ts`, `store.ts`, `api.ts`, pure rules in `tasks.ts` and `task-results.ts`). The Board App (`web/pages/board/pages.tsx`) draws each into its container (`#tasksv`, `#taskpagev`) the first time its view opens (`Once`, from `lib/shell`'s `seen`, set by `go()` in `views.ts`). The old `tasks.ts`, `task-page.ts` and `task-results.ts` are gone. The same routes and payloads as before: `GET /tasks?all=1`, `GET /task?id=&dir=` (polled every 4 s and when the project changes), `POST /task` with `op, id, dir, operationId, revision`. A redraw is React's, so an open filter or "..." menu is never closed by a refresh and a click lands first time. The Tasks page docks the board's `#bq`, `#hx` and `#newtop` with `useDock` and puts them back on leaving; `#bq`/`#newtop` sit in `.kz-keep` slots so the reset leaves them alone. The "..." menu is `ActionMenu`; Delete and Abandon ask through `ConfirmDialog`. Details below that name `.tp-*` classes or `dock()` describe the same behaviour in its old files.
+The Tasks list and the task page are React pages. The Board App (`web/pages/board/pages.tsx`) draws each into its container (`#tasksv`, `#taskpagev`) the first time its view opens (`Once` in `web/pages/board/host.tsx`, from the route store's `seen`). Routes: `GET /tasks?all=1`, `GET /task?id=&dir=` (polled every 4 s, `use-task.ts`), `POST /task` with `op, id, dir, operationId, revision`. A redraw is React's, so an open filter or "..." menu is never closed by a refresh. The Tasks page has no header of its own: it carries its own search box and New task button, in `kz-keep` slots. The "..." menu is `ActionMenu`; Delete and Abandon ask through `ConfirmDialog` (both in `web/components/shared`).
 
 ## Task page redesign (2026-11-18)
 
@@ -23,13 +33,12 @@ The Tasks list and the task page are React pages: `web/pages/tasks-page.tsx` and
 - Title: `taskTitle()` (`web/lib/task/tasks.ts`) is the person's words without `# Request`, `# Inbox` and `<!-- added -->`; the page, the browser tab, the Tasks row and the side menu use it. `cleanRequest()` does the same to the first user message.
 - Tabs Plan, Result, Changes, Review (`web/lib/task/task-tabs.ts`): `tabFor` opens the one that needs the person (Plan while a decision waits or the agent plans, else Result) and moves there when that changes; `tabMarks` puts amber (waits on you), a ring (an agent works) or green (accepted) on it. Changes and Review read the latest run through `useTaskRun` (`GET /run/<id>?dir=`: plan, findings, git rows), read-only; fixing and committing stay in the run workspace.
 - The decision card (`DecisionBar` sections) sits in the Plan tab: neutral card, amber edge and "Waiting for your approval". "Detailed plan" is the agent's own `details` markdown through `PlanText`; the board's old `section h2` rule (a sticky bar) would catch a heading inside a card, so `plan-text.tsx` resets it.
-- Conversation: `conversationItems()` (`web/lib/task/conversation.ts`) turns events into messages, quiet lines (the plan waiting, a stop, an approval) and handoff dividers. The "Plan ready" line shows only while the newest proposal waits. The header holds the agent chip (`agent-chip.tsx`) with Resume or Stop; collapsing leaves a rail (`ConversationRail`, a div: the old CSS pins any `aside`).
+- Conversation: `conversationItems()` (`web/lib/task/conversation.ts`) turns events into messages, quiet lines (the plan waiting, a stop, an approval) and handoff dividers. The "Plan ready" line shows only while the newest proposal waits. The header holds the agent chip (`agent-chip.tsx`) with Resume or Stop; the panel's icon strip folds the panel to itself (`onFold` in `task-panel.tsx`).
 - Agents: `taskView().agents` (`cli/task-service.ts`) is one entry per tool across the task's runs (`state.json` `agent`), `working` or `stopped` for the live run, `done` for the rest. `addEvent` takes an optional `agent`, which `taskEvent` fills from the run for `reply`, `question`, `proposal`, `work` and `result`. A handoff divider appears between two assistant messages from different agents; nothing is written for it.
 - Phone: Tasks replaces Runs in the bottom bar (the route id stays `device`); `Runs()` in `phone-home.tsx` groups Needs you, Working, Not started, Done with each row's agent mark. The task screen has no tabs: the decision docks above the message box, "Detailed plan" and the result open in sheets.
 
-## Task page layout (2026-11-11)
-
-Result first: a file strip with thumbnails (`.tp-rail`) beside one large stage, the conversation in a docked right column (`#tp-drawer`, inside `.tp-layout`; on a phone it replaces the result while open, opened by the header chat button; it opens itself only while a decision waits; it starts below the header so Start planning and Accept stay reachable), and one message bar at the bottom. Accept ("Looks good") and the ⋯ details menu (checks, agent, runs, task id) live in the header. Result images sit in `.tp-zoom`, wired by `web/lib/task/zoom.ts`: pinch, ctrl/plain wheel, drag, double-click, and −/100%/+ buttons. It is a `div`, not an `aside`: the board's global `aside` rules hide it.
+## Result images
+Result images sit in `.tp-zoom` (`web/components/task/artifact-view.tsx`), wired by `wireZoom()` in `web/lib/task/zoom.ts`: pinch, wheel, drag and double-click, from 1x to 8x.
 
 ## Actions and stuck states (2026-11-13)
 
@@ -42,13 +51,8 @@ Result first: a file strip with thumbnails (`.tp-rail`) beside one large stage, 
 - `reconcile` also puts a working or interrupted task back to `ready` when it has a current result, every input applied or failed, and its run reached `done` (or healed): Looks good is offered and no second run starts. A Stop whose confirm write loses the race with the pump re-reads the task and counts as success.
 - Known residual: a tmux-kept agent missing from the resume list reads as dead after a board restart.
 
-## In plain words
-
-One task keeps its goal, conversation, decisions and saved results through changes.
-
 ## What it does
 
-- Orca Tasks layout (run 2026-10-30-ideas-icebox-orca-tasks, values read from Orca 1.4.244 `TaskPage`): Tasks and Icebox share `.tk-bar` (tinted toolbar) joined to `.tk-list` (bordered list), CSS in `board.html`; since 2026-11-09-icebox-desktop the Icebox's `.tk-bar.ice-bar` is a plain row (no tint or border) and its `.ice-list` is a box of its own. On Tasks, `dock()` in `tasks.ts` moves `#bq`, `#hx` and `#newtop` into the toolbar, leaving a comment node as each one's place; `undock()` on `kz-view` puts them back in the shared header, so Board keeps them. Only `#tk-list` and `#tk-chips` redraw. Open/Running/Done are `.tk-chip`s. Empty states: `.tk-empty`, Icebox's `.ice-zero`.
 The shared Tasks surface is now an attention-first list (All, Needs you, In progress,
 Completed) and a stable task page at ?view=task&task=<uuid>&dir=<state>. Goals and
 optional files are saved before resolving a named project. The page keeps conversation,
@@ -96,7 +100,7 @@ the previous version. Retention has no automatic expiry and a 2GB publication ca
 
 - Each inbox bullet carries a hidden `<!-- added:<ms> -->` stamp (`writeInbox` sets it for new text, keeps it otherwise; stamps are used once per line, so re-adding words an old line holds gets a fresh stamp). `boardCards` retires a task only against runs whose `00-request.md` is not older than that stamp, so an old run with the same words cannot swallow a new task. Unstamped legacy lines match as before.
 - A started task also retires when its board launch record (`sessions/<key>.json`, same text) is owned by a run per `ownerOf` — the run's `state.json` `session` matching the launch's id — so a run that reworded the request does not leave the task stuck in planning beside it.
-- The Icebox's Add pop-up is gone (2026-11-09-icebox-desktop): its inline capture box (`#ice-cap`, see [[Sources and icebox]]) takes text, pasted pictures, files, dictation and a board; `/icebox` `add` takes `files`, saved to `<state>/attachments/` and linked in the item notes. Done cards (column 4, not the archive) are `compact`: one line, no footer. Empty Planning/Building/Review show a dashed hint (`li.hint`).
+- The Icebox's Add pop-up is gone (2026-11-09-icebox-desktop): its inline capture box (`#ice-cap`, see [[Sources and icebox]]) takes text, pasted pictures, files, dictation and a board; `/icebox` `add` takes `files`, saved to `<state>/attachments/` and linked in the item notes.
 ## Explore integration (2026-11-08)
 The Run form offers Explore first and preserves a user change as a per-run launch override; an untouched default leaves routine-fix routing to intake. See [[Web board/Cards]].
 The composer stays mounted through polling; draft text and retry operation ids survive

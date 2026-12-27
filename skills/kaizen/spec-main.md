@@ -167,6 +167,22 @@ check fired. The run then waits for an explicit accept as in *Final approval*, e
 
 ---
 
+## Review-only runs
+
+A `review-only` run starts at `stage: "review"` and ends its review like any other: with
+findings it stops at `awaiting: "findings"` and hands them to the user by number, whatever
+`auto_fix` says, since nobody approved a plan the fixes could be held to; with none it goes
+`done`. When the user names findings to fix, record their words in `02-approval.md` and run
+the fix loop as usual: `stage: "build"` with `iteration` raised, `05-iterations/NN-fix.md`,
+then `stage: "review"` and `NN-recheck.md`. The fix report stands in for `03-impl.md`
+everywhere a later step reads one: it names the changed files in backticks, carries the
+before-and-after checks, `## Preview` and `### How to test`, and the *Preview gate*, the
+*Docs gate* and *Final approval* apply to it. A request to fix findings is not the final
+approval: after the recheck the run stops at `awaiting: "approvals.review"` when that gate
+is on.
+
+---
+
 ## Final approval
 
 Controlled by `approvals.review`. `auto` skips every stop before it, not this one, unless `auto_accept` is on.
@@ -205,11 +221,11 @@ saved to memory and to global knowledge is visible without opening a file (delet
 or editing a line in `~/.kaizen/knowledge/` is the undo). Where the run used `runner: lite` and reviewed inline (`review.executor: inline`), say
 so in that report — the reviewer saw the work, and nobody should read a same-session
 review as an independent one because the output looked the same.
-Later build requests in the same session follow *Follow-ups are runs too* in [`spec.md`](spec.md): a revise of this run until it is `done`, then a new linked run.
+Later build requests in the same session follow *Follow-ups are runs too* in [`spec.md`](spec.md): a change to this run's own work is a revise of it until it is `done`, a request for something else is asked about and may become a side run, and after `done` it is a new linked run.
 Then stop. Committing, pushing, or
 opening a pull request happens only if the user asks; the board's Approve button is that ask for commit and push, and its prompt says so.
 For a run with a `worktree` in `state.json`, that ask means: commit in the worktree, then
-`kaizen worktree land` with the run id, from the project folder,. It pushes `kaizen/<id>`, opens a pull
+`kaizen worktree land` with the run id, from the project folder. It pushes `kaizen/<id>`, opens a pull
 request and rebase-merges it when GitHub says it is clean (without `gh`: a rebase onto
 the default branch and a push, tried twice), and removes the worktree and branch only
 once the default branch holds the work. A conflict or an unmerged pull request leaves

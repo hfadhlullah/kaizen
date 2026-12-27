@@ -2,7 +2,7 @@
 description: The kaizen command — a hub; its topics are the sub-notes below
 tags: [project, cli]
 sources: [cli/look.ts, cli/settings.ts, cli/add-project.ts, cli/localsend.ts, cli/localsend.test.ts, cli/preflight.test.ts, cli/automations.test.ts, cli/computer.ts, cli/workers.test.ts, cli/install.ts, cli/stats.ts, cli/stats.test.ts, cli/state-set.test.ts, cli/install-unknown.test.ts, package.json, cli/compare.ts, cli/compare.test.ts]
-updated: 2026-12-23
+updated: 2026-12-28
 ---
 # CLI
 
@@ -10,25 +10,34 @@ updated: 2026-12-23
 The kaizen command you type in a terminal: it installs kaizen for your coding agents, upgrades or removes it, changes settings, tidies old runs, and starts the boards. Most other commands are small helpers the agents call while they work.
 
 ## What it does
-`kaizen` / `kaizen-agent` (both `cli/install.ts`, see `package.json` `bin`) is one top-level script that installs the workflow as links into the agent's folders, and dispatches subcommands (a first word not in `COMMANDS` is refused with `unknown command`, never run as an install; `cli/install-unknown.test.ts` fails if a dispatched word is missing from that list): `setup`, `web`, `settings`/`config`, `upgrade`, `uninstall`, `prune`, `sources`/`gather`/`icebox`, `browser login`, `issue`, `computer` (desktop control, only while its skill is on; `cli/computer.ts`), `remember`/`recall` (global knowledge, `cli/knowledge.ts`), `brain` and `backup` ([[Brain and backup]]), `send <file>... [--to <name | address>] | --default <name | address> | --devices` (LocalSend, `cli/localsend.ts` `cli()`: one session for all files so the device asks once; a `--to` that looks like an address, or the saved default in `~/.kaizen/localsend.json`, skips multicast and probes `GET /api/localsend/v2/info` over HTTPS then HTTP, which is how a phone over Tailscale is reached; the project `## Kaizen workflow` block tells agents to use it, and `writePointer()` adds that paragraph to projects set up before it; `send --whatsapp <file>... [--to <chat | self>] [--text ..]` goes through the linked WhatsApp instead, `cli()` in `cli/whatsapp.ts`, and has its own paragraph in that block, added the same way), `stats [<id>] [--json]` and `related <path...>` (read-only, `cli/stats.ts`: counts and medians over every run, a run's tokens from its Claude session log inside the run's time window, earlier runs that changed the given files), `state <id> key=value` (the one writer for a run's `state.json`: `setRunState()` in `cli/state.ts` over `setStage`, refusing unknown `stage`/`awaiting` words and `stage=done`, which stays `kaizen done`; every stage or awaiting change, and `kaizen done`, appends a line to `runs/<id>/stages.log`, the only source of stage times), and `automation list|add|run|pause|resume|rm|runs` (`cli/automations.ts`), and `docs lint` (`cli/docs.ts`). With no subcommand in an installed setup it opens the [[Terminal board]]. Flags and behaviour for users: `docs/guide.md` ("Install", "Under the hood").
+`kaizen` / `kaizen-agent` (both `cli/install.ts`, see `package.json` `bin`) is one top-level script. It installs the workflow as links into the agent's folders and dispatches on its first word: a word not in `COMMANDS` is refused with `unknown command` and the help list, never run as an install. `kaizen --help`, `-h` and `help` print `HELP`, one line per command in four groups (Get started, Runs, Notes and ideas, Tools for you and your agents); `cli/install-unknown.test.ts` fails when a dispatched word is missing from `COMMANDS` or has no help line. Bare `kaizen` in a terminal, once installed, opens the [[Terminal board]]. Flags and behaviour for users: `docs/guide.md` ("Commands", "Install", "Under the hood").
 
 ## Topics
 - [[CLI/Install and upgrade]] — Installer, setup, links, upgrade and uninstall, the Windows launcher
 - [[CLI/Settings and config]] — The terminal settings browser and how config.yml keys are read
-- [[CLI/Run commands]] — worktree, handoff, done, worker, automations, preflight, model and other agent-called commands
+- [[CLI/Run commands]] — worktree, handoff, done, worker, automations, preflight, model, preview and other agent-called commands
+- [[CLI/Board helpers]] — Helpers with no command of their own that the board calls: ports, dictation, model lists, the desktop app's update
 - [[CLI/Docs lint]] — kaizen docs lint: its checks and the cost line
+
+## Where it lives
+- `cli/install.ts` — the entry: `COMMANDS`, `HELP`, every dispatch block, the installer and `removeEverything()` (uninstall). `brain` and `backup` are dispatched to `cli/brain.ts` and `cli/backup.ts` ([[Brain and backup]]); uninstall also removes the brain pointers and the backup and brain-update timers, and its "Remove everything" choice deletes `~/.kaizen/brain` too.
+- `cli/localsend.ts` — `kaizen send <file>... --localsend [--to <name | address>]`, `--default <name | address>`, `--devices` (`cli()`): one session for all files so the device asks once; a `--to` that looks like an address, or the saved default in `~/.kaizen/localsend.json`, skips multicast and probes `GET /api/localsend/v2/info` over HTTPS then HTTP, which is how a phone over Tailscale is reached. `--whatsapp [--to <chat | self>] [--text ..]` goes through the linked WhatsApp (`cli()` in `cli/whatsapp.ts`). With neither route and files given, a terminal asks and an agent gets the question back with exit 1.
+- `cli/add-project.ts` — `writePointer()`: the `## Kaizen workflow` block in a project's agent files (see *Notes* below for its rules).
+- `cli/stats.ts` — `stats [<id>] [--json]` and `related <path...>`, read-only: counts and medians over every run, a run's tokens from its Claude session log inside the run's time window, earlier runs that changed the given files.
+- `kaizen state <id> key=value` — the one writer for a run's `state.json` (`setRunState()` in `cli/state.ts`): refuses unknown `stage`/`awaiting` words and `stage=done`, which stays `kaizen done`; every stage or awaiting change appends a line to `runs/<id>/stages.log`, the only source of stage times. `cli/state-set.test.ts` covers it.
+- `cli/compare.ts` — `kaizen compare <a> <b>`: how far two PNGs, or two folders of them paired by file name, differ: the share of pixels where any channel, composited over white, is more than `--tolerance` (default 2 of 255) apart, plus the largest channel drift. `--out` writes a diff image, `--json` prints the pairs. Exit 0 within `--threshold` (default 0.01), 1 over it or on a size or pairing mismatch, 2 on a usage, read or write error. PNGs are decoded in the file with `node:zlib` (interlaced ones are refused). The review's concept-conformance check in `skills/kaizen/spec-review.md` runs it and treats the number as evidence, not the verdict.
+- `cli/computer.ts` — `kaizen computer`: desktop control, only while its optional skill is on ([[Workflow]]).
+- `cli/settings.ts`, `cli/look.ts` — see [[CLI/Settings and config]] and [[CLI/Install and upgrade]].
+- `kaizen task show` and task events — `cli/task-service.ts` coordinates the Task protocol; a task-linked state change honours the frozen proposal confirmation before build, review and done.
 
 ## How it connects
 - `web` starts the [[Web board]]; `sources`/`gather`/`icebox` (with `icebox add|edit|kind|tag|board|snooze|unsnooze|boards`, text from `--file` or stdin) and `browser login` drive [[Sources and icebox]].
+- `remember`/`recall` (`cli/knowledge.ts`), `automation` (`cli/automations.ts`), `preview`, `handoff`, `worker`, `worktree`, `preflight`, `model`, `search`/`scrape`: [[CLI/Run commands]].
+- `docs lint` (`cli/docs.ts`): [[CLI/Docs lint]].
 
-## Persistent Tasks (2026-11-08)
-
-The task subcommand exposes task show and validated structured task event publication. cli/task-service.ts coordinates the Task protocol; launch prompts supply the absolute current CLI for older installations. Task-linked state changes honor frozen proposal confirmation before build/review/done.
-
-## Compare (2026-12-05)
-`kaizen compare <a> <b>` (`cli/compare.ts`) measures how far two PNGs, or two folders of them paired by file name, differ: the share of pixels where any channel, composited over white, is more than `--tolerance` (default 2 of 255) apart; the largest channel drift is printed too, so a flat shift shows. `--out` writes a diff image (the second image faded to grey, differences in red; one `<name>-diff.png` per pair for folders), `--json` prints the pairs. Exit 0 when every pair is within `--threshold` (default 0.01), 1 when one is over it, differs in size or is missing on one side, or when no PNG pair was found, 2 on a usage, read or write error (`--out` an existing folder with two files writes `<name>-diff.png` inside it). PNGs are decoded and encoded in the file with `node:zlib` (every colour type and bit depth, `tRNS`; interlaced PNGs are refused), no dependency; `cli/compare.test.ts` builds PNGs of each kind through every row filter. The review's concept-conformance check in `skills/kaizen/spec-review.md` runs it (not for a native lock) on `design/concept/<name>/screens` against `.kaizen/runs/<id>/attachments/concept`, and treats the number as evidence, not the verdict.
-
-`kaizen send` names its route: `--localsend` (`cli/localsend.ts`) or `--whatsapp` (`cli/whatsapp.ts`); with neither and files given, a terminal asks and an agent gets the question back with exit 1 (`cli/install.ts`).
+## Watch out
+- A new command needs its word in `COMMANDS` and a line in `HELP`, or `cli/install-unknown.test.ts` fails. Its dispatch block also belongs above the no-agent guard, which no test checks on a machine that has an agent ([[CLI/Install and upgrade]]).
+- Never run `kaizen uninstall` against the real install or this checkout ([[CLI/Install and upgrade]]).
 
 ## Notes
 <!-- yours: /kaizen docs never rewrites this section -->

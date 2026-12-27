@@ -1,8 +1,8 @@
 ---
 description: The Notes tab: an Obsidian-compatible markdown folder under .kaizen/notes/
 tags: [project, notebook]
-sources: [cli/notes.ts, web/notebook/notebook.ts, web/notebook/notes-lib.ts, web/lib/notebook/kit.ts, web/lib/notebook/kit-loader.ts, web/pages/notebook-page.tsx, web/components/notebook, web/lib/notebook, web/html/notes.html, cli/build-web.ts]
-updated: 2026-11-15
+sources: [cli/notes.ts, web/notebook, web/lib/notebook, web/components/notebook, web/pages/notebook-page.tsx, web/pages/notebook, web/html/notes.html, cli/build-web.ts]
+updated: 2026-12-28
 ---
 # Notebook
 
@@ -17,17 +17,18 @@ Plain markdown files under `<state>/notes/`, folders allowed, so Obsidian can op
 - `web/lib/notebook/text.ts` — text rules (wikilinks, tags, code spans, tree, names) shared by the page, `cli/` and tests; `web/notebook/notes-lib.ts` re-exports it for `cli/`.
 - `web/lib/notebook/` — the page's logic, no JSX: `vault-store.ts` (zustand state), `vault-actions.ts` (open, create, rename, delete, load, flush), `vault-session.ts` (start, live refresh, leave guards), `vault-rules.ts` (search, tag counts, backlinks, rename target, age), `autosave.ts` (the 600 ms save as a state machine), `deal.ts` (the page-turn animation), `engine*.ts` (CodeMirror 6: widgets, live preview, `/` and `[[` menus, `createEditor`). Tests beside them.
 - `web/components/notebook/` — header (project Picker, New note), sidebar (search, tags, tree), the paper (name box, meta bar, backlinks, blank states) and `EditorPane`; `web/pages/notebook-page.tsx` composes them.
-- `web/notebook/notebook.ts` (a short entry) → bundled with React and CodeMirror to `web/dist/notebook.js` by `cli/build-web.ts` (`bun run build:web`); it renders `web/pages/notebook/App.tsx` (the shared `Rail`, `Sprite`, the Notes page and the kit's popups) into `<div id="root">`. `web/html/notes.html` is a 12-line shell linking `/notebook.css` (the kit and `web/ui/legacy/notes.css`).
+- `web/notebook/notebook.ts` (a short entry) → bundled with React and CodeMirror to `web/dist/notebook.js` by `cli/build-web.ts` (`bun run build:web`, which also builds the board, terminal, code editor, video, annotator, popup and bot bundles); it renders `web/pages/notebook/App.tsx` (the shared `Rail`, `Sprite`, the Notes page and the kit's popups) into `<div id="root">`. `web/html/notes.html` is a 12-line shell linking `/notebook.css` (the kit and `web/ui/legacy/notes.css`).
 
 - The project picker lists folder names, as the board does; the full path is what the picker's search matches. It lists every known project (`known` from `/state`), not only the board picker's: a project outside the Projects folder shows too.
-- `?dir=` wins: `pickProject()` in `web/notebook/notes-lib.ts` opens the project the address names even when the picker (`/state` projects, filtered by the Projects folder) leaves it out, and adds it to the select; `/vault` checks it. Before, a run's note tab for a project outside the Projects folder opened another project and showed nothing (issue #86, common on Windows).
+- `?dir=` wins: `pickProject()` in `web/lib/notebook/text.ts` opens the project the address names even when the picker (`/state` projects, filtered by the Projects folder) leaves it out, and adds it to the select; `/vault` checks it. Before, a run's note tab for a project outside the Projects folder opened another project and showed nothing (issue #86, common on Windows). A `?dir=` that ends in the brain folder (`.kaizen/brain`) is labelled "Brain" in the picker: Settings → Brain opens the user's brain notes in this page ([[Brain and backup]]).
 - The shared side menu shows a Board waiting count on Notes too. `notebook.ts` refreshes it from `/state?all=1` at load and on `changed` events (`startVault({ onChanged })`).
 - The board's right-side Notes tree uses `/vault` to list names and opens a selected note in this existing editor; it does not create a second editor. The shared menu now shows Chat (Home on a phone; 2026-11-13), Icebox, Board and Settings.
-- The palette (`kz-theme`, `kz-color`, motion) is applied by `bootShell()` (`web/lib/shell/appearance.ts`) at the start of the bundle, as on the board; the script is no longer inline, so a stored theme that differs from the system's can show the default for the moment the bundle loads.
+- The palette (theme, colour, motion) is applied twice: `/boot.js`, a tiny blocking script in the head of `web/html/notes.html` (built from `web/boot/boot.ts`, the whole of `web/lib/shell/stored-look.ts`), sets it before the first paint, and `bootShell()` (`web/lib/shell/appearance.ts`) does it again when the bundle starts, as on the board.
 
 ## How it connects
 - Served by the [[Web board]] (`/notebook`, `/vault`); a run's panel shows "Linked from notes".
 - `/kaizen docs` writes `Project/` here ([[Workflow]]).
+- The brain folder is a vault too: `cli/web.ts` lets `/vault` and `/links` take it (`vaultDirs`), and a save there starts a brain sync ([[Brain and backup]]).
 
 ## Watch out
 - `?embed=1` (`web/notebook/notebook.ts`, `body.embed`) hides the side menu and header: the board's run workspace shows a note this way as a centre tab. It mounts only the toasts and questions (no palette, no Projects list, no `initRail()`), so it needs no kit round trip. The side menu itself is the board's: `initRail()` from `web/lib/rail/rail-boot.ts` feeds the cards to the React Projects list that the `Rail` draws into `#plist` (`components/rail`, state in `lib/rail`), and its filter into `#pfilter-host`.

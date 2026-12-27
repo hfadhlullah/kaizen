@@ -2,7 +2,7 @@
 description: `kaizen web`: the browser board — a hub; its topics are the sub-notes below
 tags: [project, web-board]
 sources: [web/README.md, web/pages, web/components, web/ui, web/lib, web/lib/rail/rail-boot.ts, web/ui/theme.css, web/lib/notebook/kit.ts, web/lib/notebook/kit-loader.ts, web/notebook/notebook.ts, web/pages/notebook-page.tsx, web/components/notebook, web/lib/notebook, cli/preflight.ts, cli/rea.test.ts, cli/annotate.test.ts, cli/annotate-proxy.test.ts, cli/web-annotate.test.ts, web/lib/annotate/rules.test.ts, desktop/src/preload.ts, desktop/src/updater.ts, web/lib/terminal/term-font.test.ts, web/term/term-paste.test.ts, cli/resources.test.ts, cli/computer.test.ts, cli/workers.ts, cli/accounts.test.ts, cli/skills.test.ts, cli/report.test.ts, cli/agent-prefs.test.ts, cli/onboarding.test.ts, cli/phone-setup.test.ts, web/lib/search/search-rows.test.ts, web/lib/run/ws-name.test.ts, cli/web.ts, cli/state.test.ts, cli/video.test.ts, web/html/board.html, design.md]
-updated: 2026-11-15
+updated: 2026-12-28
 ---
 # Web board
 
@@ -10,22 +10,41 @@ updated: 2026-11-15
 The board is kaizen in a browser: you see every project's tasks and runs as cards, start an agent on one, approve its plan, watch it work, and commit the result. It runs on your own computer and can be opened on your phone. This note is split by topic; open the one for the part you are touching.
 
 ## What it does
-- Pages move to React one at a time (web/ui, components, pages, lib; Tailwind in `web/dist/ui.css`): Tasks and the task page first. The folder map (pages, components and lib in feature folders, each with an `index.ts`) is `web/README.md`, which also says what the top of `web/` holds: the four page shells, one folder per app (`notebook/`, `term/`, `video/`, `annotate/`), the React layers and `dist/` (generated bundles, served at their old flat URLs). Structure and rules: [[Conventions and gotchas]]; the Tasks pages: [[Web board/Tasks]].
-`kaizen web` runs a loopback HTTP server over `cli/state.ts` and serves one HTML page that only ever sees JSON (header of `cli/web.ts`). From it you start runs, approve or revise plans, pick findings to fix, commit, push and open or merge a run's pull request (the Source control tab), and open Notes, the icebox and settings. User-facing tour: `docs/guide.md` ("In a browser"). Look and feel: `design.md`.
+- `kaizen web` runs a loopback HTTP server over `cli/state.ts` and serves pages that only ever see JSON (header of `cli/web.ts`). From the board you start runs, approve or revise plans, pick findings to fix, commit, push and open or merge a run's pull request, and open Notes, the icebox and settings. User-facing tour: `docs/guide.md` ("In a browser"). Look and feel: `design.md`.
+- The front end is React (Tailwind and Radix through `web/ui`), one small `App` per page (`web/pages/board/App.tsx`, `pages/notebook/App.tsx`, `pages/popup/App.tsx`) rendered into `#root` of a shell in `web/html`; `video.html` is still a whole page. `web/README.md` holds the folder map: what the top of `web/` holds (the shells, one entry folder per app, the layers, `dist/`), and the layers `pages` -> `components/<feature>` -> `ui`, with `lib/<feature>` beside them and imports only downward. `web/checks/structure.test.ts` enforces it. Structure and rules: [[Conventions and gotchas]].
 
 ## Topics
-- [[Web board/Layout and look]] — Side menu, sizes, the shared controls (button, icon button, switch, select), colour, theme, motion and the phone layout of the board
+- [[Web board/Layout and look]] — Sizes, colour, theme, motion, the shared controls, the page shells and the desktop app's window rules of the board
+- [[Web board/Side menu and footer]] — The side menu's items and fold, the collapsed project dock, which page an address opens, and the footer bar
+- [[Web board/Phone layout]] — The board at phone width: the bottom tab bar, the phone header, the phone Home and Runs pages, the status button, haptics and the installed app's fit
 - [[Web board/Home, chat and phone]] — Home and its chat, first-run onboarding, phone setup and the phone Home
 - [[Web board/Home chat agent]] — which agent Home Chat runs on, Claude's permissions in Chat, the skill offers
-- [[Web board/Settings]] — The Settings page: agents, models, skills, REA, desktop control, accounts, voice
-- [[Web board/Cards]] — Board cards and columns: order, compact done cards, the action button, search and add sheets
+- [[Web board/Settings]] — the Settings page itself: pages, rows, scope, search, and which note holds each page
+- [[Web board/Settings agents and accounts]] — Settings → Agents, Models and AI Accounts: agent preferences, model lists read from each tool, extra logins
+- [[Web board/Settings skills]] — Settings → Skills, the Kaizen tab: bundled skills, Repair, Desktop control and other off-by-default skills, REA, the desktop app's setup
+- [[Web board/Skill store]] — Settings → Skills, My Skills and Find skills: skills and plugins on this computer, and installing one after a look and a scan
+- [[Web board/Settings phone and dictation]] — the WhatsApp Bridge on Settings → Phone, and the rows of Keyboard & Dictation
+- [[Web board/Cards]] — Board cards and columns: order, compact done cards, the action button, card notes, search and the add sheet
 - [[Web board/Tasks]] — The Tasks page, the task forms, inbox stamps and when a task retires
-- [[Web board/Run workspace]] — The run workspace: tabs, Browser and Preview, annotator, split panes, restart resume, agent reports
+- [[Web board/Run workspace]] — The run workspace: its address, tabs and split panes, the pane keys, the run panel with its document tabs and footer
+- [[Web board/Browser and Preview]] — The workspace's Browser and Preview tabs: when they open by themselves, Run app, kaizen preview, framing rules, the desktop webview
+- [[Web board/Annotator]] — The Browser tab's annotator: the proxy that adds the picker to a localhost page, the notes, and how they reach the agent
+- [[Web board/Editor]] — The Editor pane: opening and saving project files, conflicts, language servers, the palette, project search and replace, file operations, the phone key row
+- [[Web board/Agent reports and activity]] — How an agent tells the board about its run: kaizen report, the blocked, stale and unverified card signals, and the live build activity line
 - [[Web board/Workspaces]] — Projects list as workspaces, workspace cards, the workspace centre, terminals following their run
-- [[Web board/Terminals]] — In-card agent terminals: the PTY, typing into agents, terminal page, font, theme, resources
+- [[Web board/Terminals]] — Agent and shell sessions the board owns: the PTY, how the board types into an agent, the asking mark, new shells, restart resume, Windows
+- [[Web board/Terminal screen and paste]] — How a board terminal draws and takes input: font size, colours and theme answers, resize, copy and search, pasted pictures and files, terminals inside ssh
+- [[Web board/Terminal on phone]] — A board terminal on a phone: the key bar and message box, the keys panel and history, hold Space to move the cursor, fitting above the soft keyboard
+- [[Web board/Terminal page]] — The Terminal page: every live agent and shell session as tiles, its layouts, keys, hidden tiles, ended sessions and the needs-you signals
+- [[Web board/Kept panes]] — Where a board terminal mounts, which panes of a workspace stay mounted when you leave it, the cap on them, and when one goes away
+- [[Web board/Resource monitor]] — The footer's resource monitor: memory per terminal, the disk kaizen takes, listening ports, and killing a terminal
+- [[Web board/Dictation]] — Dictation: speech to text on the board's computer or in the page, the mic in every terminal, the live panel, language and My words
 - [[Web board/Home workspace]] — The floating Home workspace: agents and shells in ~/.kaizen/home before any project, minimized to a Home row in the sidebar
 - [[Web board/Git and landing]] — Source control tab: commit, push, PRs, which files are a run's, and landing
-- [[Web board/Server and routes]] — The board server: routes, host guard, updates, automations and other server-side behaviour
+- [[Web board/Server and routes]] — the board server: what it serves, routes by topic, automations and orchestration
+- [[Web board/Server guards and hosts]] — who may call the server: Host check, local() for reads, strict() for writes, web hosts, per-request project
+- [[Web board/File and editor routes]] — the routes that read and write project files: attachments, tree, Editor save, search, find files, language servers
+- [[Web board/Updates and restart]] — the update alert, Update and automatic update, the restart, agents coming back, What's New
 - [[Web board/Video]] — The Video page and its version store
 
 ## How it connects
@@ -76,5 +95,5 @@ The Projects rail keeps the last valid run state during a transient `state.json`
 Optional Explore is part of Workflow settings and run details; see [[Web board/Settings]] and [[Web board/Cards]].
 
 ## Phase 5 of the front-end rewrite (2026-11-14)
-Home (chat, list, composer), the Search palette, Add a project, the first-run onboarding and Continue setup popup, the Phone and WhatsApp setup cards, the update bar and card, the file viewer, the side menu's Projects list (rows, folds, pins, the project drag, agent chips, task links, the worktree right-click menu) and its filter, the footer resource popup, the phone's agent sheets, the header's project and Showing pickers, the floating Home window and the phone's Home and Runs pages are React components (see [[Web board/Home, chat and phone]], [[Web board/Cards]], [[Web board/Settings]]). The card's Notes tab (`web/components/notes`, state and send in `web/lib/notes`; the note editor `lib/notes/rich.ts` stays the engine, reached through `host.rich`) and dictation (`web/lib/dictation`: engine, chunk rules, per-button state; the button is `MicButton` in `components/shared`) are React and lib too. Still old code: the context panel and the terminals.
+Home (chat, list, composer), the Search palette, Add a project, the first-run onboarding and Continue setup popup, the Phone and WhatsApp setup cards, the update bar and card, the file viewer, the side menu's Projects list (rows, folds, pins, the project drag, agent chips, task links, the worktree right-click menu) and its filter, the footer resource popup, the phone's agent sheets, the header's project and Showing pickers, the floating Home window and the phone's Home and Runs pages are React components (see [[Web board/Home, chat and phone]], [[Web board/Cards]], [[Web board/Settings]]). The card's Notes tab (`web/components/notes`, state and send in `web/lib/notes`; the note editor `lib/notes/rich.ts` stays the engine, reached through `host.rich`) and dictation (`web/lib/dictation`: engine, chunk rules, per-button state; the button is `MicButton` in `components/shared`) are React and lib too.
 - **Context pane docking (final fix round, R47/R48):** the Project context pane sits beside the page only from 1701 px (`WIDE` in `components/context/context-panel.tsx`, `@media(max-width:1700px)` in `ui/legacy/board.css`): the Board needs five 200 px columns next to the menu. Below that it is a dialog over the page, and a window that narrows past 1700 px closes it. The store is `useCtx` (it was `useContext`, a React hook's name).
