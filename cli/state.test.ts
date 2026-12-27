@@ -1349,6 +1349,13 @@ test("the board refuses an upgrade from another origin", async () => {
     expect((await (await fetch(at + "/settings")).json()).phoneUrls).toEqual([]);
     const r = await fetch(at + "/upgrade", { method: "POST", headers: { origin: "https://evil.example" } });
     expect(r.status).toBe(403);
+    // A page on another local port (a dev server) is not the board either, and its text/plain POST needs no preflight:
+    // every write route refuses it, and the same body from the board's own origin still needs a JSON content type.
+    const other = { origin: "http://localhost:5173", "content-type": "text/plain" };
+    const writes = ["/settings", "/upgrade", "/desktop-update", "/cleanup", "/google", "/chatgpt", "/onboarding", "/whats-new", "/pick-folder", "/pty/exit", "/research-key", "/run", "/shell", "/port/stop"];
+    for (const w of writes) expect([w, (await fetch(at + w, { method: "POST", headers: other, body: JSON.stringify({ key: "mode", value: "auto", op: "disconnect", what: "runs" }) })).status]).toEqual([w, 403]);
+    expect((await fetch(at + "/settings", { method: "POST", headers: { origin: at, "content-type": "text/plain" }, body: JSON.stringify({ key: "mode", value: "auto" }) })).status).toBe(415);
+    expect(existsSync(join(homeDir, ".kaizen", "config.yml")) ? readFileSync(join(homeDir, ".kaizen", "config.yml"), "utf8") : "").not.toMatch(/^mode: auto/m);
   } finally { proc.kill(); await proc.exited; rmSync(homeDir, { recursive: true, force: true }); }
 });
 

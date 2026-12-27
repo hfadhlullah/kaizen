@@ -37,7 +37,7 @@ async function terminalEnv(extra: Record<string, string>) {
     for (let i = 0; i < 100 && !existsSync(out); i++) await Bun.sleep(50);
     const env = Object.fromEntries(readFileSync(out, "utf8").split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
     const page = (await fetch(at + "/")).status;
-    const upgrade = extra.KAIZEN_DESKTOP_BUNDLED ? await fetch(at + "/upgrade", { method: "POST", headers: { origin: at } }) : null;
+    const upgrade = extra.KAIZEN_DESKTOP_BUNDLED ? await fetch(at + "/upgrade", { method: "POST", headers: { origin: at, "content-type": "application/json" }, body: "{}" }) : null;
     return { env, page, upgrade: upgrade && { status: upgrade.status, body: await upgrade.text() } };
   } finally { proc.kill(); }
 }

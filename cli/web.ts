@@ -428,7 +428,8 @@ export async function web(repoDir: string, opts: Opts = {}) {
   const extraHosts = { has: (h: string) => webHosts().has(h) };
 
   // Any tab on this machine can reach loopback. GET only reads the user's own
-  // files, but a POST from a page on the wider web must not write them.
+  // files, but a page on the wider web must not. For reads only: a write takes strict(),
+  // since a page on another local port passes this and a text/plain POST needs no preflight.
   const local = (req: Request) => {
     const origin = req.headers.get("origin");
     if (!origin) return true;                      // curl, same-origin fetch on old browsers
@@ -949,7 +950,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
   const automate = setInterval(async () => {
     if (autoBusy) return;
     autoBusy = true;
-    try { if (await auto.tickAutomations(states(true).filter((d) => d !== join(home, ".kaizen")), { pick: inCard, live: runLive })) changed(); } catch { /* the next tick tries again */ }
+    try { if (await auto.tickAutomations(states(true).filter((d) => d !== join(home, ".kaizen")), { pick: () => inCard, live: runLive })) changed(); } catch { /* the next tick tries again */ }
     autoBusy = false;
   }, 60_000);
 
@@ -1247,7 +1248,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
 
       // The Terminal page's ×: the agent is asked to /exit, and ended if it will not.
       if (req.method === "POST" && path === "/pty/exit") {
-        if (!local(req)) return bad("cross-origin write refused", 403);
+        { const refused = strict(req); if (refused) return refused; }
         let body: any;
         try { body = await req.json(); } catch { return bad("json body expected"); }
         const key = String(body.key ?? "");
@@ -2126,7 +2127,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
       if (path === "/onboarding" && (req.method === "GET" || req.method === "POST")) {
         const { onboardingView, writeOnboarding, installHelp } = await import("./onboarding.ts");
         if (req.method === "POST") {
-          if (!local(req)) return bad("cross-origin write refused", 403);
+          { const refused = strict(req); if (refused) return refused; }
           let body: any;
           try { body = await req.json(); } catch { return bad("json body expected"); }
           const r = writeOnboarding(home, body);
@@ -2210,7 +2211,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         const { listSettings } = await import("./settings.ts");
         const keep = Number(listSettings(repoDir, dirname(state)).rows.find((r) => r.key === "state.keep_runs")?.value) || 20;
         if (req.method === "POST") {
-          if (!local(req)) return bad("cross-origin write refused", 403);
+          { const refused = strict(req); if (refused) return refused; }
           let body: any;
           try { body = await req.json(); } catch { return bad("json body expected"); }
           if (body.what === "records") return json({ removed: pruneSessions(state, true).length });
@@ -2304,7 +2305,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
           else if (body.op === "run") {
             const rule = rules.find((x) => x.id === id);
             if (!rule) return bad("No such automation.", 404);
-            const h = await auto.fire(state, rule, "manual", Date.now(), { pick: inCard, live: runLive });
+            const h = await auto.fire(state, rule, "manual", Date.now(), { pick: () => inCard, live: runLive });
             changed();
             return json({ ok: h?.status === "launched", status: h?.status, why: h?.reason }, 200);
           } else return bad("unknown op");
@@ -2555,7 +2556,6 @@ export async function web(repoDir: string, opts: Opts = {}) {
         if (req.method === "POST") {
           const refused = strict(req);
           if (refused) return refused;
-          if (!local(req)) return bad("cross-origin write refused", 403);
           const w = whatsNew(home, VERSION, fresh);
           if (w.entry) markSeen(home, w.entry.version);
         }
@@ -2589,14 +2589,14 @@ export async function web(repoDir: string, opts: Opts = {}) {
       // Update the desktop app this board runs in, from a page on any computer (a Steam Deck's app from a Mac over
       // Tailscale): the app installs the update it downloaded and restarts on the same port (desktop/src/remote-update.ts).
       if (req.method === "POST" && path === "/desktop-update") {
-        if (!local(req)) return bad("cross-origin write refused", 403);
+        { const refused = strict(req); if (refused) return refused; }
         if (!DESKTOP_BUNDLED) return bad("this board is not the desktop app's; use Update kaizen", 409);
         const r = requestInstall(home);
         return "error" in r ? bad(r.error, r.status) : json(r);
       }
 
       if (req.method === "POST" && path === "/upgrade") {
-        if (!local(req)) return bad("cross-origin write refused", 403);
+        { const refused = strict(req); if (refused) return refused; }
         const r = await runUpgrade();
         return "error" in r ? bad(r.error, r.status) : json(r);
       }
@@ -2608,7 +2608,6 @@ export async function web(repoDir: string, opts: Opts = {}) {
         if (req.method === "POST") {
           const refused = strict(req);
           if (refused) return refused;
-          if (!local(req)) return bad("cross-origin write refused", 403);
           let body: any;
           try { body = await req.json(); } catch { return bad("json body expected"); }
           if (body?.op === "save") {
@@ -2628,7 +2627,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
 
       // The Google client the user created, and connecting or disconnecting Google.
       if (req.method === "POST" && path === "/google") {
-        if (!local(req)) return bad("cross-origin write refused", 403);
+        { const refused = strict(req); if (refused) return refused; }
         let body: any;
         try { body = await req.json(); } catch { return bad("json body expected"); }
         if (body.op === "client") {
@@ -2642,7 +2641,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
 
       // Connect or disconnect the ChatGPT plan. The page opens the URL it is handed.
       if (req.method === "POST" && path === "/chatgpt") {
-        if (!local(req)) return bad("cross-origin write refused", 403);
+        { const refused = strict(req); if (refused) return refused; }
         let body: any;
         try { body = await req.json(); } catch { return bad("json body expected"); }
         const { setSetting } = await import("./settings.ts");
@@ -2653,7 +2652,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
       }
 
       if (req.method === "POST" && path === "/settings") {
-        if (!local(req)) return bad("cross-origin write refused", 403);
+        { const refused = strict(req); if (refused) return refused; }
         let body: any;
         try { body = await req.json(); } catch { return bad("json body expected"); }
         const { setSetting, resetSetting } = await import("./settings.ts");
@@ -2670,7 +2669,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
       // A page cannot learn a real path from a file input, so the board, which runs
       // on the user's machine, opens the system's own folder dialog and answers it.
       if (req.method === "POST" && path === "/pick-folder") {
-        if (!local(req)) return bad("cross-origin write refused", 403);
+        { const refused = strict(req); if (refused) return refused; }
         if (picking) return bad("a folder dialog is already open", 409);
         const cmd = folderDialog();
         if (!cmd) return bad("No folder dialog found: install zenity or kdialog, or type the path");

@@ -167,3 +167,17 @@ test("fix: the precheck shell per platform", () => {
   expect(shellArgv("echo hi", true)).toEqual(["cmd", "/c", "echo hi"]);
   expect(shellArgv("echo hi", false)).toEqual(["sh", "-c", "echo hi"]);
 });
+
+// Audit 2026-12-28, finding 1: the board passed `pick` as an object, fire() called it, and every board automation
+// threw before its launch and stayed "pending".
+test("a launch that throws is recorded as failed, and the board hands fire() a function", async () => {
+  const st = proj(), r = mk(st), s = spy();
+  const h = await fire(st, r, "manual", Date.now(), { launch: s.launch, pick: () => ({ card: true }) });
+  expect([h?.status, s.calls[0]!.pick.card]).toEqual(["launched", true]);
+  const st2 = proj(), r2 = mk(st2);
+  const bad = await fire(st2, r2, "manual", Date.now(), { pick: { card: true } as any, launch: s.launch });
+  expect([bad?.status, readHistory(st2).map((x) => x.status)]).toEqual(["launch_failed", ["launch_failed"]]);
+  const web = readFileSync(join(import.meta.dir, "web.ts"), "utf8");
+  expect(web).not.toContain("pick: inCard");
+  expect(web.match(/pick: \(\) => inCard/g)?.length).toBe(2);
+});

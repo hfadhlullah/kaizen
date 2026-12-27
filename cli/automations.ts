@@ -267,8 +267,14 @@ export async function fire(st: string, r: Rule, kind: "scheduled" | "manual", du
   }
   note(st, base);
   // Never yolo: Settings' bypass preference applies as for any launch.
-  const l = (deps.launch ?? launchRun)(promptOf(r, id), st, undefined, { agent: r.agent, ...deps.pick?.(st) });
-  return l.ok ? done("launched") : done("launch_failed", l.why);
+  // A launch that throws is a failed launch, on the record: left as "pending" it read as a run still open.
+  try {
+    const l = (deps.launch ?? launchRun)(promptOf(r, id), st, undefined, { agent: r.agent, ...deps.pick?.(st) });
+    return l.ok ? done("launched") : done("launch_failed", l.why);
+  } catch (e) {
+    console.error("[automations]", r.id, e);
+    return done("launch_failed", String((e as Error)?.message ?? e));
+  }
 }
 
 // Every enabled rule of every state dir that is due now: one fire for the latest due minute, never one per missed slot.
