@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   atRightEdge,
   clampPlace,
+  homeItems,
   homeKey,
   homeScreens,
   homeTabs,
@@ -19,6 +20,11 @@ test("the tabs are the Home terminals the server lists, less those asked to exit
   const list = [sh("a"), sh("b", "other"), sh("c"), sh("d")];
   expect(homeTabs(list, []).map((t) => t.key)).toEqual(["a", "c", "d"]);
   expect(homeTabs(list, ["c"]).map((t) => t.key)).toEqual(["a", "d"]);
+});
+
+test("a workspace tab that stands in Home comes after its terminals, under its own key", () => {
+  const g = { key: "g:1", id: "editor", kind: "editor", title: "Editor", wsk: "k", dir: "d", ws: "w" };
+  expect(homeItems([sh("a"), sh("b")], ["b"], [g]).map((t) => t.key)).toEqual(["a", "g:1"]);
 });
 
 test("each terminal has a tab, a split keeps its panes, an ended one leaves, and the tab shown falls back to the last", () => {

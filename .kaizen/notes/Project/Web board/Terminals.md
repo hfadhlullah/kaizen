@@ -32,6 +32,7 @@ Agents and shells run inside the board, each in a terminal the board owns, so yo
 
 ### Asking and working
 - `asking()` reads the screen `QUIET_MS` (700 ms) after output stops, and every `ASK_EVERY` (400 ms) while it keeps arriving. `ASK` matches Claude Code's and Codex's prompts: "Would you like to", "Do you want to", "Allow this", a menu's first option (`[❯›>]\s*1\.`, any number of spaces after the arrow, since Claude draws colour codes there), `(y/n)` forms.
+- `busy` (the side menu's spinner, handoffs, workers) is `workSign()` in `cli/pty.ts`: a sign of work in the last `WORK_MS` (1.5 s). Claude Code draws its whole working line only at the start and end of a turn (twice in 17 s, recorded 2026-12-28) and single cells in between, so the signs are its terminal title (`◐`/`◑`, braille in older versions, about once a second; `✳` means it stopped), the spinner's cell drawn alone (tmux keeps titles to itself), and the `WORK` line for the other tools.
 - A working line drawn after the last question clears it (`WORK`: Claude Code `(Ns ·`, Codex `esc to interrupt`, Gemini `(esc to cancel, N`, opencode `esc interrupt`). Never a bare "Esc to cancel": Claude's own question footer says that.
 - `/state` carries `pty.asking` and `pty.busy`; the card shows the amber mark. `lastLine` gives the sidebar the agent's latest reply line: only lines starting with a reply marker the agent draws itself, a tool call as its name only, and nothing within 1.5 s of a keystroke or while a question is open, since an echoed line could be a password.
 

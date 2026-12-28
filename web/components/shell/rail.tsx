@@ -73,7 +73,9 @@ export function Rail(p: { srcs?: ReactNode; before?: ReactNode }) {
         className="it gs-it"
         href="#"
         id="gsearch"
-        title="Search everything"
+        title="Search workspaces and tasks"
+        // The press must not take the focus: closing Search gives it back to the field or terminal it was in.
+        onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => (e.preventDefault(), railActions.search())}
       >
         <svg viewBox="0 0 24 24">

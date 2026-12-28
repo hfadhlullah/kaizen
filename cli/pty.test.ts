@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, realpa
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeSessions, readSessions, sweepSessions } from "./state.ts";
-import { loginEnv, startPty, writePty, submitPty, attachPty, withoutQueries, replayOf, killPty, ptyState, exitPty, lastLine, frames } from "./pty.ts";
+import { loginEnv, startPty, writePty, submitPty, attachPty, withoutQueries, replayOf, killPty, ptyState, exitPty, lastLine, workSign, frames } from "./pty.ts";
 import { conptyHost, innerCommand, resizeSeq } from "./conpty.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "kaizen-pty-")));
@@ -265,7 +265,7 @@ test("busy: on while the agent draws its working line, off once it goes quiet; o
   // ConPTY delivers the first line later than a Unix pty.
   for (let i = 0; i < 30 && !ptyState(key)!.busy; i++) await Bun.sleep(50);
   expect(ptyState(key)!.busy).toBe(true);
-  await Bun.sleep(1800);
+  await Bun.sleep(2600);
   expect(ptyState(key)).toMatchObject({ alive: true, busy: false });
   exitPty(key);
   const idle = "idle-" + Date.now();
@@ -273,6 +273,24 @@ test("busy: on while the agent draws its working line, off once it goes quiet; o
   await Bun.sleep(250);
   expect(ptyState(idle)!.busy).toBe(false);
   exitPty(idle);
+});
+
+// Recorded from Claude Code 2: the whole line comes twice in a turn, single cells and the title in between.
+test("busy: Claude Code thinking is work through its title and its spinner's cell, and stops with the title", async () => {
+  expect(workSign("\x1b]0;◐ Primes\x07")).toBe(true);
+  expect(workSign("\x1b]0;⠂ Primes\x07")).toBe(true);
+  expect(workSign("\x1b[27H\x1b[38;2;215;119;87m✶\x1b[26G\x1b[38;2;168;168;168m70\x1b[m\x1b[30;3H\x1b[?25h")).toBe(true);
+  expect(workSign("✻ Thinking… (12s · ↓ 1.2k tokens)\x1b]0;✳ Primes\x07")).toBe(false);
+  expect(workSign("\x1b[27H\x1b[38;2;168;168;168m✻ \x1b[3GCrunched for 17s · \x1b[22Gdone 9:42 AM\x1b[m")).toBe(null);
+  expect(workSign("\x1b]0;Claude Code\x07")).toBe(null);
+  if (process.platform === "win32") return; // ConPTY rewrites titles its own way
+  const key = "title-" + Date.now();
+  startPty(key, ["sh", "-c", "for i in 1 2 3; do printf '\\033]0;◐ x\\007'; sleep 0.9; done; printf '\\033]0;✳ x\\007'; read l"], root);
+  await Bun.sleep(400);
+  for (let i = 0; i < 4; i++) { expect(ptyState(key)!.busy).toBe(true); await Bun.sleep(500); }
+  await Bun.sleep(700);
+  expect(ptyState(key)).toMatchObject({ alive: true, busy: false });
+  exitPty(key);
 });
 
 test("lastLine: only the agent's own marked reply lines, never input", () => {

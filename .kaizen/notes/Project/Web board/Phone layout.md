@@ -50,3 +50,4 @@ What the board does on a phone. The side menu becomes a bar of tabs along the bo
 
 ## Notes
 <!-- yours: /kaizen docs never rewrites this section -->
+- Tasks and Icebox headers (2026-12-28): the title and one project picker on one line, no wider than its words. "Showing all" is not on Tasks at any size, because that list never read it. On a phone the Tasks row puts its age in the small line and Mark done is a tick button; no row is painted as the keyboard's.

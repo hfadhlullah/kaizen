@@ -12,7 +12,7 @@ const planning = (t: TaskView) => t.status === "working" && PLANNING.includes(t.
 // Plan while a decision waits, the task has not started, or the agent is still planning; Result from the build on.
 export const tabFor = (t: TaskView): TabId => (waiting(t) || t.status === "draft" || planning(t) ? "plan" : "result");
 export function tabMarks(t: TaskView, current?: TaskResult): Record<"plan" | "result", TabMark> {
-  const done = t.attention?.category === "completed" || t.status === "accepted";
+  const done = !t.attention?.abandoned && (t.attention?.category === "completed" || t.status === "accepted");
   return {
     plan: waiting(t) ? "wait" : planning(t) ? "run" : null,
     result:

@@ -409,3 +409,5 @@ updated: 2026-11-16
 - 2026-12-28 run 2026-12-28-review-kaizen-skills — Workflow/Final approval and tasks, Workflow/Concept and media skills
 - 2026-12-28 direct change — Web board/Phone layout, Terminals, Updates and restart, Video, Layout and look: finger-sized buttons, phone tabs, the Icebox on a phone, terminals and agents back after kaizen was closed
 - 2026-12-28 direct change — Web board/Home workspace, Phone layout, Run workspace: past runs from the panel button, × ends Home on a phone, 640px is a phone everywhere
+- 2026-12-28 direct change — Web board/Cards (Search), Home workspace (moving tabs), Run workspace (History reads runs), Editor, Terminal screen and paste, Kept panes, Sources and icebox/Icebox page: Search only finds workspaces and tasks, tabs move between a workspace and Home, terminal links open in the default browser
+- 2026-12-28 direct change — Web board/Tasks, Terminals: opening old work no longer reopens it, inbox lines keep their identity and notes, Not started and Mark done; an agent's spinner stays on while it thinks

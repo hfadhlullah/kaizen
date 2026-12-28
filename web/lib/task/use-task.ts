@@ -2,10 +2,11 @@
 // the old task page (revision and operationId on every /task call, stale-answer guards, the draft's stable
 // operation id), so another page showing the same decision calls the same code.
 import { useEffect } from "react";
-import { getTask, taskRequest, host, getStore, setStore } from "@lib/core";
+import { getTask, taskRequest, host, getStore, setStore, toastUndo } from "@lib/core";
 import { getRoute } from "@lib/router";
 import { getServer, onState, setTasks } from "@lib/server";
 import { taskHref, type TaskView } from "./tasks.ts";
+import { refreshTasks } from "./use-tasks.ts";
 
 const operationId = () => crypto.randomUUID();
 export const readDraft = (key: string) => {
@@ -24,14 +25,36 @@ export function navigateTask(t: Pick<TaskView, "id" | "dir">, replace = false) {
   (replace ? history.replaceState : history.pushState).call(history, null, "", taskHref(t));
   host.go("task");
 }
+// A saved line of the inbox becomes a task of its own; the server finds it by its words, not its place.
+const keep = async (t: TaskView): Promise<TaskView | undefined> => {
+  if (!t.legacy) return t;
+  const r = await taskRequest({ op: "adopt", dir: t.dir, legacy: t.legacy, operationId: operationId() });
+  return r.ok ? r.task : undefined;
+};
 export async function openTaskRecord(t: TaskView) {
-  if (t.legacy) {
-    const r = await taskRequest({ op: "adopt", dir: t.dir, legacy: t.legacy, operationId: operationId() });
-    if (r.ok && r.task) return navigateTask(r.task);
+  // A run from before Tasks opens as the run it is. Making a task of it would reopen finished work.
+  if (t.legacy?.kind === "run") {
+    const at = { dir: t.dir, id: t.legacy.id, text: t.title };
+    if (!host.open.card(at))
+      location.href = `/?view=run&dir=${encodeURIComponent(t.dir)}&id=${encodeURIComponent(t.legacy.id ?? "")}`;
     return;
   }
-  navigateTask(t);
+  const task = await keep(t);
+  if (task) navigateTask(task);
 }
+// Work that was finished some other way: done without a run. The list's rows call this; Undo opens it again.
+export const canMarkDone = (t: TaskView) => t.legacy?.kind === "inbox" || !!t.actions?.done;
+const setDone = async (t: TaskView, op: "done" | "reopen") => {
+  const r = await taskRequest({ op, id: t.id, dir: t.dir, revision: t.revision, operationId: operationId() });
+  await refreshTasks();
+  return r.ok ? r.task : undefined;
+};
+export async function markDone(t: TaskView) {
+  const task = await keep(t),
+    done = task && (await setDone(task, "done"));
+  if (done) toastUndo("Marked done", () => void setDone(done, "reopen"));
+}
+export const reopenTask = (t: TaskView) => setDone(t, "reopen");
 // The page the address names. A different task starts empty; the same one keeps what it shows while it reloads.
 export function showTask() {
   const p = new URLSearchParams(location.search),
@@ -95,6 +118,8 @@ const RECEIPTS: Record<string, string> = {
   stop: "Cancellation requested. Waiting for confirmation; saved files are not rolled back.",
   accept: "Result accepted. It has not been published by this action.",
   confirm: "Plan approved.",
+  done: "Marked done.",
+  reopen: "Opened again.",
 };
 // One /task operation. Never two at once; a task that changed identity under it is followed.
 export async function runAction(op: string, extra: Record<string, unknown> = {}) {

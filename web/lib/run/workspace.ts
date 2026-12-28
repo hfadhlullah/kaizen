@@ -63,8 +63,10 @@ import {
   useRunView,
 } from "./index.ts";
 
+import { draggedHomeKey, takeFromHome } from "./tab-move.ts";
 export {
   browseInWorkspace,
+  newEditorId,
   openFileInEditor,
   openNoteTab,
   openPreview,
@@ -317,7 +319,9 @@ export function bindRunView() {
     dragging: () => useLayout.getState().dragging,
     drop: (to, beforeScreen) => {
       const id = useLayout.getState().dragging;
-      if (id) moveItem(id, to, undefined, beforeScreen);
+      const home = draggedHomeKey(id);
+      if (home) void takeFromHome(home, to, undefined, beforeScreen);
+      else if (id) moveItem(id, to, undefined, beforeScreen);
     },
     openHere: (k) => byKey(k) && void openAgent(byKey(k), true),
     pick: (k) => byKey(k) && (picked.set(cx().k, k), draw()),

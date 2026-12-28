@@ -3,6 +3,9 @@ import { host } from "@lib/core";
 import { openWsMenu } from "@lib/project";
 import {
   addWorkspace,
+  agentStatus,
+  DOT,
+  WORD,
   bumpRail,
   currentWs,
   foldProject,
@@ -24,7 +27,9 @@ import {
   type RailTask,
 } from "@lib/rail";
 import { useRoute } from "@lib/router";
-import { closeAllHome, homeTabs, showHomeWs, useHomeWs } from "@lib/home";
+import { closeAllHome, homeItems, homeTabs, openHomeItem, showHomeWs, useHomeWs } from "@lib/home";
+import { useGuests } from "@lib/tabs";
+import { numbered } from "@lib/shared";
 import { useRailData, useServer } from "@lib/server";
 import { taskTitle } from "@lib/task";
 import { AgentChips } from "./agent-chips.tsx";
@@ -100,6 +105,49 @@ function TaskLink({ t }: { t: RailTask }) {
 
 // Home is your own space outside any project, so its one row says that instead of the folder's name.
 export const HOME_TIP = "Your own space: chats and agent terminals that are not in a project. Add a project with +.";
+// What is open in Home, one line each under its row: a click shows it in the Home window.
+const HOME_ICON: Record<string, string> = { editor: "pen", local: "link", note: "note" };
+function useHomeOpen() {
+  const shells = useServer((s) => s.shells),
+    ending = useHomeWs((s) => s.ending),
+    hosted = useGuests((s) => s.list);
+  return homeItems(shells, ending, hosted);
+}
+function HomeOpen({ now }: { now: number }) {
+  const items = useHomeOpen(),
+    names = numbered(items.map((x) => x.title)),
+    { agents } = useRailData();
+  if (!items.length) return null;
+  return (
+    <div className="alist">
+      {items.map((x, i) => {
+        const a = agents.find((y) => y.key === x.key),
+          st = a && agentStatus(a, now);
+        return (
+          <button
+            key={x.key}
+            type="button"
+            className="arow"
+            title={st ? `${names[i]}: ${WORD[st]}` : names[i]}
+            onClick={() => openHomeItem(x)}
+          >
+            <i className={`si ${st ? DOT[st] : "none"}`} />
+            <svg aria-hidden="true">
+              <use
+                href={`#i-${x.guest ? HOME_ICON[x.guest.kind] : !x.agent ? "term" : ["claude", "codex", "gemini"].includes(x.agent) ? x.agent : "ai"}`}
+              />
+            </svg>
+            <span className="atx">{names[i]}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+const HomeCount = () => {
+  const n = useHomeOpen().length;
+  return <>{n ? `${n} open` : "chats and terminals"}</>;
+};
 function WsRow({
   dir,
   r,
@@ -142,12 +190,12 @@ function WsRow({
               {r.pinned && <Pin />}
             </span>
             <span className="l2">
-              <span>{home ? "chats and terminals" : r.folder}</span>
+              <span>{home ? <HomeCount /> : r.folder}</span>
               {!r.w.main && <Worktree />}
             </span>
           </div>
         </a>
-        <AgentChips rows={r.agents} now={now} open={r.open} dir={dir} ws={r.path} />
+        {home ? <HomeOpen now={now} /> : <AgentChips rows={r.agents} now={now} open={r.open} dir={dir} ws={r.path} />}
       </div>
       {r.tasks.map((t) => (
         <TaskLink key={t.id} t={t} />

@@ -377,7 +377,8 @@ aside.wide{width:100%;border-left:0}@media(min-width:901px){aside.wide{width:62%
 /* The Icebox page (web/pages/icebox-page.tsx): its React root fills the area; the page scrolls itself. */
 #icev{display:none}body.ice #icev{flex:1;min-height:0;display:flex;flex-direction:column}
 /* The Icebox has its own project picker in the capture box; the header keeps one picker, on the title's line. */
-@media(max-width:640px){body.ice .hdr #showc{display:none}}
+/* Tasks and Icebox on a phone: the title and one project picker on one line, the picker as wide as its words. */
+@media(max-width:640px){body.ice .hdr :is(#showc,#newtop){display:none}body:is(.ice,.taskv) .hdr{flex-wrap:nowrap;padding-bottom:4px}body:is(.ice,.taskv) .hdr .combo{flex:0 1 auto;margin-right:-10px}}
 body.taskv #tasksv{flex:1;min-height:0;display:flex;flex-direction:column;gap:0;padding:28px 28px 24px}#hx .pill{display:flex;gap:6px;align-items:center;padding:4px 10px;font-size:12px;border-radius:var(--r-s);border:1px solid var(--line);color:var(--dim);background:none;cursor:pointer;white-space:nowrap}#hx .pill:hover{color:var(--ink)}#hx .pill.on{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
 
 #tasksv .pill{display:flex;gap:6px;align-items:center;padding:5px 11px;border-radius:var(--r-s);border:1px solid var(--line);color:var(--dim);white-space:nowrap}#tasksv .pill:hover{color:var(--ink)}#tasksv .pill.on{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
@@ -396,7 +397,7 @@ body.taskv #tasksv{flex:1;min-height:0;display:flex;flex-direction:column;gap:0;
 
 
 
-@media(max-width:640px){body.taskv #tasksv{padding:10px}}
+@media(max-width:640px){body.taskv #tasksv{padding:8px 16px 12px}}
 
 /* Tasks is a shared result/conversation page; Board retains its workflow columns. */
 #taskpagev{display:none}body.taskpagev #taskpagev{display:flex;flex:1;min-height:0;flex-direction:column;overflow:auto;padding:20px 28px 28px;gap:16px}body.taskpagev #board,body.taskpagev .ftr,body.taskpagev #context,body.taskpagev #ctx-open{display:none!important}body.taskpagev .hdr{display:none}body.taskv #board,body.taskv .ftr{display:none!important}
@@ -710,8 +711,8 @@ body.termv #combo,body.homev #combo{display:none!important}
 @media(max-width:640px){body .hdr .combo{flex-basis:calc(50% - 30px)}.hdr .combo{order:2;flex:1 1 calc(50% - 6px);min-width:0}.hdr .combo button{width:100%;max-width:none}}
 }
 
-/* Tasks has its own search box and New task button: the header's are for the Board */
-body.taskv .hdr #bq,body.taskv .hdr #newtop{display:none!important}
+/* Tasks has its own search box and New task button: the header's are for the Board. So is "Showing": this list never read it. */
+body.taskv .hdr #bq,body.taskv .hdr #newtop,body.taskv .hdr #showc{display:none!important}
 /* The run panel's footer keeps clear of the floating terminal button at the window's bottom right. */
 @media(min-width:641px){body:not(.runv) #panel:not(.docked) #pfoot{padding-right:64px}}
 /* Rail icons read as one size and one weight: 16px at stroke 1.8 draws a ~1.2px line, as clear as the Settings page's. The gear

@@ -1,5 +1,25 @@
+import type { KzTerm } from "@lib/core";
 import { getServer, load } from "@lib/server";
 import { getPanel, setPanel } from "./panel-store.ts";
+
+// xterm.js ships as its own script (dist/term.js) and style (term.css), loaded the first time a terminal is shown. It
+// sets window.kzTerm (lib/core/term-handle.ts): mounts a terminal on /pty in `el` and returns the function that unmounts it.
+let lib: Promise<KzTerm> | null = null;
+export const termLoad = () =>
+  (lib ||= new Promise<KzTerm>((ok, no) => {
+    const l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = "/term.css";
+    document.head.append(l);
+    const sc = document.createElement("script");
+    sc.src = "/term.js";
+    sc.onload = () => ok((window as any).kzTerm);
+    sc.onerror = () => {
+      lib = null;
+      no();
+    };
+    document.head.append(sc);
+  }));
 
 // ---- the in-card agent (agents run in the card). The terminal is React (components/panes/terminal-pane.tsx, drawn by
 // pages/board/panel.tsx into #pbody). A terminal is mounted once per session and kept (`terms`), hidden while another body

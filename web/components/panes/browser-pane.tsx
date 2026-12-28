@@ -16,6 +16,7 @@ import {
   start,
   startUrl,
   useLayout,
+  useRunView,
   withScheme,
   type Nav,
 } from "@lib/run";
@@ -87,7 +88,8 @@ export function BrowserPane({ wsk, live = true, shown = true }: { wsk: string; l
       createAnnotator({
         frame: () => frame.current,
         wsKey: wsk,
-        run: () => run.act.currentRun(),
+        // In the Home window the workspace beside it is another one, and so is its run.
+        run: () => (useRunView.getState().wsk === wsk ? run.act.currentRun() : null),
         reload: () => dispatch({ t: "reload" }),
         // The framed page navigated on its own: show its address, do not load it again.
         onLocation: (u) => dispatch({ t: "landed", u }),

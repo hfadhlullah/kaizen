@@ -24,7 +24,7 @@ export const useStore = create<Store>()(() => ({
   tasks: [],
   tasksLoaded: false,
   tasksError: "",
-  filter: "all",
+  filter: "open",
   query: "",
   scope: "",
   taskId: "",

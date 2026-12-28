@@ -20,6 +20,7 @@ const row = "flex w-full items-center gap-1.5 rounded-sm py-1 pr-2 text-left hov
 // What the inline name box is for: a new file or folder inside `dir`, or a new name for the entry `path`.
 type Edit = { kind: "file" | "folder" | "rename"; dir: string; path?: string } | null;
 type Ops = {
+  open: (path: string) => void;
   edit: Edit;
   setEdit: (e: Edit) => void;
   commit: (name: string) => Promise<void>;
@@ -118,7 +119,7 @@ function Dir({
                 className={row}
                 style={pad}
                 aria-expanded={e.dir ? open : undefined}
-                onClick={() => (e.dir ? toggleDir(wsk, w, p) : openFileInEditor(p))}
+                onClick={() => (e.dir ? toggleDir(wsk, w, p) : ops.open(p))}
               >
                 {e.dir ? (
                   <Icon
@@ -191,9 +192,19 @@ function Dir({
 // Project | Worktree switch shows when the workspace is a git worktree; Show hidden adds dotfiles and build folders. New
 // file and New folder (here and on a folder's row), Rename and Delete work on the folder on disk: Delete asks first and
 // removes a file or an empty folder only.
-export function ProjectFiles() {
-  const wsk = useRunView((s) => s.wsk),
-    ws = useRunView((s) => s.ws),
+// `at` and `onOpen`: an Editor pane that shows the tree itself names its own workspace (it may stand in the Home window beside
+// another one) and opens the file in itself.
+export function ProjectFiles({
+  at,
+  onOpen = openFileInEditor,
+}: {
+  at?: { wsk: string; ws: W };
+  onOpen?: (path: string) => void;
+}) {
+  const shownK = useRunView((s) => s.wsk),
+    shownWs = useRunView((s) => s.ws),
+    wsk = at?.wsk ?? shownK,
+    ws = at?.ws ?? shownWs,
     w = useMemo<W | null>(() => (ws ? { dir: ws.dir, ws: ws.ws } : null), [ws?.dir, ws?.ws]),
     list = useEditor((s) => (wsk ? s.lists[wsk] : undefined)) ?? EMPTY_LIST,
     isWt = useIsWorktree(w),
@@ -206,6 +217,7 @@ export function ProjectFiles() {
   const ops: Ops = {
     edit,
     setEdit,
+    open: onOpen,
     add: (kind, dir) => {
       if (dir && !list.open.includes(dir)) toggleDir(wsk, w, dir);
       setEdit({ kind, dir });
@@ -219,7 +231,7 @@ export function ProjectFiles() {
       else {
         const path = joinPath(e.dir, name);
         if ((await doFileOp(wsk, w, root, { op: e.kind === "file" ? "create" : "mkdir", path })) && e.kind === "file")
-          openFileInEditor(path);
+          onOpen(path);
       }
     },
     del: async (path, folder) => {

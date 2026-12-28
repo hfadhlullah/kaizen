@@ -1,7 +1,7 @@
 ---
 description: Where a board terminal mounts, which panes of a workspace stay mounted when you leave it, the cap on them, and when one goes away
 tags: [project, web-board]
-sources: [web/components/panes/terminal-pane.tsx, web/lib/run/term-loader.ts, web/lib/run/kept.ts, web/lib/run/card-terminal.ts, web/lib/core/term-handle.ts]
+sources: [web/components/panes/terminal-pane.tsx, web/lib/run/kept.ts, web/lib/run/card-terminal.ts, web/lib/core/term-handle.ts]
 updated: 2026-12-28
 ---
 # Kept panes
@@ -18,7 +18,7 @@ When you leave a workspace for another page and come back, its terminals, browse
 
 ## Where it lives
 - `web/components/panes/terminal-pane.tsx` — `TerminalPane`: renders a `kz-keep contents` wrapper around one `.term` div React never draws into, and in an effect keyed by the session key calls `mount(el, sessionKey, onEnd, termMic)`; the cleanup unmounts. `onEnd` defaults to the run view's `termEnded`; `focus` puts the cursor in once it is up. Since 2026-12-24 it hands the terminal the page's dictation (`termMic`), because term.js is its own bundle.
-- `web/lib/run/term-loader.ts` — `termLoad()`: loads `/term.css` and `/term.js` the first time a terminal shows; that script sets `window.kzTerm`.
+- `web/lib/run/card-terminal.ts` — `termLoad()`: loads `/term.css` and `/term.js` the first time a terminal shows; that script sets `window.kzTerm`.
 - `web/lib/core/term-handle.ts` — the handle's type: `KzTerm(el, key, onEnd?, mic?)` returns the unmount function, plus `retheme()` and `font(n)` for every mounted terminal; `TermMic` is the dictation contract.
 - `web/lib/run/kept.ts` — the cap, pure, tested in `web/lib/run/kept.test.ts`: `KEEP_WORKSPACES`, `KEEP_TERMINALS`, `touch`, `keepKeys`, `evict`, `liveKeys`, `pruneDead`.
 - `web/lib/run/card-terminal.ts` — the in-card agent terminal of the run panel: `showTerm` sets the panel body to `term` and adds the session to the panel store's `terms`; `termStop`; `pruneTerms`.

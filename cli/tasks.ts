@@ -15,8 +15,10 @@ export type Task = {
   runIds: string[]; activeRun: string | null; currentResult: string | null; acceptedResult: string | null;
   pendingDecision: TaskDecision | null; inputs: TaskInput[]; events: TaskEvent[]; operations: string[];
   files: { name: string; path: string }[]; launch: TaskLaunch | null; safe: boolean; queuePaused: boolean; recoveries?: number; recoveredAt?: number;
-  initialConfirmed: boolean; writePhase: boolean; error?: string; legacyKey?: string; archived?: boolean; alias?: { state: string; id: string };
+  initialConfirmed: boolean; writePhase: boolean; error?: string; legacyKey?: string; inbox?: InboxRef; archived?: boolean; alias?: { state: string; id: string };
 };
+// The inbox line a task was made from: its words and the stamp it was added with, never its place in the file.
+export type InboxRef = { text: string; added?: number };
 export type Mutation = { revision: number; opId: string };
 export class TaskError extends Error { constructor(message: string, public status = 409) { super(message); } }
 export const taskId = (id: unknown): id is string => typeof id === "string" && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id);
@@ -101,11 +103,21 @@ export function mutateTask(state: string, id: string, mutation: Mutation, update
     atomic(fileOf(state, id), task); return task;
   });
 }
-export function adoptTask(state: string, legacyKey: string, input: NewTask): Task {
+export function adoptTask(state: string, legacyKey: string, input: NewTask, inbox?: InboxRef): Task {
   const task = createTask(state, input, `legacy:${legacyKey}`);
   if (task.legacyKey === legacyKey) return task;
-  return mutateTask(state, task.id, { revision: task.revision, opId: `adopt:${legacyKey}` }, (t) => { t.legacyKey = legacyKey; });
+  return mutateTask(state, task.id, { revision: task.revision, opId: `adopt:${legacyKey}` }, (t) => { t.legacyKey = legacyKey; if (inbox) t.inbox = inbox; });
 }
+// Tasks adopted before 1.94.7 carry the stamp in their key (`inbox:<stamp>:<place in the file>`) and the words as their goal.
+export function inboxRef(task: Task): InboxRef | null {
+  if (task.inbox) return task.inbox;
+  const old = /^inbox:(\d+|legacy):\d+$/.exec(task.legacyKey ?? "");
+  return old ? { text: task.goal, added: old[1] === "legacy" ? undefined : Number(old[1]) } : null;
+}
+// Saved, but nothing began: no run, no result, no message waiting. It waits for the person to start it, not for an answer.
+export const notStarted = (t: Task) => t.status === "draft" && !t.runIds.length && !t.activeRun && !t.currentResult && !t.inputs.some((i) => ["queued", "received", "dispatched"].includes(i.state));
+// Done by the person's word, without a run.
+export const markedDone = (t: Task) => t.status === "accepted" && !t.runIds.length && !t.currentResult;
 // Destination is committed before the alias. A crash between those writes is safe:
 // the same task UUID resumes transfer; the source remains readable until aliased.
 export function transferDraft(state: string, id: string, destination: string, project: string): Task {
@@ -198,12 +210,13 @@ export function acceptTask(task: Task, result: string) {
   if (task.status !== "ready" || !task.safe || task.writePhase || task.pendingDecision || task.queuePaused || task.inputs.some((i) => !["applied", "failed"].includes(i.state))) throw new TaskError("Finish the active work and pending decisions before accepting this result");
   task.acceptedResult = result; task.status = "accepted"; addEvent(task, "user", "accept", "Looks good. Result accepted; publishing is separate.");
 }
-export function taskProjection(task: Task): { filter: "needs-you" | "in-progress" | "completed"; label: string; reason: string; action: string; rank: number } {
+export function taskProjection(task: Task): { filter: "needs-you" | "in-progress" | "not-started" | "completed"; label: string; reason: string; action: string; rank: number } {
   if (task.pendingDecision) return { filter: "needs-you", label: task.pendingDecision.kind === "proposal" ? "Approve plan" : "Your answer needed", reason: task.pendingDecision.text, action: task.pendingDecision.kind === "proposal" ? "Review plan" : "Reply", rank: 0 };
   if (["failed", "interrupted"].includes(task.status)) return { filter: "needs-you", label: task.status === "failed" ? "Needs recovery" : "Work interrupted", reason: task.error || "The update stopped before finishing. Saved results and requests remain available.", action: "Review and resume", rank: 1 };
-  if (task.status === "accepted" && task.acceptedResult === task.currentResult) return { filter: "completed", label: "Completed", reason: "You accepted this result. Publishing is separate.", action: "View result", rank: 4 };
+  if (task.status === "accepted" && task.acceptedResult === task.currentResult) return { filter: "completed", label: "Completed", reason: markedDone(task) ? "Marked done" : task.currentResult ? "You accepted this result. Publishing is separate." : "Done", action: "View result", rank: 4 };
   if (task.status === "ready" && !task.inputs.some((i) => ["queued", "received", "dispatched"].includes(i.state))) return { filter: "needs-you", label: "Your feedback needed", reason: "The latest result is ready to review.", action: "Review result", rank: 2 };
   if (!task.project) return { filter: "needs-you", label: "Choose a project", reason: "Your goal is saved. Select or create a named project to continue.", action: "Choose project", rank: 0 };
+  if (notStarted(task)) return { filter: "not-started", label: "Ready to start", reason: "Not started", action: "Start", rank: 3 };
   const queued = task.inputs.filter((i) => i.state === "queued").length;
   return { filter: "in-progress", label: task.status === "stopping" ? "Stopping" : queued ? "Changes queued" : task.status === "draft" ? "Ready to start" : "In progress", reason: task.status === "stopping" ? "Waiting for confirmed cancellation. Queued requests are paused." : queued ? `${queued} request${queued === 1 ? "" : "s"} saved for the next safe pass.` : task.events.filter((e) => e.role !== "user").at(-1)?.text || "Your goal is saved and ready to start.", action: task.status === "draft" ? "Start" : "Open task", rank: 3 };
 }

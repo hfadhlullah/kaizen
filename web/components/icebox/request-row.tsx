@@ -13,14 +13,13 @@ import {
 } from "@lib/icebox";
 import { cn } from "@lib/core";
 import { Checkbox } from "@web/ui";
-import { BoardMenu } from "./board-menu.tsx";
 import { Favicon } from "./favicon.tsx";
 import { KindLabel } from "./kind-label.tsx";
-import { KindMenu } from "./kind-menu.tsx";
 import { ProjectMark } from "@components/shared";
 import { RequestActions } from "./request-actions.tsx";
 import { RequestBadges } from "./request-badges.tsx";
 import { RequestDetail } from "./request-detail.tsx";
+import { BoardMenu, KindMenu } from "./request-choices.tsx";
 
 const chipBtn =
   "-mx-1 -my-0.5 inline-flex max-w-[140px] items-center truncate rounded-xs px-1 py-0.5 hover:bg-muted data-[state=open]:bg-muted";

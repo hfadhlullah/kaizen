@@ -4,6 +4,7 @@
 // layout (kz-runtabs) is only the paths, the shown file and the root; text comes back from disk when the pane shows.
 import { create } from "zustand";
 import { toast } from "@lib/core";
+import { guestOf, patchGuest } from "@lib/tabs";
 import { patch as patchLayout, layoutOf } from "./layout-store.ts";
 import {
   afterSave,
@@ -73,7 +74,7 @@ export function paneOf(wsk: string, id: string): EdPane {
   const k = paneKey(wsk, id),
     have = get().panes[k];
   if (have) return have;
-  const tab = layoutOf(wsk).tabs.find((t) => t.id === id),
+  const tab = layoutOf(wsk).tabs.find((t) => t.id === id) ?? guestOf(wsk, id),
     p = fromSaved(tab);
   set((s) => ({ panes: { ...s.panes, [k]: p } }));
   return p;
@@ -87,7 +88,10 @@ function update(wsk: string, id: string, fn: (p: EdPane) => EdPane) {
   // The tab keeps the paths, the shown file and the root, so a reload opens the same files again.
   const was = JSON.stringify([toSaved(cur), cur.active]),
     now = JSON.stringify([toSaved(next), next.active]);
-  if (was !== now)
+  if (was === now) return;
+  // The pane may stand in the Home window (guests.ts), whose list keeps the same.
+  if (guestOf(wsk, id)) patchGuest(wsk, id, { ...toSaved(next), active: next.active ?? undefined });
+  else
     patchLayout(wsk, (s) => ({
       ...s,
       tabs: s.tabs.map((t) => (t.id === id ? { ...t, ...toSaved(next), active: next.active ?? undefined } : t)),

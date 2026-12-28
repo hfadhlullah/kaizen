@@ -1,5 +1,41 @@
 [
   {
+    "version": "1.94.7",
+    "highlights": [
+      {
+        "title": "A clearer Tasks page",
+        "text": "Tasks now opens on what is still open, in three groups: Needs you, In progress and Not started. The number in the menu counts only what really needs you. Finished something another way? Press Mark done."
+      },
+      {
+        "title": "Icebox grid on the phone",
+        "text": "The Icebox shows its cards in two columns on a phone too, with pictures. Switch between Cards and List at the top. Tasks and Icebox also have a tidier header there."
+      },
+      {
+        "title": "Move tabs where you want them",
+        "text": "Drag a tab between a workspace and Home, both ways, or to the right edge to open it there. Terminals keep running and unsaved text stays."
+      },
+      {
+        "title": "A simpler Search",
+        "text": "Search finds your workspaces and tasks, can be small, medium or large (Settings, Appearance), and puts the cursor back where you were typing when you close it."
+      },
+      {
+        "title": "Read past runs in History",
+        "text": "Click a run in the History tab to read it there as a formatted page."
+      }
+    ],
+    "fixes": [
+      "The side menu keeps spinning while an agent is thinking.",
+      "The + button no longer touches the corner when a workspace has no tabs open.",
+      "Opening an old finished task no longer turns it back into one that needs you.",
+      "Starting a saved task now gives the agent its notes.",
+      "Deleting a task never removes another one with the same words, and archived runs stay out of Tasks.",
+      "The Editor has a + to open another file without closing the current one.",
+      "Links in a terminal open in your default browser.",
+      "Icebox items no longer change when you point at them; their actions are in one ⋯ menu.",
+      "Home's terminals are listed in the side menu, and its + menu matches the workspace one."
+    ]
+  },
+  {
     "version": "1.94.6",
     "highlights": [
       {

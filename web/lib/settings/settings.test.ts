@@ -150,7 +150,7 @@ test("rows sit on their page in the order the page asks for, with the project-on
       .get("appearance")!
       .get("Browser")!
       .map((i) => i.kind),
-  ).toEqual(["theme", "color", "motion"]);
+  ).toEqual(["theme", "color", "motion", "search"]);
   expect(
     g
       .get("notifications")!

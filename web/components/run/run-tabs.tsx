@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { run, useRunView, type RvScreen } from "@lib/run";
+import { run, TAB_DRAG, useRunView, type RvScreen } from "@lib/run";
 import { cn } from "@lib/core";
 import { numbered } from "@lib/shared";
 import { Icon } from "@web/ui";
@@ -35,7 +35,7 @@ function Tab({ sc, on, next, many }: { sc: RvScreen; on: boolean; next?: string;
       title={sc.title}
       onDragStart={(e) => {
         run.act.drag(sc.ids.includes(sc.focus) ? sc.focus : sc.ids[0]!);
-        e.dataTransfer.setData("text/plain", sc.focus);
+        e.dataTransfer.setData(TAB_DRAG, sc.focus);
         e.dataTransfer.effectAllowed = "move";
       }}
       onDragEnd={() => run.act.drag(null)}
@@ -126,7 +126,8 @@ export function RunTabs() {
           label="New tab"
           className={cn(
             "self-center",
-            screens.length && "ml-1",
+            // With no tab before it, clear of the bar's rounded corner, its icon where a tab's would be.
+            screens.length ? "ml-1" : "ml-2",
             plus && "bg-muted shadow-[inset_0_-2px_0_var(--accent)]",
           )}
           onDragOver={(e) => {

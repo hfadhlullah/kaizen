@@ -67,6 +67,8 @@ export function useTaskPage(page: TaskPageData, t: TaskView, afterSend?: () => v
       hint: id,
       href: `?view=run&id=${id}&dir=${encodeURIComponent(t.dir)}`,
     })),
+    ...(t.actions?.done ? [{ id: "done", label: "Mark done", onSelect: () => void runAction("done") }] : []),
+    ...(t.actions?.reopen ? [{ id: "reopen", label: "Open again", onSelect: () => void runAction("reopen") }] : []),
     { id: "archive", label: "Archive", onSelect: () => void finish("archive") },
     ...(close.abandon
       ? [{ id: "abandon", label: "Abandon", danger: true, before: true, onSelect: () => setConfirm("abandon") }]

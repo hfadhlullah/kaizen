@@ -2,6 +2,7 @@
 // and reads the page again, so what shows is what the server kept.
 import { ask, leave, post, host, toast } from "@lib/core";
 import { setColor, setMotion, setTheme } from "@lib/shell";
+import { setSearchSize } from "@lib/search";
 import { getSettings, loadSettings, setSettings } from "./settings-store.ts";
 
 const reload = () => loadSettings();
@@ -601,9 +602,9 @@ const keep = (k: string, v: string) => {
     localStorage.setItem(k, v);
   } catch {}
 };
-export function setBrowserPref(kind: "theme" | "color" | "motion", v: string) {
+export function setBrowserPref(kind: "theme" | "color" | "motion" | "search", v: string) {
   setSettings((s) => ({ prefs: { ...s.prefs, [kind]: v } }));
-  ({ theme: setTheme, color: setColor, motion: setMotion })[kind](v);
+  ({ theme: setTheme, color: setColor, motion: setMotion, search: setSearchSize })[kind](v);
 }
 export function setFont(n: number) {
   host.font.set(n);

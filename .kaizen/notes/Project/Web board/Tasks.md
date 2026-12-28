@@ -12,14 +12,22 @@ Part of [[Web board]].
 The Tasks page lists what you asked for, the things that need you first. Opening a task shows its plan, its result, the changes and the review on one side and the conversation with the agent on the other. One task keeps its goal, conversation, decisions and saved results through every change, and you approve the plan and the result there.
 
 ## Where it lives
-- `web/pages/tasks-page.tsx` — the list: filters (`TASK_FILTERS`: All, Needs you, In progress, Completed), its own search box (the text is the Board's filter text), arrow keys and Enter, and paging through `usePager("tasks")`.
+- `web/pages/tasks-page.tsx` — the list: filters (`TASK_FILTERS`: Open first and by default, Needs you, In progress, Not started, Completed, All; words typed under Open search finished tasks too), a heading per group, its own search box (the text is the Board's filter text), arrow keys and Enter, and paging through `usePager("tasks")`.
 - `web/pages/task-page.tsx` — one task; a phone gets `web/components/task/task-phone.tsx`.
 - `web/components/task` — the pieces: `task-row`, `task-tabs`, `task-panel`, `plan-view`, `result-view`, `changes-view`, `review-view`, `saved-results`, `artifact-view`, `result-checks`, `conversation`, `chat-bubble`, `composer` (the message box, with the dictation `MicButton` since 2026-12-24), `agent-chip`, `agent-mark`, `filter-menu`, `reference-files`, `status-badge`, `typing-dots`.
 - `web/lib/task` — `use-tasks.ts` and `use-task.ts` (fetch, poll and every action, with `revision` and `operationId` on each `/task` call), `use-task-page.ts`, `use-task-run.ts`, `tasks.ts` (pure rules), `task-tabs.ts`, `task-progress.ts`, `conversation.ts`, `task-results.ts`, `zoom.ts`, `use-saved-text.ts`, `use-live-frame.ts`.
 - `cli/tasks.ts` (records, locks, revisions), `cli/task-service.ts` (launches, actions, reconcile), `cli/task-results.ts` (saved results); tests `cli/tasks.test.ts`, `cli/task-results.test.ts`, `cli/web-tasks.test.ts`.
 
 ## Badge and the picked project (2026-12-03-tasks-badge-preview-images)
-The side menu's Tasks badge counts tasks that need you in every project (`needYouCount`), while the list shows the picked project only (`scope`). With a project picked and others holding such tasks, the list's top line says "N more need you in other projects" with **Show all projects** (`host.pickProject("all")`); the count is `elsewhereNeedYou(tasks, scope)` in `web/lib/task/tasks.ts`. "Needs you" includes drafts ready to start and interrupted tasks.
+The side menu's Tasks badge counts tasks that need you in every project (`needYouCount`), while the list shows the picked project only (`scope`). With a project picked and others holding such tasks, the list's top line says "N more need you in other projects" with **Show all projects** (`host.pickProject("all")`); the count is `elsewhereNeedYou(tasks, scope)` in `web/lib/task/tasks.ts`. "Needs you" includes interrupted tasks, not work that was never started: that is its own group, `not-started` (`notStarted()` in `cli/tasks.ts`), outside every count.
+
+## Rows from before Tasks, and inbox lines (2026-12-28)
+- `taskList()` (`cli/task-service.ts`) lists runs and open inbox lines no task holds. It asks the Board's own rules: `requestIndex()` (`cli/state.ts`, shared with `boardCards`) for titles and for lines that already became a run (`retired`), and `readArchive`. An abandoned run is over whatever its `awaiting` says (`attention.abandoned`: no green tick, `aband` dot).
+- A click on such a run opens the run, never `adopt`: adopting reopened finished work. `adopt` leaves a finished run accepted; `reconcile` heals ones left interrupted.
+- An inbox line is known by its words and its `added` stamp (`task.inbox`, `inboxRef()`), plus a count for exact twins; never by its place in the file. Older keys (`inbox:<stamp>:<place>`) match the same way. A task not started whose line is gone, closed or became a run is not listed.
+- Delete, Archive and Mark done change only that line (`setLine`); a task typed in Tasks has no line and touches none. Start reads the line again, so the run gets its notes.
+- `done` / `reopen` ops: finished without a run (`markedDone()`), the row's Mark done button with Undo, and the task page's menu.
+- `splitTitle()` shows "(roadmap #4 · after #1)" in grey under the title; `repeatedTitles()` names the run where rows share a title.
 
 ## React pages (2026-11-14)
 
@@ -27,7 +35,7 @@ The Tasks list and the task page are React pages. The Board App (`web/pages/boar
 
 ## Task page redesign (2026-11-18)
 
-- The right panel is `TaskPanel` (`web/components/task/task-panel.tsx`) in the shared `PanelFrame` (`web/components/shared/panel-frame.tsx`: header, body, foot and an icon strip down the right edge; `PanelStrip`, `PanelProgress`, `PanelPicker`), the layout of the run workspace's panel, built from the kit's tokens not the board's old `#panel` CSS, with the run panel's measured metrics (width `--rpanel-w` 340px, a 44px strip, paddings 6/12/8 header, 8/12/12 body, 8/12 foot, the canvas colour, no border). Header: the task as a picker of the project's tasks (`useServer` tasks), its project, a thin progress bar (`taskProgress` in `web/lib/task/task-progress.ts`: stage word, fixed steps, tone) and the agent row. The strip (Conversation, The request, Files) folds the panel to itself; the foot holds the message box and quiet Archive and Abandon (the ⋯ menu's handlers). The run workspace's panel is not changed and could adopt the frame.
+- The right panel is `TaskPanel` (`web/components/task/task-panel.tsx`) in the shared `PanelFrame` (`web/components/shared/panel-frame.tsx`: header, body, foot and an icon strip down the right edge; `PanelStrip`, `PanelProgress`, `PanelPicker`), the layout of the run workspace's panel, built from the kit's tokens not the board's old `#panel` CSS. Header: the task as a picker of the project's tasks (`useServer` tasks), its project, a thin progress bar (`taskProgress` in `web/lib/task/task-progress.ts`: stage word, fixed steps, tone) and the agent row. The strip (Conversation, The request, Files) folds the panel to itself; the foot holds the message box and quiet Archive and Abandon (the ⋯ menu's handlers).
 
 - The page (`web/pages/task-page.tsx`) is a title and four tabs on the left and the conversation on the right; a phone gets `web/components/task/task-phone.tsx` instead (`usePhone()` from `web/lib/core/use-phone.ts` picks). Both draw `useTaskPage` (`web/lib/task/use-task-page.ts`): the selected result, what the server allows (`t.actions?.stop`, `resume`), the ⋯ menu, the one send.
 - Title: `taskTitle()` (`web/lib/task/tasks.ts`) is the person's words without `# Request`, `# Inbox` and `<!-- added -->`; the page, the browser tab, the Tasks row and the side menu use it. `cleanRequest()` does the same to the first user message.
@@ -53,14 +61,13 @@ Result images sit in `.tp-zoom` (`web/components/task/artifact-view.tsx`), wired
 
 ## What it does
 
-The shared Tasks surface is now an attention-first list (All, Needs you, In progress,
-Completed) and a stable task page at ?view=task&task=<uuid>&dir=<state>. Goals and
+The shared Tasks surface is an attention-first list and a stable task page at ?view=task&task=<uuid>&dir=<state>. Goals and
 optional files are saved before resolving a named project. The page keeps conversation,
 versioned decisions, queued receipts, latest/earlier results and acceptance together;
 Technical details opens existing run workspaces. Board keeps its columns.
 cli/tasks.ts owns schema-1 records in .kaizen/tasks/<uuid>/task.json, cross-process
-mutation locks, revision CAS and operation-id replay. Legacy inbox/run rows are adopted
-on opening using stamp/index or run id, never title matching. An adopted run waiting on Explore (`awaiting: explore` with `00-explore.md`) becomes a `question` decision carrying the brief (Continue to Plan / Explore further), not `interrupted`. Draft transfer commits
+mutation locks, revision CAS and operation-id replay. Inbox rows are adopted
+on opening by words and stamp. An adopted run waiting on Explore (`awaiting: explore` with `00-explore.md`) becomes a `question` decision carrying the brief (Continue to Plan / Explore further), not `interrupted`. Draft transfer commits
 the destination before an alias; original files stay readable. cli/task-service.ts
 coordinates launches only after persisting intent, task policy, run identity and
 receipts. No busy timeout dispatches work. A structured acknowledgement plus no active
@@ -70,8 +77,8 @@ undoing edits. Finished runs stay finished; later changes create linked internal
 
 Initial production requires confirmation of the current proposal/run/iteration/result
 under full/lite and auto, without changing account/tool permissions or global config.
-Users see it as the plan; stored data keeps `proposal`. Every decision can be given in
-three places, and each one settles the other two:
+Users see it as the plan; stored data keeps `proposal`. A decision given in one place
+settles the others:
 - Plan: task page "Approve plan", run panel Approve (`/decide` on `approvals.plan` routes to
   the task's `confirm` op; plan question answers follow as one message; a revise is a
   `message`), or a yes typed to the agent, which sends task event `approved`.
@@ -104,6 +111,4 @@ the previous version. Retention has no automatic expiry and a 2GB publication ca
 ## Explore integration (2026-11-08)
 The Run form offers Explore first and preserves a user change as a per-run launch override; an untouched default leaves routine-fix routing to intake. See [[Web board/Cards]].
 The composer stays mounted through polling; draft text and retry operation ids survive
-navigation. Phone Tasks is enabled and Runs links to it. The task projection supplies
-shared attention reasons/counts and keeps git housekeeping separate. Home chat remains
-its own configured Codex conversation and is not used as a task fallback.
+navigation.

@@ -24,12 +24,18 @@ export const selectPage = (order: IceItem[], all: boolean) =>
 // A row opens on its title or anywhere not a control; open shows what was gathered and the promote form.
 export function toggleOpen(it: IceItem) {
   const k = iceKey(it);
-  setIce((s) => ({ cur: k, open: s.open === k ? null : k, armed: null, view: "sort" }));
+  // One opened from its card goes back to the cards when it is closed.
+  setIce((s) => {
+    const shut = s.open === k;
+    return { cur: k, open: shut ? null : k, armed: null, view: shut && k === fromCard ? "cards" : "sort" };
+  });
+  fromCard = "";
   focusTitle(k);
 }
 // A card opens in the Sort list (for this visit; the saved view stays), where notes, reply and promote are.
+let fromCard = "";
 export function openCard(it: IceItem) {
-  const k = iceKey(it);
+  const k = (fromCard = iceKey(it));
   setIce({ cur: k, open: k, armed: null, view: "sort" });
   focusTitle(k);
 }

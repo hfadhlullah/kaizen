@@ -188,11 +188,13 @@ opens it in a tab of your default browser. Set **Open kaizen in** to `app` in
 
 The left menu has Home, Icebox (with the number of new items), Tasks (with the icons of your first sources), then **Projects**, whose header holds a Board icon left of the filter (click to open the board, click again to go back): every open task and run grouped by project, each with a small state icon (ring for a task, an arc while planning or building, an orbiting dot in review, a ripple while it waits on you, a check when done, a pause when stalled; still when motion is reduced) and a line saying its stage and age. Done and abandoned runs stay listed for a day. Point at the word Projects and it becomes a search field for project names (Escape clears it). The filter button steps through one project at a time and back to all; + adds a task; a row opens that card's workspace. With a Projects folder set (Settings → General → Folders), its folders that kaizen has not been used in are listed too, dimmed, below your projects; clicking one sets it up and opens it. Settings, Report an issue and Keyboard shortcuts sit at the bottom. On a phone these become bottom tabs (Runs, Search, Home, Chat, Terminal; Settings and the Icebox are Search results).
 
-**Tasks** is a table of every task and run across your projects: Open, Running or Done, a search over titles and projects, a project picker, and a chip per source the tasks actually came from (a task is matched to the Icebox item it was promoted from; one you typed is "Manual"). Start on a task opens the same run form its card has; Open on a run opens its workspace.
+**Tasks** lists what is still open across your projects, under three headings: *Needs you*, *In progress* and *Not started*. The filter button shows one group, the finished tasks or everything; words typed in the search box look through finished tasks too. The number beside Tasks in the menu counts only what needs you. Opening a task you saved shows its page, where **Start planning** starts it with its notes; opening a run from before Tasks shows the run. **Mark done** closes a task you finished some other way, with an Undo. Runs you archived on the Board are not listed.
 
 **Resources** is the memory button in the footer, left of the terminal count. It shows system memory with a recent graph and a split between kaizen, other apps and free, then kaizen's storage with a split by project; the arrow beside Storage opens the list (Rescan measures again). Every live terminal is listed by workspace with Open and Kill. Kill ends the terminal at once, after you confirm in its row.
 
-**The Home window** (Ctrl+Alt+A, or the round button at the bottom right) holds agents and shells that belong to no project. Split right and split down put another terminal beside or below the one in focus. The dock button, or dragging the window to the right edge, places it beside the page instead of over it; drag its left edge to change the width. An outline shows where it will land. Drag it by its bar to take it out again.
+**The Home window** (Ctrl+Alt+A, or the round button at the bottom right) holds agents and shells that belong to no project. Split right and split down put another terminal beside or below the one in focus. The dock button, or dragging the window to the right edge, places it beside the page instead of over it; drag its left edge to change the width. An outline shows where it will land. Drag it by its bar to take it out again. Its + starts an agent or a shell, a Browser, or an Editor on the open workspace's files (Preview and History are about a workspace's runs, so they stay there). What is open in Home is listed under Home in the side menu.
+
+**Moving tabs.** Drag a workspace tab onto the Home window, or to the right edge of the page to open it on the right; when nothing is docked there yet, Home docks with that tab first and its own tabs after it. Drag a Home tab onto the workspace's tabs, its + or a pane to move it there. A terminal or an agent keeps running, an Editor keeps its open files and unsaved text, and a Browser loads its page again. An Editor or a note goes back only to its own workspace, and an agent working on a run stays with it.
 
 **Images and copied text over SSH.** In a terminal where you ran `ssh host`, an image pasted with Ctrl+V or Ctrl+Shift+V (Cmd+V on a Mac), or dropped, is copied to that host (`~/.kaizen/term-images/`) and its path there is typed, so an agent on the host can read it. This needs a login that does not ask for a password. Text that a program on the host copies reaches your computer's clipboard.
 
@@ -323,6 +325,8 @@ your computer.
 
 ### The Icebox on a phone
 
+**Cards** and **List** at the top switch between a two-column grid of pictures and links, and rows you can swipe. Tap a card to open it; closing it goes back to the grid.
+
 On a phone, open the Icebox from **Search** (type "icebox", or "capture"). It opens on the
 box to type in (or tap the mic), then the list, newest first. Each row shows its kind,
 two lines, its board and age, and a small square when it has a link (the site's letter)
@@ -400,7 +404,8 @@ beside the count narrows by category and by source; in *All projects* the board'
 item newest first as a card: its kind (*unsorted* when a rule chose it), its words, its
 board, tags, source and age. A link leads with its title and summary, coloured from the
 site's name; pictures stay behind *N pictures · show*, since loading them tells their
-site. Hovering a card shows **→ Task**, **Snooze**, **Kind**, **Board** and dismiss.
+site. The **⋯** on a card holds everything you can do with it: make it a task, snooze, kind,
+collection and dismiss.
 Clicking a card's words opens it in the Sort list, expanded. **Sort** is the fast list,
 newest first, with each row's kind and board (click either to change it): open a row to
 see its notes and promote it under a title of your own; **Promote** makes it a task in
@@ -529,7 +534,7 @@ Press **+** (or a split button) and pick **Editor** to open a code editor as its
 - A few seconds after you save and stop typing, a small popup offers **Tell agent**: it types "I edited these files" into the agent's terminal. Nothing is ever sent without that click.
 - Unsaved text stays when you switch tabs or split. Closing an unsaved file asks first.
 
-**Find a file.** Search (Ctrl/Cmd+K) lists files of the open workspace under **Files** as you type two letters or more (names and paths, ignored files left out); choosing one opens it in an Editor pane.
+**Find a file.** In an Editor pane, **Ctrl/Cmd+P** finds a file of the workspace by name, and the **+** after the open files shows the folder to open one more; the files you have stay open.
 
 **Language servers.** If a language server for the file's language is already installed on your computer, the Editor uses it: errors are underlined (hover for the message), completion and hover docs come from the server, **F12** goes to the definition (opening the other file in the Editor), **F2** renames a symbol, **Shift+Alt+F** or **Format file** in the **…** menu formats the file, **Shift+F12** lists references. A small label beside Save appears only when something needs you (it is hidden while the server is ready); with none installed it says so and shows the command (click it to copy). Kaizen installs nothing by itself, but the **Install** button beside that label runs the command listed here after you confirm it (it shows the exact command; the label turns to ready when it finishes, and shows the error if `npm` is missing or the install fails). TypeScript and JavaScript use `typescript-language-server` (`npm i -g typescript-language-server typescript@5`), Python `pyright-langserver` or `pylsp`, CSS, HTML and JSON `vscode-langservers-extracted`, YAML `yaml-language-server`, Rust `rust-analyzer`, Go `gopls`. The server runs only while a file of its language is open in that pane; click "stopped · restart" to start it again. Language servers are programs on your computer and can run a project's own code (rust-analyzer runs build scripts, for example), so open projects you trust.
 
@@ -813,7 +818,7 @@ Google Drive and similar.
 
 **Terminals and agents come back.** Close kaizen, or turn the computer off, with terminals and agents open, and they are there again the next time you open it, in the same tabs, however long it was closed. An agent continues its own conversation. A terminal shows its last screen and a new prompt; on Linux it is in the folder you left it in, elsewhere in the folder it started in. A command that was running in a terminal does not start again. One you closed yourself stays closed.
 
-**Past runs.** The button at the top right of a workspace shows or hides the run panel. With no run in progress it opens the last finished one, read-only; the name at the top of the panel lists the others. + → History lists them too, with the finished runs of the project's other workspaces under them.
+**Past runs.** The button at the top right of a workspace shows or hides the run panel. With no run in progress it opens the last finished one, read-only; the name at the top of the panel lists the others. + → History lists them too, with the finished runs of the project's other workspaces under them; click one to read it there: what you asked, the plan, what was done, the result and the review.
 
 **Closing Home.** × on the Home window ends its terminals, after asking; minimize hides the window and leaves them running. A phone works the same. *Dock to the right* puts the window beside the page on a computer, or on a phone turned on its side.
 
@@ -823,7 +828,7 @@ Google Drive and similar.
 
 Ctrl+= makes the text of every terminal bigger, Ctrl+- smaller, and Ctrl+0 puts it back to 12px; Settings → Terminal → Terminal font size does the same. The size is kept per browser.
 
-Ctrl+Shift+Space opens Search anywhere in kaizen, also from a terminal.
+Ctrl+Shift+Space opens Search anywhere in kaizen, also from a terminal. It finds workspaces, named as in the side menu, and tasks; with nothing typed it offers *Needs you*, *Workspaces* and *Tasks* to look through. Closing it puts the cursor back where you were typing. Settings → Appearance → *Search size* makes it small, medium or large.
 
 **Dictation.** Settings → Keyboard & Dictation picks the microphone for this browser. Ctrl+Alt+D starts and stops dictation into the terminal or text field you're in, while kaizen has focus.
 

@@ -2,7 +2,8 @@
 // is allowed, what a task's route and status line are. The pages and the tests share these.
 import type { TaskResult } from "./task-results.ts";
 
-export type TaskAttention = { category: "needs-you" | "in-progress" | "completed"; reason: string; action: string };
+export type TaskCategory = "needs-you" | "in-progress" | "not-started" | "completed";
+export type TaskAttention = { category: TaskCategory; reason: string; action: string; abandoned?: boolean };
 export type TaskDecision = {
   id: string;
   kind: "question" | "proposal" | "project" | string;
@@ -39,7 +40,7 @@ export type TaskView = {
   acceptedResultId?: string | null;
   currentResultId?: string | null;
   files?: { name: string; url?: string }[];
-  legacy?: { kind: string; id?: string; text?: string; state?: string };
+  legacy?: { kind: string; id?: string; text?: string; added?: number; n?: number };
   error?: string;
   projectName?: string;
   queuePaused?: boolean;
@@ -57,6 +58,8 @@ export type TaskView = {
     archive: boolean;
     delete: boolean;
     start: boolean;
+    done?: boolean;
+    reopen?: boolean;
   };
 };
 export type TaskPageData = {
@@ -66,22 +69,30 @@ export type TaskPageData = {
   defaults?: { agent?: string; workflow?: string; permissions?: string };
 };
 
+// The first is where the page starts: hundreds of finished tasks would bury the few still open.
 export const TASK_FILTERS = [
-  ["all", "All"],
+  ["open", "Open"],
   ["needs-you", "Needs you"],
   ["in-progress", "In progress"],
+  ["not-started", "Not started"],
   ["completed", "Completed"],
+  ["all", "All"],
 ] as const;
+export const inFilter = (t: TaskView, filter: string) =>
+  filter === "all" || (filter === "open" ? t.attention.category !== "completed" : t.attention.category === filter);
+export const categoryName = (c: TaskCategory) => TASK_FILTERS.find(([id]) => id === c)?.[1] ?? "";
 export function filteredTasks(tasks: TaskView[], filter = "all", query = "", dir = "") {
   const q = query.trim().toLocaleLowerCase();
-  const rank = { "needs-you": 0, "in-progress": 1, completed: 2 };
+  const rank = { "needs-you": 0, "in-progress": 1, "not-started": 2, completed: 3 };
+  // Words typed under Open look through finished tasks too, listed after the open ones.
+  if (q && filter === "open") filter = "all";
   return tasks
     .filter(
       (t) =>
         (!dir || t.dir === dir) &&
-        (filter === "all" || t.attention.category === filter) &&
+        inFilter(t, filter) &&
         (!q ||
-          [t.title, t.goal, t.projectName, t.attention.reason, t.attention.action]
+          [t.title, t.goal, t.projectName, t.attention.reason, t.attention.action, ...runIdsOf(t)]
             .filter(Boolean)
             .join(" ")
             .toLocaleLowerCase()
@@ -165,6 +176,18 @@ export function cleanTitle(raw = "") {
   return line ? line[0].toUpperCase() + line.slice(1, 160) : "";
 }
 export const taskTitle = (t: { title: string; goal?: string }) => cleanTitle(t.title) || cleanTitle(t.goal) || t.title;
+// A roadmap's own bookkeeping at the end of a title, "(roadmap #4 · after #1)", apart from the words: the row shows it in grey.
+export function splitTitle(title: string): { title: string; note: string } {
+  const m = /^(.+?)\s*\(((?:roadmap #|after |blocked)[^()]*)\)?$/i.exec(title);
+  return m ? { title: m[1], note: m[2][0].toUpperCase() + m[2].slice(1) } : { title, note: "" };
+}
+const sameName = (t: TaskView) => t.dir + "\0" + taskTitle(t).toLowerCase();
+// Several runs of one project can start from the same words: those rows name their run, so they can be told apart.
+export function repeatedTitles(tasks: TaskView[]): (t: TaskView) => string {
+  const n = new Map<string, number>();
+  for (const t of tasks) n.set(sameName(t), (n.get(sameName(t)) ?? 0) + 1);
+  return (t) => ((n.get(sameName(t)) ?? 0) > 1 ? (runIdsOf(t).at(-1) ?? "") : "");
+}
 // How a tool is named on screen: its own name, else the word the run recorded.
 export const AGENT_NAMES: Record<string, string> = {
   claude: "Claude",

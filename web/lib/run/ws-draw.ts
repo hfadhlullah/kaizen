@@ -75,6 +75,8 @@ export function draw() {
     hist = historyOf(getServer().state.cards, ctx.dir, ctx.ws, wsOfCard),
     past = (c) => ({
       k: key(c),
+      id: c.id,
+      dir: c.state,
       title: titleOf(c),
       state: stateOf(c),
       line: `${c.status} · ${age(c.moved ?? now, now)} ago`,

@@ -12,6 +12,7 @@ Part of [[Web board]].
 How a terminal in the board looks and behaves on a computer: its colours follow the board's light or dark look, the text size is yours to change, and resizing a window does not make the agent redraw over and over. You can copy text, search the output, and paste or drop a picture, which reaches the agent as a file. When the terminal is logged in to another computer, the picture is copied there first.
 
 ## What it does
+- Links open with `openLink` (`term.ts`): a new browser tab, or in the desktop app the default browser. Labelled links (OSC 8) use `linkHandler`; xterm's own asks with a box, then opens an empty window, which the desktop app refuses. Pointing at one shows its real address.
 - `web/term/term.ts` sets up xterm.js with WebGL drawing, Unicode 11 widths, clickable links and a search strip, and handles keys, paste, drop and resize.
 - A pasted or dropped image is uploaded, saved on the board's computer (or copied to the ssh host) and its path typed into the terminal, which is how Claude Code and Codex take an image.
 - The terminal answers a program's "dark or light?" and colour queries itself, since xterm.js answers neither.

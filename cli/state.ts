@@ -1295,7 +1295,8 @@ export function requestTitle(text: string) {
     .map((l) => l.replace(/^>\s*/, "").trim())
     .filter((l) => l && !l.startsWith("#"))
     .slice(0, 6)
-    .find((l) => l && !l.endsWith(":") && !/^---/.test(l)) ?? "";
+    // Not a label, a rule, or a whole line in brackets (a note about the request, not the request).
+    .find((l) => l && !l.endsWith(":") && !/^---/.test(l) && !/^\([^()]*\)$/.test(l)) ?? "";
   // A follow-up opened from an approval question starts with the question; the work is
   // its roadmap line, else the answer.
   if (/^Question asked at\b/i.test(line)) {
@@ -1328,8 +1329,9 @@ const accepted = (st: string, id: string): { accept?: "needs" | "auto" } => {
   if (!hit || hit.at !== at) gates.set(base, (hit = { at, g: gateOf(st, id) }));
   return hit.g === "needs" || hit.g === "auto" ? { accept: hit.g } : {};
 };
-export function boardCards(states: string[], now: number): Card[] {
-  const next: Card[] = [];
+// What the runs' own requests say, read once: each request's text, and whether an inbox line already became a run
+// (`retired`). The Board and the Tasks page both ask it, so neither lists work the other knows is under way.
+export function requestIndex(states: string[]) {
   // One read per request file; both the retirement check and the card title come
   // from the same text.
   // ponytail: still every run's 00-request.md on every refresh; cache by mtime if a
@@ -1360,25 +1362,34 @@ export function boardCards(states: string[], now: number): Card[] {
   // owned by a run (session id in its state.json, see ownerOf), retires it all the same.
   const indexes = new Map<string, RunIndex>(), indexOf = (st: string) => indexes.get(st) ?? indexes.set(st, runIndex(st)).get(st)!;
   const launchedInto = (st: string, t: string) => readSessions(st).some((s) => !s.run && normalise(s.text.replace(/^(lite|full|auto|plan)\s+/i, "")) === t.replace(/^(lite|full|auto|plan)\s+/i, "") && ownerOf(st, s, indexOf(st)) !== null);
+  const retired = (st: string, it: InboxLine): boolean => {
+    // Retired once any run's request contains this text -- whoever started it.
+    // Checking `started` items only would leave every task acted on outside the
+    // board sitting in IDEA forever, and typing `/kaizen ...` in a terminal is
+    // the common way a run begins.
+    // A task that was launched only has to appear somewhere in a request. One
+    // that was not must be what a request line says (after any `/kaizen lite`
+    // prefix): a short task like "test" is a substring of half the requests
+    // ever written, and would vanish the moment it was added.
+    const t = normalise(it.text);
+    // A run written before the task existed is not this task's run: an old request
+    // titled "fix this bugs" must not swallow a new task with the same words.
+    // ponytail: 2s slack for coarse filesystem clocks.
+    const after = (r: { at: number }) => !it.added || r.at >= it.added - 2000;
+    return it.status === "started" ? requests.some((r) => after(r) && r.text.includes(t)) || launchedInto(st, t) : lines.some((l) => after(l) && (l.text === t || l.text.endsWith(" " + t)));
+  };
+  return { body, retired, indexOf };
+}
+
+export function boardCards(states: string[], now: number): Card[] {
+  const next: Card[] = [];
+  const { body, retired, indexOf } = requestIndex(states);
   for (const st of states) {
     const where = label(st);
     const archive = readArchive(st);
     for (const [inboxIndex, it] of readInbox(st).entries()) {
       if (it.status !== "open" && it.status !== "started" && it.status !== "archived") continue;
-      // Retired once any run's request contains this text -- whoever started it.
-      // Checking `started` items only would leave every task acted on outside the
-      // board sitting in IDEA forever, and typing `/kaizen ...` in a terminal is
-      // the common way a run begins.
-      // A task that was launched only has to appear somewhere in a request. One
-      // that was not must be what a request line says (after any `/kaizen lite`
-      // prefix): a short task like "test" is a substring of half the requests
-      // ever written, and would vanish the moment it was added.
-      const t = normalise(it.text);
-      // A run written before the task existed is not this task's run: an old request
-      // titled "fix this bugs" must not swallow a new task with the same words.
-      // ponytail: 2s slack for coarse filesystem clocks.
-      const after = (r: { at: number }) => !it.added || r.at >= it.added - 2000;
-      if (it.status === "started" ? requests.some((r) => after(r) && r.text.includes(t)) || launchedInto(st, t) : lines.some((l) => after(l) && (l.text === t || l.text.endsWith(" " + t)))) continue;
+      if (retired(st, it)) continue;
       next.push(it.status === "started"
         ? { kind: "idea", status: "starting", text: it.text, state: st, where, column: 1, awaiting: null, dim: true, archived: false, notes: it.notes, parent: parentOf(it.notes), inboxIndex }
         : { kind: "idea", status: "idea", text: it.text, state: st, where, column: 0, awaiting: null, dim: false, archived: it.status === "archived", notes: it.notes, parent: parentOf(it.notes), added: it.added, inboxIndex });

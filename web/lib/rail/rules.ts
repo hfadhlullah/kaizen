@@ -209,7 +209,9 @@ export const taskDot = (t: RailTask) =>
   t.attention.category === "needs-you"
     ? "wait"
     : t.attention.category === "completed"
-      ? "done"
+      ? t.attention.abandoned
+        ? "aband"
+        : "done"
       : ["interrupted", "failed"].includes(t.status ?? "")
         ? "stalled"
         : t.status === "draft"

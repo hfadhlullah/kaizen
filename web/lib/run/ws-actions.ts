@@ -10,6 +10,7 @@ import { devUrl, leaves, localPort } from "./ws-tabs.ts";
 import { tabs, draw } from "./ws-draw.ts";
 import type { Tab } from "./ws-derive.ts";
 import { dirtyPaths, nextEditorId, type Root } from "@lib/editor";
+import { guests } from "@lib/tabs";
 import { forgetPane, listOf, loadDir, noteUsed, openIn, paneOf, useEditor } from "./editor-store.ts";
 import { addShell, cx, edit, getWs, saved, screens, setElsewhere, setWs } from "./ws-store.ts";
 import {
@@ -18,6 +19,7 @@ import {
   focusItem,
   focusPane,
   keepUrl,
+  layoutOf,
   moveInLayout,
   nearestPane,
   patch,
@@ -315,9 +317,12 @@ export function openNew(n: string, mode: string, yolo?: boolean) {
   else if (n === "editor") addNewEditor();
   else openPreview();
 }
+// A free name for a new Editor of a workspace; one that stands in the Home window has taken its name too.
+export const newEditorId = (k: string) =>
+  nextEditorId([...layoutOf(k).tabs, ...guests().filter((g) => g.wsk === k)].map((t) => t.id));
 // A new Editor pane (a second one gets its own id), optionally on the worktree root.
 function addNewEditor(root?: Root): string {
-  const id = nextEditorId(saved().tabs.map((t) => t.id));
+  const id = newEditorId(cx().k);
   addTab({ id, kind: "editor", title: "Editor", ...(root ? { root } : {}) });
   return id;
 }

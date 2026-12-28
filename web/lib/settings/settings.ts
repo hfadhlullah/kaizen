@@ -8,7 +8,12 @@ export const SETTINGS_NAV: [string, SettingsPage[]][] = [
     "App",
     [
       { id: "general", title: "General", desc: "About kaizen, storage, folders and how the app opens.", ico: "gear" },
-      { id: "appearance", title: "Appearance", desc: "Theme, color and motion in this browser.", ico: "sun" },
+      {
+        id: "appearance",
+        title: "Appearance",
+        desc: "Theme, color, motion and the size of Search in this browser.",
+        ico: "sun",
+      },
       { id: "notifications", title: "Notifications", desc: "Notices and sounds in this browser.", ico: "inbox" },
       {
         id: "keyboard",
@@ -312,6 +317,7 @@ export function genericSections(d: Data, env: Env): Map<string, Map<string, Item
   put("appearance", "Browser", item("th", "theme", "theme light dark system browser"));
   put("appearance", "Browser", item("co", "color", "color colour palette monochrome blue theme browser"));
   put("appearance", "Browser", item("mo", "motion", "motion animation reduce reduced browser"));
+  put("appearance", "Browser", item("sz", "search", "search size small medium large bigger palette browser"));
   put("terminal", "Browser", item("tf", "font", "terminal font size text zoom browser"));
   put("notifications", "Browser", item("nt", "notify", "notifications " + env.notifyHelp + " browser"));
   put("notifications", "Browser", item("hp", "haptic", "haptic feedback vibrate vibration touch tap phone browser"));

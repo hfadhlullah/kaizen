@@ -10,10 +10,13 @@ import {
   closeActions,
   elsewhereNeedYou,
   filteredTasks,
+  repeatedTitles,
+  splitTitle,
   taskHref,
   type TaskView,
 } from "@lib/task/tasks.ts";
-import { taskForCard } from "@lib/rail";
+import { taskDot, taskForCard } from "@lib/rail";
+import { TaskRow } from "./task-row.tsx";
 import { waitingCount } from "@lib/server";
 
 // The Tasks pages' rules and viewers, rendered the way the board renders them (react-dom/server), with lifecycle fixtures.
@@ -25,7 +28,7 @@ const artifactView = (artifact: TaskArtifact, selected = true) =>
 const checksView = (r?: TaskResult) => html(createElement(ResultChecks, { result: r }));
 const task = (
   id: string,
-  category: "needs-you" | "in-progress" | "completed",
+  category: "needs-you" | "in-progress" | "not-started" | "completed",
   more: Partial<TaskView> = {},
 ): TaskView => ({
   id,
@@ -73,6 +76,11 @@ test("attention ordering, filtering and search use the same reason as task page"
     task("need-new", "needs-you", { updatedAt: 3000 }),
   ];
   expect(filteredTasks(tasks).map((t) => t.id)).toEqual(["need-new", "need", "work", "done"]);
+  tasks.push(task("later", "not-started", { updatedAt: 9000 }));
+  expect(filteredTasks(tasks, "all").map((t) => t.id)).toEqual(["need-new", "need", "work", "later", "done"]);
+  expect(filteredTasks(tasks, "open").map((t) => t.id)).toEqual(["need-new", "need", "work", "later"]);
+  // Words typed under Open find finished tasks too, last.
+  expect(filteredTasks(tasks, "open", "accepted").map((t) => t.id)).toEqual(["done"]);
   expect(filteredTasks(tasks, "completed").map((t) => t.id)).toEqual(["done"]);
   expect(filteredTasks(tasks, "all", "inspect the current result").map((t) => t.id)).toEqual(["need-new", "need"]);
   expect(filteredTasks(tasks, "all", "", "/another/.kaizen")).toEqual([]);
@@ -559,4 +567,25 @@ test("the Tasks list counts what the badge holds in other projects", () => {
   expect(elsewhereNeedYou(all, "/b")).toBe(2);
   expect(elsewhereNeedYou(all, "/d")).toBe(3);
   expect(elsewhereNeedYou(all, "")).toBe(0); // all projects: the list shows them already
+});
+
+test("a row keeps roadmap notes apart from the title, names repeated runs, and never ticks abandoned work", () => {
+  expect(splitTitle("Loop (roadmap #3 · after #1, #2)")).toEqual({ title: "Loop", note: "Roadmap #3 · after #1, #2" });
+  expect(splitTitle("Keys as an input (after Loop)")).toEqual({ title: "Keys as an input", note: "After Loop" });
+  expect(splitTitle("Fix the menu (again)")).toEqual({ title: "Fix the menu (again)", note: "" });
+  const a = task("a", "completed", { title: "Same", runs: ["2026-01-01-a"] }),
+    b = task("b", "completed", { title: "same", runs: ["2026-01-02-b"] }),
+    c = task("c", "completed", { title: "Other", runs: ["2026-01-03-c"] }),
+    run = repeatedTitles([a, b, c]);
+  expect([run(a), run(b), run(c)]).toEqual(["2026-01-01-a", "2026-01-02-b", ""]);
+  const row = (t: any, extra = {}) => html(createElement(TaskRow, { task: t, ...extra }));
+  expect(row(c)).toContain("bg-success");
+  const quit = task("q", "completed", {
+    attention: { category: "completed", reason: "Abandoned", action: "Open", abandoned: true },
+  });
+  expect(row(quit)).not.toContain("bg-success");
+  expect(taskProgress(quit).word).toBe("Abandoned");
+  expect(taskDot(quit as any)).toBe("aband");
+  expect(row(c)).not.toContain("Mark done");
+  expect(row(task("n", "not-started"), { onDone: () => {} })).toContain("Mark done");
 });

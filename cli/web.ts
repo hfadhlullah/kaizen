@@ -513,7 +513,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
   const HOME_WS = join(home, ".kaizen", "home");
   // How to start each of those again, kept off the page's copy: saveLive writes it for the next board. cmd has no first
   // message and no conversation in it; cwd is where the shell last was; a sign-in has no conversation to look for.
-  type Again = { cmd: string[]; at: number; cwd: string; sid?: string; account?: string; signIn?: boolean };
+  type Again = { cmd: string[]; at: number; cwd: string; sid?: string; account?: string; signIn?: boolean; base?: string };
   const again = new Map<string, Again>();
   // A terminal shows where its live run builds, not where it launched: tabs follow `run`, the rail `ws`.
   const shown = <S extends { key: string; dir: string; run: string; ws?: string }>(x: S): S => {
@@ -1452,6 +1452,29 @@ export async function web(repoDir: string, opts: Opts = {}) {
         again.set(key, { cmd, at: Date.now(), cwd: targetDir, ...kept });
         changed();
         return json(shells.get(key));
+      }
+      // A tab dragged between a workspace and the Home window: the terminal keeps running where it was started, only the place
+      // that lists it changes. {key, home: true}, or {key, dir, ws} for a workspace of a known project.
+      if (req.method === "POST" && path === "/shell/move") {
+        const refused = strict(req);
+        if (refused) return refused;
+        let body: any;
+        try { body = await req.json(); } catch { return bad("json body expected"); }
+        const x = shells.get(String(body.key ?? ""));
+        if (!x || !ptyState(x.key)?.alive) return bad("this terminal belongs to a run, or it has ended", 404);
+        // A run finds its agent by its folder: moved away, its card would lose it.
+        if (x.run.startsWith("run:") || linkedWs(x.dir, x.key)) return bad("this agent works on a run, so it stays in its workspace", 409);
+        const toHome = body.home === true, dir = toHome ? HOME_WS : canonState(String(body.dir ?? ""));
+        if (!toHome && (!states(true).includes(dir) || dir === join(home, ".kaizen"))) return bad("choose a project", 404);
+        if (!toHome && !workspaces(projectOf(dir)).some((w) => w.path === body.ws)) return bad("not a workspace of this project", 400);
+        if ([...shells.values()].filter((s) => s.dir === dir && s.key !== x.key && ptyState(s.key)?.alive).length >= SHELL_CAP) return bad(`at most ${SHELL_CAP} terminals there: close one first`, 429);
+        // The folder it was started in: an agent's conversation is kept under it, so a restart looks there, not in the new place.
+        const a = again.get(x.key);
+        if (a) a.base ??= x.dir === HOME_WS ? home : x.ws;
+        if (toHome) mkdirSync(HOME_WS, { recursive: true });
+        Object.assign(x, toHome ? { dir, ws: HOME_WS, run: "home" } : { dir, ws: body.ws, run: `ws:${dir}:${body.ws}` });
+        changed();
+        return json(x);
       }
       // The rail's + on a project: a new worktree and branch under <project>/.kaizen/wt/.
       // Runs git, so /shell's guards; the branch name is checked by git check-ref-format
@@ -3523,7 +3546,8 @@ export async function web(repoDir: string, opts: Opts = {}) {
         // The same key, which is what the pages' saved tabs and splits name it by.
         const key = /^sh-[\da-f]{8}$/.test(x.key) && !ptyState(x.key) ? x.key : "sh-" + crypto.randomUUID().slice(0, 8);
         // A Home terminal ran in ~ (its record says ~/.kaizen/home): resume there, where Claude keeps that conversation.
-        const base = x.dir === HOME_WS ? home : x.ws;
+        // One moved to another place since resumes in the folder it began in, for the same reason.
+        const base = x.base && existsSync(x.base) ? x.base : x.dir === HOME_WS ? home : x.ws;
         const known = x.sid && /^[\w-]{8,80}$/.test(x.sid) ? x.sid : undefined;
         const next = Math.min(...[...open, ...(x.dir === HOME_WS ? [] : readSessions(x.dir).map((s) => ({ agent: s.cmd, at: s.started, ws: x.ws })))].filter((o) => o.agent === x.agent && o.ws === x.ws && o.at > x.at).map((o) => o.at));
         const sid = x.agent && !x.signIn && !x.cmd.includes("--resume") ? terminalSession(x.agent, base, { known, since: x.at, next, account: x.account, taken }) : null;
@@ -3536,7 +3560,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         const begin = crypto.randomUUID(), fresh = !sid && known && !x.cmd.includes("--resume") ? startArgs(x.agent, begin) ?? [] : [];
         const pid = startPty(key, [...x.cmd, ...(sid ? resumeArgs(x.agent, sid) : fresh)], cwd, undefined, changed, { env: { KAIZEN_TERM: key }, seed });
         shells.set(key, { key, dir: x.dir, title: x.title, agent: x.agent, run: x.run, ws: x.ws, pid });
-        again.set(key, { cmd: x.cmd, at: Date.now(), cwd, sid: sid ?? (fresh.length ? begin : known), account: x.account, signIn: x.signIn });
+        again.set(key, { cmd: x.cmd, at: Date.now(), cwd, sid: sid ?? (fresh.length ? begin : known), account: x.account, signIn: x.signIn, ...(x.base ? { base: x.base } : {}) });
         console.log(`  resumed ${x.title}${sid ? " (conversation)" : ""}`);
       } catch (err: any) { console.log(`  could not resume ${x.title}: ${err?.message ?? err}`); }
     }

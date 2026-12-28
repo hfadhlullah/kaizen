@@ -14,7 +14,7 @@ export type RvItem = { id: string; kind: string; title: string; agent?: string }
 export type RvPane = { id: string; kind: string; title: string; key?: string; note?: string; agent?: string };
 export type RvScreen = { id: string; title: string; first: RvItem; ids: string[]; focus: string };
 export type RvAgent = { name: string; cmd: string; yolo?: boolean; bypassDefault?: boolean };
-export type RvHistory = { k: string; title: string; state: string; line: string };
+export type RvHistory = { k: string; id: string; dir: string; title: string; state: string; line: string };
 // One row of the run picker at the top of the panel: a run, its state dot and what it waits on.
 export type RvRun = { k: string; title: string; state: string; line: string };
 export type RvPicker = { cur: RvRun; live: RvRun[]; hist: RvRun[]; other: boolean; past: boolean }; // past: a finished run, opened with the panel button

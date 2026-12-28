@@ -1,7 +1,7 @@
 ---
 description: The run workspace: its address, tabs and split panes, the pane keys, the run panel with its document tabs and footer
 tags: [project, web-board]
-sources: [web/lib/run/workspace.ts, web/lib/run/ws-derive.ts, web/lib/run/ws-store.ts, web/lib/run/ws-draw.ts, web/lib/run/ws-actions.ts, web/lib/run/ws-tabs.ts, web/lib/run/use-run-lifecycle.ts, web/lib/run/layout.ts, web/lib/run/layout-store.ts, web/lib/run/run-view-store.ts, web/lib/run/grip.ts, web/lib/run/doc.ts, web/lib/run/panel-store.ts, web/lib/run/panel-actions.ts, web/lib/run/panel-derive.ts, web/lib/run/use-panel-run.ts, web/components/run, web/components/decision/decision-bar.tsx]
+sources: [web/lib/run/workspace.ts, web/lib/run/ws-derive.ts, web/lib/run/ws-store.ts, web/lib/run/ws-draw.ts, web/lib/run/ws-actions.ts, web/lib/run/ws-tabs.ts, web/lib/run/use-run-lifecycle.ts, web/lib/run/layout.ts, web/lib/run/layout-store.ts, web/lib/run/run-view-store.ts, web/lib/run/grip.ts, web/lib/run/doc.ts, web/lib/run/panel-store.ts, web/lib/run/panel-actions.ts, web/lib/run/panel-derive.ts, web/lib/run/use-panel-run.ts, web/components/run, web/components/decision/decision-bar.tsx, web/lib/run/tab-move.ts]
 updated: 2026-12-28
 ---
 # Run workspace
@@ -12,6 +12,7 @@ Part of [[Web board]].
 The page a project folder opens into. Across the top is a row of tabs: agents, terminals, a browser, a preview, notes, an editor. Any tab can be split right or down, and the pieces dragged between tabs. On the right sits the panel of one run, with its plan, review and backlog and the buttons to approve or fix. Leaving the page and coming back keeps everything as it was.
 
 ## What it does
+- A History row opens inside the tab as a page to read (`RunRead` in `run-history.tsx`, sections from `reading()` in `doc.ts`): What you asked, Plan, What was done, Result, Review.
 - A workspace is one folder (a project or one of its worktrees) with a tab bar over it; it holds terminals, the Browser and the like, never runs. A run's or task's old address resolves to its workspace and picks that run in the panel (header of `web/lib/run/workspace.ts`).
 - A tab is a screen whose layout is a tree of panes; split right or down divides the focused pane and gutters resize. Panes are placed by rectangle and never moved in the DOM, so a split, drag or redraw reloads nothing.
 - The run panel docks on the right and shows one run, chosen in its picker: document tabs, a stage bar, and a footer with the decision buttons.

@@ -47,6 +47,7 @@ import {
   useRunView,
 } from "@lib/run";
 import { Button, Icon } from "@web/ui";
+import { IconButton } from "@components/shared";
 import { EditorKeys } from "./editor-keys.tsx";
 import { EditorPalette } from "./editor-palette.tsx";
 import { EditorSearch } from "./editor-search.tsx";
@@ -454,9 +455,17 @@ export function EditorPane({
     }
   };
 
+  // +: the folder's files in place of the text, to open one more. The open files stay open behind it, and any file that comes
+  // forward (from the list, a tab, the palette) puts it away.
+  const [adding, setAdding] = useState(false),
+    listing = adding || !pane.files.length;
+  useEffect(() => setAdding(false), [pane.active, pane.files.length]);
+
   // Tell agent: after a save, once typing stopped for a few quiet seconds, when this workspace has an agent open.
   const tell = useEditor((s) => s.tell[k]),
-    agent = useRunView((s) => (live && shown ? s.items.find((i) => i.kind === "agent")?.key : undefined)),
+    agent = useRunView((s) =>
+      live && shown && s.wsk === wsk ? s.items.find((i) => i.kind === "agent")?.key : undefined,
+    ),
     [now, setNow] = useState(Date.now()),
     waiting = !!tell?.saved.length && !tell.asked;
   useEffect(() => {
@@ -477,18 +486,20 @@ export function EditorPane({
       onKeyDownCapture={onKeys}
     >
       <div className="flex h-8 shrink-0 items-stretch border-b border-border text-sm">
-        <div role="tablist" className="flex min-w-0 flex-1 overflow-x-auto">
+        <div role="tablist" className="flex min-w-0 overflow-x-auto">
           {pane.files.map((f) => (
             <div
               key={f.path}
               role="tab"
-              aria-selected={f.path === pane.active}
+              aria-selected={f.path === pane.active && !listing}
               title={f.path}
               className={cn(
                 "group flex max-w-[220px] shrink-0 cursor-default items-center gap-1.5 border-r border-border pl-3 pr-1.5 text-muted-foreground hover:text-foreground",
-                f.path === pane.active && "bg-background text-foreground shadow-[inset_0_-2px_var(--accent)]",
+                f.path === pane.active &&
+                  !listing &&
+                  "bg-background text-foreground shadow-[inset_0_-2px_var(--accent)]",
               )}
-              onClick={() => showFile(wsk, id, f.path)}
+              onClick={() => (setAdding(false), showFile(wsk, id, f.path))}
               onAuxClick={(e) => e.button === 1 && void close(f)}
             >
               <span className="truncate">{fileLeaf(f.path)}</span>
@@ -504,6 +515,17 @@ export function EditorPane({
             </div>
           ))}
         </div>
+        {!!pane.files.length && (
+          <IconButton
+            size="sm"
+            icon="plus"
+            label="Open another file"
+            aria-pressed={adding}
+            className={cn("ml-1 self-center", adding && "bg-muted text-foreground")}
+            onClick={() => setAdding(!adding)}
+          />
+        )}
+        <span className="flex-1" />
         <div className="flex shrink-0 items-center gap-1 px-2">
           {status && (status.warn || lf?.state !== "ready") && (
             <span
@@ -575,16 +597,18 @@ export function EditorPane({
                 id={id}
                 w={w}
                 file={f}
-                active={f.path === pane.active}
+                active={f.path === pane.active && !listing}
               />
             ))}
-          {!pane.files.length && (
-            // Nothing open yet: the folder's files right here (the side strip's Files button lists the same tree, but that strip
+          {listing && (
+            // Nothing open yet, or +: the folder's files right here (the side strip's Files button lists the same tree, but that strip
             // is not there in a workspace with no run).
             <div className="h-full overflow-auto p-4">
               <div className="mx-auto max-w-md">
-                <p className="mb-3 text-muted-foreground">Open a file to edit it.</p>
-                <ProjectFiles />
+                <p className="mb-3 text-muted-foreground">
+                  {adding ? "Open another file. The ones you have stay open." : "Open a file to edit it."}
+                </p>
+                {w && <ProjectFiles at={{ wsk, ws: w }} onOpen={(p) => (setAdding(false), openIn(wsk, id, p))} />}
               </div>
             </div>
           )}

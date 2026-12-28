@@ -20,11 +20,11 @@ import {
 import { cn } from "@lib/core";
 import { Button, Icon } from "@web/ui";
 import { KindLabel } from "./kind-label.tsx";
-import { KindMenu } from "./kind-menu.tsx";
 import { ProjectMark } from "@components/shared";
 import { RequestBadges } from "./request-badges.tsx";
 import { RequestDetail } from "./request-detail.tsx";
 import { SnoozeMenu } from "./snooze-menu.tsx";
+import { KindMenu } from "./request-choices.tsx";
 
 // A request on a phone (under 640 px): kind, two lines, collection and age, a thumbnail for a link (its site's hue and
 // letter) or pictures (an icon and the count: nothing is fetched from their site), and an arrow that makes a task. A
@@ -77,8 +77,8 @@ export function RequestPhoneRow({ item, ctx, chat }: { item: IceItem; ctx: RowCt
               ref={sw.fg}
               onPointerDown={sw.onPointerDown}
               className={cn(
-                "relative flex touch-pan-y items-center gap-2.5 bg-background py-3 pr-1.5 pl-1 transition-[transform,opacity] duration-200 ease-[cubic-bezier(.3,1.3,.5,1)] group-data-[drag]/pr:transition-none motion-reduce:transition-none",
-                (cur || open) && "bg-muted",
+                "relative flex touch-pan-y items-center gap-2.5 bg-background py-3 pr-2 pl-3 transition-[transform,opacity] duration-200 ease-[cubic-bezier(.3,1.3,.5,1)] group-data-[drag]/pr:transition-none motion-reduce:transition-none",
+                open && "bg-muted",
               )}
             >
               <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -89,7 +89,7 @@ export function RequestPhoneRow({ item, ctx, chat }: { item: IceItem; ctx: RowCt
                         type="button"
                         aria-label={`Kind: ${item.text}`}
                         title="Kind"
-                        className="relative z-[1] -my-2.5 min-h-10 rounded-xs px-1 text-[10px]"
+                        className="relative z-[1] -my-2.5 -ml-1 min-h-10 rounded-xs px-1 text-[10px]"
                       >
                         <KindLabel kind={item.kind} />
                       </button>

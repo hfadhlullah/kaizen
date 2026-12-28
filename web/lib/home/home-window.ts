@@ -5,7 +5,11 @@
 // draws it; board/home-ws.ts wires the events only the old code can see. The rules here have no DOM (home-window.test.ts).
 import { create } from "zustand";
 import { ask, isPhone, toast } from "@lib/core";
+import { openTerm } from "@lib/rail/rail-actions.ts";
 import { getServer, onServer, readShells, setShells } from "@lib/server";
+import { dirtyPaths } from "@lib/editor";
+import { forgetPane, paneOf } from "@lib/run/editor-store.ts";
+import { addGuest, dropGuest, guests, HOME_WSK, useGuests, type Guest } from "@lib/tabs/guests.ts";
 import {
   boxesOf,
   leaves,
@@ -19,7 +23,7 @@ import {
 } from "@lib/run/layout.ts";
 
 export type HomeWsState = "open" | "min" | "closed";
-export type HomeShell = { key: string; run?: string; title: string; agent?: string; dir?: string };
+export type HomeShell = { key: string; run?: string; title: string; agent?: string; dir?: string; guest?: Guest };
 export type Place = { x: number; y: number };
 export const STATE_KEY = "kz-home-ws";
 export const WINDOW_AT = "kz-home-ws-at";
@@ -36,6 +40,11 @@ export const markOf = (cmd?: string) => (cmd && AGENT_MARKS.includes(cmd) ? cmd 
 // an agent gets its /exit first). Never tabs again.
 export const homeTabs = (shells: HomeShell[], ending: string[]) =>
   shells.filter((s) => s.run === "home" && !ending.includes(s.key));
+// What the window holds: its terminals, then the workspace tabs that stand here (lib/run/guests.ts).
+export const homeItems = (shells: HomeShell[], ending: string[], hosted: Guest[]): HomeShell[] => [
+  ...homeTabs(shells, ending),
+  ...hosted.map((guest) => ({ key: guest.key, title: guest.title, guest })),
+];
 // A tab holds one terminal, or several split side by side (the run workspace's layout rules, lib/run/layout.ts). The tabs for
 // the terminals that are open: ended ones leave theirs, a new one gets a tab of its own named after it. The tab shown stays,
 // else the last.
@@ -112,7 +121,7 @@ type Ws = {
   menu: boolean; // the + menu, opened from the keyboard
   cursor: number; // counts the asks to put the cursor in the pane in focus
   ending: string[];
-  agents: { cmd: string; name: string }[];
+  agents: { cmd: string; name: string; yolo?: boolean; bypassDefault?: boolean }[];
   dflt: string;
   agentsRead: boolean;
 };
@@ -133,7 +142,7 @@ export const useHomeWs = create<Ws>()(() => ({
 const set = useHomeWs.setState;
 const get = useHomeWs.getState;
 // The live shells are the server store's slice (the footer and the Terminal page read it too).
-const tabsNow = () => homeTabs(getServer().shells, get().ending);
+const tabsNow = () => homeItems(getServer().shells, get().ending, guests());
 const saveTabs = () => {
   keep(TABS_KEY, JSON.stringify(get().screens));
   keep(TAB_KEY, get().on);
@@ -150,6 +159,7 @@ function sync() {
   saveTabs();
 }
 onServer((s) => s.shells, sync);
+useGuests.subscribe(sync);
 // Shows a terminal: its tab, with it as the pane in focus.
 function showKey(key: string) {
   set((s) => {
@@ -212,6 +222,28 @@ export async function readHomeAgents() {
 export async function refreshHomeWs() {
   await readShells(); // the poller's read: offline, the list stays as it was
 }
+/** A tab from the workspace beside it (lib/run/tab-move.ts put it on the list): shown, first in the row when the right side was
+ * opened for it, so Home's own tabs come after. */
+export function showMoved(key: string, first: boolean) {
+  sync();
+  showKey(key);
+  if (first)
+    set((s) => {
+      const sc = s.screens.find((x) => x.id === s.on);
+      return sc ? { screens: [sc, ...s.screens.filter((x) => x !== sc)] } : s;
+    });
+  saveTabs();
+}
+// Browser and Editor from the +. The Browser is Home's own (one: it is one address). An Editor needs a project's files, so it is
+// the open workspace's.
+export function addHomeBrowser() {
+  const had = guests().find((g) => g.kind === "local" && g.wsk === HOME_WSK);
+  const g = had ?? addGuest({ id: "local", kind: "local", title: "Browser", wsk: HOME_WSK, dir: "", ws: "" });
+  showMoved(g.key, false);
+}
+export function addHomeEditor(w: { k: string; dir: string; ws: string }, id: string) {
+  showMoved(addGuest({ id, kind: "editor", title: "Editor", wsk: w.k, dir: w.dir, ws: w.ws }).key, false);
+}
 // No `yolo`: the server applies that agent's saved bypass setting, as a run workspace's + does by default.
 // `split`: beside or below the pane in focus, not in a tab of its own.
 export async function startHomeShell(agent?: string, yolo?: boolean, prompt?: string, split?: Dir) {
@@ -221,7 +253,7 @@ export async function startHomeShell(agent?: string, yolo?: boolean, prompt?: st
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       home: true,
-      ...(agent ? { agent, ...(yolo ? { yolo } : {}), ...(prompt ? { prompt } : {}) } : {}),
+      ...(agent ? { agent, ...(yolo === undefined ? {} : { yolo }), ...(prompt ? { prompt } : {}) } : {}),
     }),
   }).catch(() => null);
   if (!r?.ok) {
@@ -252,7 +284,9 @@ async function startDefault() {
 }
 // The list may not be read yet (just after a page load): ask before starting a second agent.
 export const startIfEmpty = () => refreshHomeWs().then(() => !tabsNow().length && startDefault());
-const exit = (key: string) => {
+const exit = async (key: string) => {
+  const g = guests().find((x) => x.key === key);
+  if (g) return closeGuest(g);
   set((s) => ({ ending: [...s.ending, key] }));
   sync();
   return fetch("/pty/exit", {
@@ -267,8 +301,25 @@ export async function closeHomeTab(id: string) {
   const sc = get().screens.find((x) => x.id === id);
   if (sc) await Promise.all(leaves(sc.tree).map(exit));
 }
-// × ends the workspace: its terminals are asked to exit, after a yes when some are running.
+// An Editor with unsaved files asks first, as its tab does in a workspace.
+async function closeGuest(g: Guest) {
+  const dirty = g.kind === "editor" ? dirtyPaths(paneOf(g.wsk, g.id)) : [];
+  if (
+    dirty.length &&
+    !(await ask({
+      title: `Close the editor and lose changes to ${dirty.length === 1 ? dirty[0] : dirty.length + " files"}?`,
+      confirmLabel: "Close and discard",
+      danger: true,
+    }))
+  )
+    return false;
+  dropGuest(g.key);
+  if (g.kind === "editor") forgetPane(g.wsk, g.id);
+}
+// × ends the workspace: its terminals are asked to exit, after a yes when some are running. An Editor whose unsaved files the
+// person kept leaves the window open.
 export async function closeAllHome() {
+  for (const g of guests()) if ((await closeGuest(g)) === false) return;
   const ts = tabsNow();
   if (
     ts.length &&
@@ -294,11 +345,19 @@ export function openHomeTerm(key: string) {
   if (!isPhone()) keep(STATE_KEY, "open"); // a phone opens Home only when asked, never on the next page load
   void refreshHomeWs().then(() => showKey(key));
 }
+// A line of the side menu's Home list. A tab that came from a workspace has another folder of its own, so Home's is named: it
+// opens in the Home window here, and from another page (the Notebook) on the board.
+const HOME_DIR = "/.kaizen/home";
+export const openHomeItem = (x: HomeShell) => openTerm(x.guest ? HOME_DIR : (x.dir ?? HOME_DIR), "", x.key);
 // The phone's New sheet and the Storage panel's Cleanup start a terminal here (detail.prompt).
 export function startHomeFrom(d: { agent?: string; yolo?: boolean; prompt?: unknown } | undefined) {
   set({ st: "open" });
   if (!isPhone()) keep(STATE_KEY, "open");
-  void startHomeShell(d?.agent || undefined, !!d?.yolo, typeof d?.prompt === "string" ? d.prompt : undefined);
+  void startHomeShell(
+    d?.agent || undefined,
+    d?.yolo || undefined,
+    typeof d?.prompt === "string" ? d.prompt : undefined,
+  );
 }
 
 // ---- the keyboard: Ctrl+Space, then a key (use-home-keys.ts), as in a run workspace.

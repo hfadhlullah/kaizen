@@ -1,20 +1,31 @@
-// Global search: the "Search" entry on top of the side menu, and Ctrl/Cmd+K anywhere, open one palette over
-// workspaces, runs and tasks, chats, agent terminals, projects, pages and actions (modelled on Orca's "Jump to..."
-// palette). This file builds the rows from the side menu's data and says what each does; `useSearchRows` (use-search-rows.ts)
-// reads that data and the chats while the palette is open.
-// The palette itself is React (components/search/search-palette.tsx). The board mounts it; the Notebook page loads it on
-// its own (notebook/kit.ts) and opens it in place; Video, which carries no React, sends the person to the board with the
-// palette open (?search=1).
+// Global search: the "Search" entry on top of the side menu, and Ctrl/Cmd+K anywhere, open one palette over what the side
+// menu and the Tasks page list: workspaces and tasks. The app's pages and actions show only when their name is typed.
+// This file builds the rows from the side menu's data and says what each does. The palette itself is React
+// (components/search/search-palette.tsx). The board mounts it; the Notebook page loads it on its own (notebook/kit.ts) and
+// opens it in place; Video, which carries no React, sends the person to the board with the palette open (?search=1).
 import { age, host, leave } from "@lib/core";
 import type { RailData } from "@lib/server";
 import { openAdd } from "@lib/project/add-project.ts";
-import { cardHref, cardState as stateOf, projName, titleOf, wsHref, wsLabel, wsOfCardNow as wsOfCard } from "@lib/rail";
-import { railActions } from "@lib/rail/rail-actions.ts";
+import {
+  ALLF,
+  cardHref,
+  currentWs,
+  projName,
+  railFolders,
+  railGroups,
+  taskDot,
+  titleOf,
+  useRail,
+  wsHref,
+  wsOfCard,
+} from "@lib/rail";
+import { openFolder, railActions } from "@lib/rail/rail-actions.ts";
 import { kitFor } from "@lib/rail/rail-boot.ts";
 import { menuGo } from "@lib/router";
 import { toggleRail, toggleTheme, setHelp } from "@lib/shell";
 import { newTask } from "@lib/board";
-import { leaves, wsKey } from "@lib/run/ws-tabs.ts";
+import { taskHref, taskTitle } from "@lib/task/tasks.ts";
+import { focusKeeper } from "./focus-back.ts";
 import { useSearch } from "./search.ts";
 import type { Item } from "./search-match.ts";
 
@@ -24,172 +35,94 @@ let onBoard = () => false;
 const go = (href: string) => (onBoard() ? void (location.href = href) : leave(href));
 // A menu entry's own click: in place on the board, a page load elsewhere.
 const page = (v: string, href: string) => () => (onBoard() ? menuGo(v) : go(href));
-const openWs = (dir: string, ws: string) => {
-  if (!host.open.ws({ dir, ws })) go(wsHref(dir, ws));
-};
-// The run view's saved layouts (run-view.ts keeps them here per workspace).
-const layouts = (): Record<string, any> => {
-  try {
-    return JSON.parse(localStorage.getItem("kz-runtabs") || "{}");
-  } catch {
-    return {};
-  }
-};
-// A tab: the board opens it in place; elsewhere its screen is chosen in storage, then the workspace loads.
-const openTab = (dir: string, ws: string, id: string) => {
-  if (host.open.tab({ dir, ws, id })) return;
-  const all = layouts(),
-    s = all[wsKey(dir, ws)],
-    sc = s?.screens?.find((x) => leaves(x.tree).includes(id));
-  if (sc)
-    try {
-      s.on = sc.id;
-      localStorage.setItem("kz-runtabs", JSON.stringify(all));
-    } catch {}
-  go(wsHref(dir, ws));
-};
-// The run view's own tabs worth jumping to; agent tabs are listed with the terminals.
-const TAB_KINDS = ["local", "preview", "note", "history", "shell"];
-const browsed = (k: string) => {
-  try {
-    return localStorage
-      .getItem("kz-browse:" + k)
-      ?.replace(/^https?:\/\//, "")
-      .replace(/\/$/, "");
-  } catch {}
-};
-// The palette's rows for the side menu's data and the chats read so far.
-// What a run or task is doing, in words beside its project (the dot alone has to be decoded).
+
+// What a task is doing, in words beside its project (the dot alone has to be decoded).
 const STATUS: Record<string, string> = {
   wait: "needs you",
-  plan: "planning",
-  build: "building",
-  review: "in review",
-  stalled: "stalled",
+  build: "in progress",
+  idle: "not started",
+  stalled: "stopped",
   done: "done",
   aband: "abandoned",
 };
-export function buildRows({ cards, projects = [], agents = [] }: RailData, chats: any[]): Item[] {
-  const now = Date.now();
-  const cur = new URLSearchParams(location.search);
-  // The workspace open now: named by the address, or the one holding the run it names.
-  const curRun =
-    cur.get("id") && cards.find((c) => c.kind === "run" && c.state === cur.get("dir") && c.id === cur.get("id"));
-  const curWs = cur.get("ws") ?? (curRun ? wsOfCard(curRun, projects) : null);
-  const out: Item[] = [];
-  const saved = layouts();
-  // Workspaces, the one open now first; then by their latest run.
+export function buildRows(data: RailData, now = Date.now()): Item[] {
+  const { cards, projects = [] } = data,
+    out: Item[] = [],
+    cur = currentWs(location.search, cards, projects);
+  // When each workspace last had a run move.
   const latest = new Map<string, number>();
   for (const c of cards) {
     const k = c.state + "\0" + wsOfCard(c, projects);
     latest.set(k, Math.max(latest.get(k) ?? 0, c.moved ?? 0));
   }
-  for (const p of projects) {
-    const name = projName(p.dir, projects);
-    for (const w of p.workspaces ?? []) {
-      const here = cur.get("dir") === p.dir && curWs === w.path;
-      const at = latest.get(p.dir + "\0" + w.path);
+  // The side menu's own rows, folded projects opened and its filter off, so search never lists something the menu does not.
+  for (const g of railGroups(data, { filt: ALLF, pins: useRail.getState().pins, folded: [], open: {}, now })) {
+    const logo = { dir: g.dir, has: projects.some((p) => p.dir === g.dir && !!p.logo) };
+    for (const r of g.rows) {
+      const home = g.home && r.w.main,
+        at = latest.get(g.dir + "\0" + r.path),
+        here = cur.dir === g.dir && cur.ws === r.path;
       out.push({
-        group: here ? "Current" : "Workspaces",
-        title: wsLabel(w),
-        sub: name,
-        when: at ? age(at, now) : undefined,
-        hay: `${wsLabel(w)} ${name} ${w.path} workspace`,
-        at: here ? Infinity : (at ?? 0),
-        ico: "ws",
-        act: () => openWs(p.dir, w.path),
+        group: "Workspaces",
+        title: home ? "Home" : r.label,
+        sub: home ? "chats and terminals" : g.name,
+        name: g.name,
+        when: here ? "open now" : at ? age(at, now) : undefined,
+        hay: home ? "" : r.folder,
+        at: at ?? 0,
+        ico: home ? "home" : "ws",
+        logo: home ? undefined : logo,
+        act: () => {
+          if (!host.open.ws({ dir: g.dir, ws: r.path })) go(wsHref(g.dir, r.path));
+        },
       });
-      const k = wsKey(p.dir, w.path),
-        lay = saved[k];
-      for (const t of lay?.tabs ?? []) {
-        if (!TAB_KINDS.includes(t.kind) || lay.hidden?.includes(t.id)) continue;
-        const title = (t.kind === "local" && browsed(k)) || t.title;
-        out.push({
-          group: "Tabs",
-          title,
-          sub: `${wsLabel(w)} · ${name}`,
-          hay: `${title} ${t.title} ${t.kind} ${t.note ?? ""} ${wsLabel(w)} ${name} tab`,
-          ico: "tab",
-          act: () => openTab(p.dir, w.path, t.id),
-        });
-      }
     }
+  }
+  for (const f of railFolders(data, ALLF))
     out.push({
-      group: "Projects",
-      title: name,
-      hay: `${name} ${p.dir} project`,
+      group: "Workspaces",
+      title: f.name,
+      sub: "not used with kaizen yet",
+      hay: "",
       ico: "proj",
-      act: () => {
-        const main = p.workspaces?.find((w) => w.main) ?? p.workspaces?.[0];
-        main ? openWs(p.dir, main.path) : page("board", "/?view=board")();
-      },
+      logo: { dir: f.dir, has: false },
+      act: () => void openFolder(f.dir, f.path),
     });
-  }
-  // Runs and tasks, not archived.
-  for (const c of cards.filter((c) => !c.archived)) {
-    const st = stateOf(c);
+  // The Tasks page's own list, without what was archived. Work from before Tasks existed (`legacy`) is still a run or an inbox
+  // line: it is named and opened as the Board does, because opening its task page would make a new task of it.
+  const runs = new Map(cards.filter((c) => c.kind === "run").map((c) => [c.state + "\0" + c.id, c]));
+  for (const t of data.tasks ?? []) {
+    const name = projName(t.dir, projects),
+      at = Number(new Date(t.updatedAt ?? t.created ?? 0)) || 0,
+      run = t.legacy?.kind === "run" ? runs.get(t.dir + "\0" + t.legacy.id) : undefined,
+      st = run?.status === "abandoned" ? "aband" : taskDot(t);
+    if (run?.archived) continue;
     out.push({
-      group: c.kind === "run" ? "Runs" : "Tasks",
-      title: titleOf(c) || c.id,
-      sub: [projName(c.state, projects), STATUS[st]].filter(Boolean).join(" · "),
-      when: c.moved ? age(c.moved, now) : undefined,
-      hay: `${titleOf(c)} ${c.id ?? ""} ${c.text ?? ""} ${projName(c.state, projects)} ${st}`,
-      at: c.moved ?? 0,
-      dot: st,
-      ico: c.kind === "run" ? "run" : "idea",
-      act: () => {
-        if (!host.open.card({ dir: c.state, id: c.kind === "run" ? c.id : undefined, text: c.text })) go(cardHref(c));
-      },
-    });
-  }
-  for (const c of chats) {
-    // updated is an ISO date string.
-    const at = Date.parse(c.updated) || 0;
-    out.push({
-      group: "Chats & terminals",
-      title: c.title || "Chat",
-      sub: c.project ? projName(c.project, projects) : undefined,
+      group: "Tasks",
+      title: (run && titleOf(run)) || taskTitle(t),
+      sub: [name, STATUS[st]].filter(Boolean).join(" · "),
       when: at ? age(at, now) : undefined,
-      hay: `${c.title} chat ${c.project ?? ""}`,
+      hay: "",
       at,
-      dot: c.busy ? "build" : undefined,
-      ico: "chat",
+      dot: st,
+      ico: "idea",
       act: () => {
-        try {
-          sessionStorage.setItem("kz-chat", c.id);
-        } catch {}
-        page("home", "/")();
+        if (t.legacy) {
+          const card = { kind: t.legacy.kind === "run" ? "run" : "idea", state: t.dir, id: t.legacy.id, text: t.title };
+          if (!host.open.card({ dir: t.dir, id: t.legacy.id, text: t.title })) go(cardHref(card));
+        } else if (!host.open.task({ id: t.id, dir: t.dir })) go("/" + taskHref(t));
       },
     });
   }
-  for (const a of agents)
-    out.push({
-      group: "Chats & terminals",
-      title: a.name || a.agent || "Terminal",
-      sub: projName(a.dir, projects),
-      hay: `${a.name} ${a.agent ?? ""} ${a.run ?? ""} ${a.last ?? ""} ${projName(a.dir, projects)} terminal agent`,
-      at: a.at ?? a.born ?? 0,
-      dot: a.asking ? "wait" : a.busy ? "build" : "done",
-      ico: "term",
-      act: () => {
-        if (!host.open.term({ dir: a.dir, ws: a.ws, key: a.key })) go(wsHref(a.dir, a.ws ?? ""));
-      },
-    });
   // Pages and actions. Each clicks the side menu's own control, so it behaves the same.
-  // [title, icon, what it does, keywords, a page]: each has its own icon (the sprite's name, or one the palette draws).
-  const acts: [string, string, () => void, string?, true?][] = [
-    ["Chat", "chat", page("home", "/"), "home", true],
-    [
-      "Icebox",
-      "inbox",
-      page("sources", "/?view=icebox"),
-      "requests sources gathered capture inbox later add note",
-      true,
-    ],
-    ["Tasks", "idea", page("tasks", "/?view=tasks"), "backlog", true],
-    ["Board", "board", page("board", "/?view=board"), "kanban runs", true],
-    ["Notes", "doc", () => go("/notebook"), "notebook docs", true],
-    ["Settings", "gear", page("settings", "/?view=settings"), "preferences config", true],
+  // [title, icon, what it does, keywords]: each has its own icon (the sprite's name, or one the palette draws).
+  const acts: [string, string, () => void, string?][] = [
+    ["Chat", "chat", page("home", "/"), "home"],
+    ["Icebox", "inbox", page("sources", "/?view=icebox"), "requests sources gathered capture inbox later add note"],
+    ["Tasks", "idea", page("tasks", "/?view=tasks"), "backlog"],
+    ["Board", "board", page("board", "/?view=board"), "kanban runs"],
+    ["Notes", "doc", () => go("/notebook"), "notebook docs"],
+    ["Settings", "gear", page("settings", "/?view=settings"), "preferences config"],
     ["New task", "plus", () => (onBoard() ? newTask() : go("/?view=board")), "create add run"],
     ["Add a project", "proj", () => openAdd({ dir: null }), "clone folder create workspace"],
     ["Toggle theme", "moon", toggleTheme, "dark light"],
@@ -197,8 +130,7 @@ export function buildRows({ cards, projects = [], agents = [] }: RailData, chats
     ["Keyboard shortcuts", "kbd", () => setHelp(true), "keys help"],
     ["Report an issue", "bug", () => open("/issue", "_blank", "noopener"), "bug feedback"],
   ];
-  for (const [title, ico, act, kw, pg] of acts)
-    out.push({ group: "Actions", title, hay: `${title} ${kw ?? ""}`, ico, act, page: pg });
+  for (const [title, ico, act, kw] of acts) out.push({ group: "Go to", title, hay: kw ?? "", ico, act });
   return out;
 }
 
@@ -221,7 +153,8 @@ export function openSearch() {
   );
 }
 function show() {
-  S.setState({ open: true, newTask: newTaskWith });
+  // Before the palette takes the focus: where the person was typing, to go back to.
+  S.setState({ open: true, newTask: newTaskWith, back: focusKeeper() });
 }
 const toggle = () => (S.getState().open ? S.setState({ open: false }) : openSearch());
 

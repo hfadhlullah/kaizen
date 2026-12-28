@@ -1,33 +1,56 @@
-import { expect, test } from "bun:test";
-import { shownRows } from "./search.ts";
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import { buildRows } from "./search-rows.ts";
+import { scopeOptions, shownRows } from "./search.ts";
+import type { Item } from "./search-match.ts";
 
-const it = (group: string, title: string, at = 0) => ({ group, title, hay: "", at, ico: "run", act: () => {} });
+const it = (group: string, title: string, more: Partial<Item> = {}): Item => ({
+  group,
+  title,
+  hay: "",
+  ico: "ws",
+  act: () => {},
+  ...more,
+});
 const none = () => {};
 
-test("with nothing typed: what waits on you, then the last few things touched", () => {
-  const wait = (title: string, at: number) => ({ ...it("Runs", title, at), dot: "wait" });
+test("nothing typed shows no results: the palette offers its lists, with how many are in each", () => {
   const all = [
-    ...Array.from({ length: 8 }, (_, i) => it("Runs", "run " + i, i)),
-    wait("needs an answer", 1),
-    it("Workspaces", "main", 5),
-    it("Actions", "Toggle theme"),
+    it("Tasks", "waits", { dot: "wait" }),
+    it("Tasks", "done", { dot: "done" }),
+    it("Workspaces", "main"),
+    it("Go to", "Settings"),
   ];
-  const rows = shownRows(all, "", none);
-  expect(rows.map((r) => r.group)).toEqual(["Needs you", ...Array(5).fill("Recent")]);
-  expect(rows[0]!.title).toBe("needs an answer");
-  expect(rows.slice(1).map((r) => r.title)).toEqual(["run 7", "run 6", "run 5", "main", "run 4"]);
+  expect(shownRows(all, "", none)).toEqual([]);
+  expect(scopeOptions(all).map((s) => [s.id, s.n])).toEqual([
+    ["need", 1],
+    ["ws", 1],
+    ["task", 2],
+  ]);
+  expect(scopeOptions([it("Workspaces", "main")]).map((s) => s.id)).toEqual(["ws"]); // an empty list is not offered
 });
 
-test("a board with little in it also lists the pages", () => {
-  const page = (t: string) => ({ ...it("Actions", t), page: true });
-  const rows = shownRows([it("Runs", "one", 1), page("Tasks"), page("Board"), it("Actions", "Toggle theme")], "", none);
-  expect(rows.map((r) => r.group)).toEqual(["Recent", "Go to", "Go to"]);
+test("a list chosen shows that list alone, latest first, narrowed by what is typed", () => {
+  const all = [it("Tasks", "old", { at: 1 }), it("Tasks", "new", { at: 9, dot: "wait" }), it("Workspaces", "main")];
+  expect(shownRows(all, "", none, "task").map((r) => r.title)).toEqual(["new", "old"]);
+  expect(shownRows(all, "", none, "need").map((r) => r.title)).toEqual(["new"]);
+  expect(shownRows(all, "old", none, "task").map((r) => r.title)).toEqual(["old", 'New task "old"']);
 });
 
-test("typed, the group holding the best match comes first and a New task row closes the list", () => {
-  const all = [it("Runs", "build the board"), it("Actions", "Board"), it("Tasks", "other")];
+test("typed: workspaces and tasks, the best group first, a few of each with a way to the rest, New task last", () => {
+  const all = [
+    ...Array.from({ length: 8 }, (_, i) => it("Tasks", "Fix board " + i)),
+    it("Workspaces", "board-split", { name: "kaizen" }),
+  ];
   const rows = shownRows(all, "board", none);
-  expect(rows.map((r) => r.title)).toEqual(["Board", "build the board", 'New task "board"']);
+  expect(rows.map((r) => r.group)).toEqual(["Workspaces", ...Array(6).fill("Tasks"), "Create"]);
+  expect(rows[6]).toMatchObject({ title: "Show all 8", scope: "task" });
+});
+
+test("a page or action shows only when its own name or keyword is being typed", () => {
+  const all = [it("Go to", "Settings", { hay: "preferences config" }), it("Tasks", "Settings page")];
+  expect(shownRows(all, "sett", none).map((r) => r.group)).toContain("Go to");
+  expect(shownRows(all, "conf", none).map((r) => r.title)).toEqual(["Settings", 'New task "conf"']);
+  expect(shownRows(all, "se", none).map((r) => r.group)).not.toContain("Go to");
 });
 
 test("the New task row hands over what was typed", () => {
@@ -38,9 +61,47 @@ test("the New task row hands over what was typed", () => {
   expect(got).toBe("fix it");
 });
 
-test("file names the board found come after the matches, before New task, at most 8", () => {
-  const files = Array.from({ length: 12 }, (_, i) => it("Files", `f${i}.ts`));
-  const rows = shownRows([it("Tasks", "files task")], "files", none, files);
-  expect(rows.map((r) => r.group)).toEqual(["Tasks", ...Array(8).fill("Files"), "Create"]);
-  expect(shownRows([], "", none, files)).toEqual([]); // nothing typed: no file rows
+// buildRows on the side menu's data.
+const had = "location" in globalThis;
+beforeAll(() => void (had || ((globalThis as any).location = { search: "", href: "", pathname: "/" })));
+afterAll(() => void (had || delete (globalThis as any).location));
+const data = () =>
+  ({
+    dir: "/p/kaizen/.kaizen",
+    all: true,
+    cards: [],
+    agents: [],
+    projects: [
+      {
+        dir: "/p/kaizen/.kaizen",
+        name: "kaizen",
+        workspaces: [
+          { path: "/p/kaizen", branch: "main", main: true },
+          { path: "/p/wt/popup", branch: "feat/popup", main: false },
+        ],
+      },
+      { dir: "/p/tracka/.kaizen", name: "tracka", workspaces: [{ path: "/p/tracka", branch: "main", main: true }] },
+    ],
+    tasks: [
+      {
+        id: "t1",
+        dir: "/p/tracka/.kaizen",
+        title: "Metronome",
+        status: "ready",
+        attention: { category: "ready" },
+        created: "2026-12-01T00:00:00Z",
+      },
+    ],
+  }) as any;
+
+test("typing a project's name finds its workspaces, as the side menu names them, and no other project's", () => {
+  const rows = shownRows(buildRows(data(), Date.parse("2026-12-28")), "kaizen", none).filter(
+    (r) => r.group === "Workspaces",
+  );
+  expect(rows.map((r) => r.sub)).toEqual(["kaizen", "kaizen"]);
+  expect(rows[0]!.title).toBe("main");
+});
+
+test("only workspaces, tasks and the pages are listed", () => {
+  expect(new Set(buildRows(data()).map((r) => r.group))).toEqual(new Set(["Workspaces", "Tasks", "Go to"]));
 });

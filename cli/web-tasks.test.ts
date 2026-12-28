@@ -4,7 +4,7 @@ import { test, expect } from 'bun:test';
 import { mkdtempSync,mkdirSync,writeFileSync,readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { taskAction,taskEvent,dispatchReady,taskView,reconcile,autoRecover,QUIET_MS } from './task-service.ts';
+import { taskAction,taskEvent,dispatchReady,taskList,taskView,reconcile,autoRecover,QUIET_MS } from './task-service.ts';
 import { readTask,mutateTask,addEvent } from './tasks.ts';
 import { listResults } from './task-results.ts';
 import { setRunState,finishRun } from './state.ts';
@@ -426,4 +426,87 @@ test('a task names its agents: one per tool across its runs, and a message carri
  // No run, no agents.
  f.edit(t,x=>{x.runIds=[];x.activeRun=null;});
  expect(taskView(f.state,f.get(t),f.hooks).agents).toEqual([]);
+});
+// What the Tasks page lists from before Tasks existed, and what opening, starting and closing those rows may touch.
+// The retiring rule reads every known project's requests: stamps of now and odd words keep this machine's own out.
+const NOW=Date.now(),at=(n:number)=>NOW+n;
+function old(){
+ const root=mkdtempSync(join(tmpdir(),'kz-old-')),state=join(root,'.kaizen');mkdirSync(state,{recursive:true});
+ const run=(id:string,s:any,request=`# Request\n\n${id} words`)=>{mkdirSync(join(state,'runs',id),{recursive:true});writeFileSync(join(state,'runs',id,'00-request.md'),request);writeFileSync(join(state,'runs',id,'state.json'),JSON.stringify({id,iteration:0,track:'code',awaiting:null,...s}));};
+ const inbox=(...l:string[])=>writeFileSync(join(state,'inbox.md'),l.join('\n')+'\n'),read=()=>readFileSync(join(state,'inbox.md'),'utf8');
+ const launched:string[]=[];
+ const hooks:any={launch:(_s:string,r:string)=>{launched.push(r);return {ok:true,pty:'p'};},alive:()=>false,stop:()=>true};
+ const act=(op:string,body:any={})=>taskAction(state,{op,operationId:crypto.randomUUID(),...body},hooks).task;
+ const list=()=>taskList([state],hooks) as any[],row=(title:string)=>list().find(t=>t.title.startsWith(title));
+ return {state,run,inbox,read,hooks,act,list,row,launched};
+}
+test('old runs are listed as the Board has them: archived hidden, abandoned is over, titles are the request',()=>{
+ const f=old();
+ f.run('2026-01-01-done',{stage:'done'});f.run('2026-01-02-gone',{stage:'done'});
+ f.run('2026-01-03-quit',{stage:'abandoned',awaiting:'approvals.plan'});
+ f.run('2026-01-04-plan',{stage:'plan',awaiting:'approvals.plan'});
+ f.run('2026-01-05-note',{stage:'build'},'# Request\n\n(Over one long session.)\n\nMake the page faster');
+ writeFileSync(join(f.state,'archive.md'),'# Archive\n\n- 2026-01-02-gone\n');
+ const by=Object.fromEntries(f.list().map(t=>[t.runIds[0],t]));
+ expect(Object.keys(by)).not.toContain('2026-01-02-gone');
+ expect(by['2026-01-01-done'].attention).toMatchObject({category:'completed',reason:'Done'});
+ expect(by['2026-01-03-quit'].attention).toMatchObject({category:'completed',reason:'Abandoned',abandoned:true});
+ expect(by['2026-01-04-plan'].runs).toEqual(['2026-01-04-plan']);
+ expect(by['2026-01-04-plan'].attention.category).toBe('needs-you');
+ expect(by['2026-01-05-note'].title).toBe('Make the page faster');expect(by['2026-01-05-note'].attention.reason).toBe('Building');
+});
+test('a finished old run stays finished when it becomes a task, and one an older version reopened heals',()=>{
+ const f=old();f.run('2026-01-01-done',{stage:'done'});f.run('2026-01-03-quit',{stage:'abandoned'});
+ let t=f.act('adopt',{legacy:{kind:'run',id:'2026-01-01-done'}});
+ expect(t.status).toBe('accepted');expect(taskView(f.state,t,f.hooks).attention.category).toBe('completed');
+ mutateTask(f.state,t.id,{revision:t.revision,opId:'old-bug'},x=>{x.status='interrupted';x.error='This earlier run has no typed result.';});
+ expect(f.list().find(x=>x.id===t.id).attention.category).toBe('completed');expect(readTask(f.state,t.id)!.status).toBe('accepted');
+ t=f.act('adopt',{legacy:{kind:'run',id:'2026-01-03-quit'}});
+ expect(taskView(f.state,t,f.hooks).attention).toMatchObject({category:'completed',abandoned:true});
+});
+test('an inbox line keeps its identity when lines above it go, and is not started rather than needs you',()=>{
+ const f=old();f.inbox(`- open: zqfirst <!-- added:${at(1)} -->`,`- open: zqsecond <!-- added:${at(2)} -->`);
+ expect(f.row('zqsecond').attention.category).toBe('not-started');
+ const id=f.row('zqsecond').id,t=f.act('adopt',{legacy:f.row('zqsecond').legacy});
+ f.inbox(`- open: zqsecond <!-- added:${at(2)} -->`,`- open: zqthird <!-- added:${at(3)} -->`);
+ expect(f.list().map(x=>x.title).sort()).toEqual(['zqsecond','zqthird']);expect(f.row('zqsecond').id).toBe(t.id);expect(f.row('zqthird').id).not.toBe(id);
+ // closed or started on the Board: the untouched copy goes too
+ f.inbox(`- done: zqsecond <!-- added:${at(2)} -->`);expect(f.list()).toEqual([]);
+ f.inbox(`- open: zqsecond <!-- added:${at(2)} -->`);f.run('2026-01-09-zqsecond',{stage:'build'},'/kaizen zqsecond');
+ expect(f.list().map(x=>x.runIds)).toEqual([['2026-01-09-zqsecond']]);
+});
+test('two lines with the zqsame words and stamp are two tasks, and each is closed on its own',()=>{
+ const f=old();f.inbox(`- open: zqsame <!-- added:${at(5)} -->`,`- open: zqsame <!-- added:${at(5)} -->`,`- open: zqsame <!-- added:${at(6)} -->`);
+ expect(f.list()).toHaveLength(3);
+ const later=f.list().find(t=>t.legacy.added===at(6)),t=f.act('adopt',{legacy:later.legacy});
+ expect(f.list()).toHaveLength(3);
+ f.act('delete',{id:t.id,revision:t.revision});
+ expect(f.read()).not.toContain(`added:${at(6)}`);expect(f.read().match(new RegExp('added:'+at(5),'g'))).toHaveLength(2);expect(f.list()).toHaveLength(2);
+ const one=f.act('adopt',{legacy:f.list()[0].legacy});f.act('archive',{id:one.id,revision:one.revision});
+ expect(f.list()).toHaveLength(1);expect(f.read().match(/- open: zqsame/g)).toHaveLength(1);
+});
+test('closing a task typed in Tasks leaves an inbox line with the zqsame words alone',()=>{
+ const f=old();f.inbox(`- open: zqsame words <!-- added:${at(5)} -->`);
+ const t=f.act('create',{goal:'zqsame words'}),d=mutateTask(f.state,t.id,{revision:t.revision,opId:'clear'},x=>{x.runIds=[];x.activeRun=null;});
+ f.act('delete',{id:t.id,revision:d.revision});expect(f.read()).toContain('- open: zqsame words');
+});
+test('starting an inbox task gives its run the notes, the latest ones, also for a task an older version saved without them',()=>{
+ const f=old();f.inbox(`- open: Zqbuild it <!-- added:${at(7)} -->`,'  the old note');
+ let t=f.act('adopt',{legacy:f.row('Zqbuild it').legacy});
+ t=mutateTask(f.state,t.id,{revision:t.revision,opId:'as-before'},x=>{x.goal='Zqbuild it';x.legacyKey=`inbox:${at(7)}:0`;delete x.inbox;});
+ f.inbox(`- open: Zqbuild it <!-- added:${at(7)} -->`,'  See the plan','  Blocked on nothing');
+ t=f.act('start',{id:t.id,revision:t.revision});
+ expect(f.launched).toHaveLength(1);
+ const request=readFileSync(join(f.state,'runs',t.activeRun!,'00-request.md'),'utf8');
+ expect(request).toStartWith('Zqbuild it\n\nSee the plan\nBlocked on nothing');
+ expect(f.list()).toHaveLength(1);
+});
+test('mark done closes the line without a run, and opens again',()=>{
+ const f=old();f.inbox(`- open: Zqdid it by hand <!-- added:${at(8)} -->`,'  a note');
+ let t=f.act('adopt',{legacy:f.row('Zqdid it').legacy});expect(allowedActions(f.state,t,f.hooks)).toMatchObject({done:true,reopen:false});
+ t=f.act('done',{id:t.id,revision:t.revision});
+ expect(f.read()).toContain('- done: Zqdid it by hand');expect(f.row('Zqdid it').attention).toMatchObject({category:'completed',reason:'Marked done'});
+ t=f.act('reopen',{id:t.id,revision:t.revision});
+ expect(f.read()).toContain(`- open: Zqdid it by hand <!-- added:${at(8)} -->\n  a note`);expect(f.row('Zqdid it').attention.category).toBe('not-started');
+ const run=f.act('start',{id:t.id,revision:t.revision});expect(allowedActions(f.state,run,f.hooks)).toMatchObject({done:false,reopen:false});
 });

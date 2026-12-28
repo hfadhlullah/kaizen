@@ -16,7 +16,7 @@ export const killWinTree = (pid: number) => {
 };
 
 type Pty = { opened?: boolean; // a page has shown it
-  lastOut?: number; proc: Bun.Subprocess; out: string[]; size: number; listeners: Set<(d: string | null) => void>; exit: number | null; asking: boolean; busy: boolean; quiet?: Timer; total: number; since: number; askedSince: number; askedAt: number; askCheck: number; onChange?: () => void; tmux?: string; last: string; lastAt: number; typedAt: number; born: number; draft?: boolean;
+  lastOut?: number; proc: Bun.Subprocess; out: string[]; size: number; listeners: Set<(d: string | null) => void>; exit: number | null; asking: boolean; busy: boolean; quiet?: Timer; resting?: Timer; total: number; since: number; askedSince: number; askedAt: number; askCheck: number; onChange?: () => void; tmux?: string; last: string; lastAt: number; typedAt: number; born: number; draft?: boolean;
   endedAt?: number; closed?: boolean }; // closed: kaizen ended it, at someone's ask or because the board stops
 
 // What a page attaching late gets replayed. A full-screen tool redraws often, so the
@@ -65,6 +65,19 @@ const ASK = /Would you like to|Do you want to|Allow this|[❯›>]\s*1\. |Type s
 // Not a bare "Esc to cancel": Claude Code's own question footer says that.
 const WORK = /\(\d+m? ?\d*s [·•]|esc to interrupt|\(esc to cancel, \d|esc interrupt/gi;
 const WORKING = new RegExp(WORK.source, "i");
+// Claude Code draws that whole line only now and then: in between it changes single cells, the spinner's one among them,
+// and for minutes at a time while it thinks. Its terminal title says it all along: "◐ name" and "◑ name" in turn about once a
+// second while it works (dots of braille in older versions), "✳ name" once it stops. tmux keeps titles to itself, so the
+// spinner's cell drawn alone counts too.
+const TITLE = /\x1b\][02];([^\x07\x1b]*)/g;
+const SPIN_CELL = /\x1b\[[\d;]*H(?:\x1b\[[\d;]*m)*[✢✳✶✻✽·*]\x1b\[/;
+export const workSign = (d: string): boolean | null => {
+  const title = [...d.matchAll(TITLE)].at(-1)?.[1] ?? "";
+  if (/^✳/.test(title)) return false;
+  return /^[◐◓◑◒\u2801-\u28ff]/.test(title) || WORKING.test(d) || SPIN_CELL.test(d) ? true : null;
+};
+// How long after its last sign an agent still counts as working: longer than the title's own beat.
+const WORK_MS = 1500;
 const lastAt = (re: RegExp, t: string) => { let i = -1; for (const m of t.matchAll(re)) i = m.index!; return i; };
 export const asking = (screen: string) => {
   const t = screen.replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[()][0-9A-Za-z]/g, " ");
@@ -121,8 +134,8 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
   // attach: the session already runs (kept from a board before this one); only a client is started.
   if (opts.tmux && tmuxOk()) cmd = opts.attach ? attachCmd(opts.tmux) : tmuxCmd(opts.tmux, cmd);
   const flag = (v: boolean) => { if (p.asking !== v) { p.asking = v; onChange?.(); } };
-  // busy: the agent's working line (WORK) drawn in the last QUIET_MS. A working agent redraws it many
-  // times a second; other output (a status-line refresh, a repaint on resize or focus) is not work.
+  // busy: a sign of work (workSign) in the last WORK_MS and no sign that it stopped since. Other output
+  // (a status-line refresh, a repaint on resize or focus) is not work.
   const work = (v: boolean) => { if (p.busy !== v) { p.busy = v; onChange?.(); } };
   // Is the agent waiting on the user? Read the screen's tail for a question. A question stays open while its screen keeps repainting
   // under it (Claude Code's status line animates every ~600 ms, so output is never quiet) and nothing was typed: it ends when a key is
@@ -143,8 +156,13 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
     p.total += d.length;
     while (p.size > CAP && p.out.length > 1) p.size -= p.out.shift()!.length;
     for (const f of p.listeners) f(d);
+    const sign = workSign(d);
+    if (sign !== null) {
+      clearTimeout(p.resting);
+      work(sign && p.exit === null);
+      if (sign) p.resting = setTimeout(() => work(false), WORK_MS);
+    }
     if (WORKING.test(d)) {
-      work(p.exit === null);
       // A working line drawn well after the question was raised: the question was answered some other way.
       if (p.asking && Date.now() - p.askedAt > 400) flag(false);
     }
@@ -153,7 +171,7 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
     const now = Date.now();
     if (now - p.askCheck >= ASK_EVERY) { p.askCheck = now; check(); }
     clearTimeout(p.quiet);
-    p.quiet = setTimeout(() => { work(false); check(); }, QUIET_MS);
+    p.quiet = setTimeout(check, QUIET_MS);
   };
   if (WIN) {
     const ps = winPs();
@@ -212,6 +230,7 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
     p.exit = code;
     p.endedAt = Date.now();
     clearTimeout(p.quiet);
+    clearTimeout(p.resting);
     p.asking = false;
     p.busy = false;
     for (const f of p.listeners) f(null);

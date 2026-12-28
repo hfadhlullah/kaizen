@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import * as T from './tasks.ts';
 import * as R from './task-results.ts';
 import { read as scalar } from './config-values.ts';
-import { detectDefaultAgent, home, readInbox, writeInbox, replaceTask, abandonRun, setArchived, readRuns, readText, requestTitle, saveAttachment, acceptance, acceptedAt, gateOf, recordAcceptance, finishRun } from './state.ts';
+import { detectDefaultAgent, home, readInbox, writeInbox, abandonRun, setArchived, readArchive, readRuns, readText, requestIndex, requestOf, requestTitle, RUNNING_WITHIN_MS, type InboxLine, type Run, saveAttachment, acceptance, acceptedAt, gateOf, recordAcceptance, finishRun } from './state.ts';
 
 type Hooks = { launch: (state:string, run:string, text:string, task:T.Task, pick?:any) => {ok:boolean; pty?:string; why?:string}; alive:(pty:string)=>boolean; stop:(pty:string)=>boolean; find?:(state:string,run:string)=>string|undefined;
   // Sends the run's own Approve (review or open findings) to its agent, as the run panel does.
@@ -43,7 +43,9 @@ export function allowedActions(state:string,task:T.Task,hooks?:Hooks) {
     // A ready task whose run is still in review but whose agent is gone can only finish by relaunching it.
     resume:(['interrupted','failed','stopping'].includes(task.status)||(task.status==='ready'&&live))&&!alive,
     abandon:live||task.status==='stopping',archive:true,delete:!task.runIds.length&&!task.activeRun,
-    start:task.status==='draft'&&!task.activeRun&&!task.currentResult&&!!task.project};
+    start:task.status==='draft'&&!task.activeRun&&!task.currentResult&&!!task.project,
+    // Work finished some other way is marked done without a run, and can be opened again.
+    done:T.notStarted(task),reopen:T.markedDone(task)};
 }
 // The agents that worked on a task: one per tool across its runs, in the order first used. The run that is live says whether
 // its agent is working or stopped, the rest are done. A task whose runs name no agent shows none.
@@ -61,30 +63,75 @@ export function taskAgents(state:string,task:T.Task,live:boolean,alive:boolean) 
   return [...out.values()];
 }
 export function taskView(state:string,task:T.Task,hooks?:Hooks) {
-  const p=T.taskProjection(task);
   const run=runState(state,task), finished=run&&(['done','abandoned'].includes(run.stage)||run.healed);
   const key=agentKey(state,task,hooks);
-  return {...task,agents:taskAgents(state,task,!!run&&!finished,!!(key&&hooks?.alive(key))),actions:allowedActions(state,task,hooks),runStage:run&&!finished?String(run.stage??''):undefined,...(hooks?.asking?{agentAsking:!!(agentKey(state,task,hooks)&&hooks.asking(agentKey(state,task,hooks)!))}:{}),...(hooks?{agentAlive:!!(agentKey(state,task,hooks)&&hooks.alive(agentKey(state,task,hooks)!))}:{}),activeRun:finished&&['ready','accepted'].includes(task.status)?null:task.activeRun,projectName:task.project?.split(/[\\/]/).pop()??'Choose a project',dir:state,updatedAt:task.updated,attention:{category:p.filter,reason:p.reason,action:p.action},statusLabel:p.label,decision:!task.project?{id:'project',kind:'project',text:'Choose a named project for your saved goal.'}:task.pendingDecision,messages:task.events,runs:task.runIds,currentResultId:task.currentResult,acceptedResultId:task.acceptedResult};
+  // Its run was abandoned and nothing was asked since: it is over, whatever the task last waited for.
+  const abandoned=run?.stage==='abandoned'&&!task.currentResult&&task.status!=='stopping'&&!task.inputs.some(i=>i.state==='queued'||i.state==='received')&&!(key&&hooks?.alive(key));
+  const p=abandoned?{filter:'completed' as const,label:'Abandoned',reason:'Abandoned',action:'Open task'}:T.taskProjection(task);
+  if(abandoned)task={...task,pendingDecision:null};
+  // Adopted from a run: named as the Board names the run.
+  const title=(task.legacyKey?.startsWith('run:')&&requestTitle(task.goal))||task.title;
+  return {...task,title,agents:taskAgents(state,task,!!run&&!finished,!!(key&&hooks?.alive(key))),actions:allowedActions(state,task,hooks),runStage:run&&!finished?String(run.stage??''):undefined,...(hooks?.asking?{agentAsking:!!(agentKey(state,task,hooks)&&hooks.asking(agentKey(state,task,hooks)!))}:{}),...(hooks?{agentAlive:!!(agentKey(state,task,hooks)&&hooks.alive(agentKey(state,task,hooks)!))}:{}),activeRun:finished&&['ready','accepted'].includes(task.status)?null:task.activeRun,projectName:task.project?.split(/[\\/]/).pop()??'Choose a project',dir:state,updatedAt:task.updated,attention:{category:p.filter,reason:p.reason,action:p.action,...(abandoned?{abandoned:true}:{})},statusLabel:p.label,decision:!task.project?{id:'project',kind:'project',text:'Choose a named project for your saved goal.'}:task.pendingDecision,messages:task.events,runs:task.runIds,currentResultId:task.currentResult,acceptedResultId:task.acceptedResult};
+}
+// An inbox line is known by its words and its stamp. Its place in the file changes with every line added or removed.
+const lineId=(l:T.InboxRef)=>`${l.added??'legacy'}\0${l.text}`;
+const lineKey=(l:T.InboxRef,n:number)=>`inbox:${l.added??'legacy'}:${createHash('sha256').update(l.text).digest('hex').slice(0,12)}:${n}`;
+const RUN_WORD:Record<string,[string,string]>={explore:['Exploring','exploring'],plan:['Planning','planning'],build:['Building','building'],review:['In review','in review']};
+// What a run from before Tasks says about itself, in the Board's words.
+function runAttention(run:Run,now:number) {
+  if(run.stage==='abandoned')return {category:'completed',reason:'Abandoned',action:'Open',abandoned:true};
+  if(run.awaiting)return {category:'needs-you',reason:'Waits for your decision',action:'Open'};
+  if(run.stage==='done')return {category:'completed',reason:'Done',action:'Open'};
+  const [word,at]=RUN_WORD[run.stage]??['Working','working'];
+  return {category:'in-progress',reason:now-run.moved<RUNNING_WITHIN_MS?word:`Stopped while ${at}`,action:'Open'};
 }
 export function taskList(states:string[],hooks?:Hooks) {
-  const tasks=states.flatMap(state=>T.listTasks(state).filter(t=>!t.archived).map(t=>taskView(state,reconcile(state,t,hooks),hooks)));
-  // Legacy rows become durable only when opened. Stable keys include stamps/index,
-  // never a title-based merge; existing inbox and run files are left intact.
+  const now=Date.now(),index=requestIndex(states),tasks:any[]=[];
   for(const state of states) {
-    const adopted=new Set(T.listTasks(state).map(t=>t.legacyKey));
-    for(const run of readRuns(state)) {
-      if(adopted.has(`run:${run.id}`)||tasks.some(t=>t.dir===state&&t.runIds.includes(run.id)))continue;
-      const goal=readTextSafe(join(state,'runs',run.id,'00-request.md'))?.split('\n').find(l=>l.trim()&&!l.startsWith('#'))??run.id;
-      tasks.push({id:`legacy-run-${run.id}`,dir:state,title:goal.slice(0,160),goal,revision:0,updatedAt:run.moved,status:run.stage==='done'?'ready':'working',attention:{category:run.awaiting?'needs-you':['done','abandoned'].includes(run.stage)?'completed':'in-progress',reason:run.awaiting?'This existing task needs your decision.':`Existing work: ${run.stage}`,action:'Open task'},legacy:{kind:'run',id:run.id},runIds:[run.id]} as any);
+    const stored=T.listTasks(state),archive=readArchive(state),lines=readInbox(state),of=new Map<string,InboxLine[]>();
+    for(const l of lines)of.set(lineId(l),[...(of.get(lineId(l))??[]),l]);
+    // Runs and lines already held by a task, archived ones included. Two lines with the same words and stamp count twice.
+    const runs=new Set(stored.flatMap(t=>[...t.runIds,t.legacyKey?.startsWith('run:')?t.legacyKey.slice(4):'']));
+    const held=new Map<string,number>();
+    for(const task of stored) {
+      const ref=T.inboxRef(task);
+      if(ref)held.set(lineId(ref),(held.get(lineId(ref))??0)+1);
+      if(task.archived)continue;
+      // Not started here, and its line is gone, closed or already a run: the Board moved on without it.
+      if(ref&&T.notStarted(task)&&!task.inputs.length&&!of.get(lineId(ref))?.some(l=>l.status==='open'&&!index.retired(state,l)))continue;
+      const view=taskView(state,reconcile(state,task,hooks),hooks);
+      if(view.attention.category==='completed'&&task.activeRun&&archive.has(task.activeRun))continue;
+      tasks.push(view);
     }
-    readInbox(state).forEach((line:any,index:number)=>{const key=`inbox:${line.added??'legacy'}:${index}`;if(line.status!=='open'||adopted.has(key))return;tasks.push({id:`legacy-inbox-${index}`,dir:state,title:line.text,goal:line.text,revision:0,updatedAt:line.added??0,status:'draft',attention:{category:'needs-you',reason:'Ready to start',action:'Open task'},legacy:{kind:'inbox',index,added:line.added},runIds:[]} as any);});
+    // Runs and inbox lines no task holds yet are listed from their own files, which stay as they are.
+    for(const run of readRuns(state)) {
+      if(runs.has(run.id)||archive.has(run.id))continue;
+      const goal=index.body(state,run.id)||run.id;
+      tasks.push({id:`legacy-run-${run.id}`,dir:state,title:requestTitle(goal)||run.id,goal,revision:0,updatedAt:run.moved,status:run.stage==='done'?'ready':run.stage==='abandoned'?'abandoned':'working',attention:runAttention(run,now),legacy:{kind:'run',id:run.id},runIds:[run.id],runs:[run.id]});
+    }
+    const seen=new Map<string,number>();
+    for(const line of lines) {
+      const id=lineId(line),n=seen.get(id)??0;seen.set(id,n+1);
+      if(line.status!=='open'||n<(held.get(id)??0)||index.retired(state,line))continue;
+      tasks.push({id:`legacy-${lineKey(line,n)}`,dir:state,title:line.text,goal:requestOf(line.text,line.notes),revision:0,updatedAt:line.added??0,status:'draft',attention:{category:'not-started',reason:'Not started',action:'Start'},legacy:{kind:'inbox',text:line.text,added:line.added,n},runIds:[],runs:[]});
+    }
   }
-  const ranks:Record<string,number>={'needs-you':0,'in-progress':1,completed:2};
+  const ranks:Record<string,number>={'needs-you':0,'in-progress':1,'not-started':2,completed:3};
   return tasks.sort((a,b)=>ranks[a.attention.category]-ranks[b.attention.category]||b.updatedAt-a.updatedAt);
+}
+// Changes the one line a task was made from; a task typed in Tasks has none, so another line with its words is left alone.
+function setLine(state:string,task:T.Task,from:string[],to:string|null) {
+  const ref=T.inboxRef(task);if(!ref)return;
+  const lines=readInbox(state),at=lines.findIndex(l=>lineId(l)===lineId(ref)&&from.includes(l.status));if(at<0)return;
+  if(to)lines[at]={...lines[at]!,status:to};else lines.splice(at,1);
+  writeInbox(state,lines);
 }
 const readTextSafe=(f:string)=>{try{return readText(f);}catch{return null;}};
 export function reconcile(state:string,task:T.Task,hooks?:Hooks):T.Task {
   let reason='';
+  // Opening a finished run in Tasks once turned it into interrupted work. Nothing was asked of it since: it is done.
+  if(task.legacyKey?.startsWith('run:')&&task.status==='interrupted'&&!task.currentResult&&!task.inputs.length&&!task.launch&&runState(state,task)?.stage==='done'&&gateOf(state,task.activeRun!)!=='needs')
+    return T.mutateTask(state,task.id,{revision:task.revision,opId:`was-done:${task.revision}`},t=>{t.status='accepted';t.safe=true;t.queuePaused=false;t.error=undefined;});
   if(T.normalizePause(structuredClone(task)))task=T.mutateTask(state,task.id,{revision:task.revision,opId:`heal:${task.revision}`},t=>{T.normalizePause(t);});
   // The run finished with a saved result and nothing left to apply: the task is ready, whatever became of the agent.
   // Not while its agent is still alive: clearing launch would stop tracking it; the heal runs once it ends.
@@ -132,7 +179,7 @@ export function dispatchReady(state:string,id:string,hooks:Hooks,initial=false,p
   if(finished){
     const folder=join(state,'runs',run);mkdirSync(folder,{recursive:true});
     put(join(folder,'state.json'),{id:run,mode:config(state,'mode','auto'),runner:pick?.kind==='lite'||pick?.kind==='full'?pick.kind:config(state,'runner','full'),agent:pick?.agent||detectDefaultAgent(dirname(state)).cmd,track:'code',stage:'plan',awaiting:null,iteration:0,updated:new Date().toISOString(),task_id:id,task_policy:{requirePlanConfirmation:!task.initialConfirmed},...(task.initialConfirmed?{task_confirmed:{direction:'routine revision',at:Date.now()}}:{})});
-    writeFileSync(join(folder,'00-request.md'),(ids.length?task.inputs.filter(i=>ids.includes(i.id)).map(i=>i.text).join('\n\n'):task.goal)+`\n\nTask: ${id}\n`+(previous?`Follow-up of: ${previous.id}\n`:'')+task.files.map(f=>`Reference: ${f.name} (${f.path})`).join('\n'));
+    writeFileSync(join(folder,'00-request.md'),[...(previous&&ids.length?[]:[task.goal]),...task.inputs.filter(i=>ids.includes(i.id)).map(i=>i.text)].join('\n\n')+`\n\nTask: ${id}\n`+(previous?`Follow-up of: ${previous.id}\n`:'')+task.files.map(f=>`Reference: ${f.name} (${f.path})`).join('\n'));
   }
   const context=JSON.stringify({task:id,launch:task.launch.id,inputIds:ids,currentResult:task.currentResult,initialConfirmed:task.initialConfirmed});
   const command=`${JSON.stringify(process.execPath)} ${JSON.stringify(join(import.meta.dir,'install.ts'))}`;
@@ -156,27 +203,33 @@ export function taskAction(state:string,body:any,hooks:Hooks):{state:string;task
     return {state,task};
   }
   if(op==='adopt'){
-    const l=body.legacy??{};let goal='',key='';
-    if(l.kind==='run'){const run=readRuns(state).find(r=>r.id===l.id);if(!run)throw new T.TaskError('Existing run unavailable',404);key=`run:${run.id}`;goal=readTextSafe(join(state,'runs',run.id,'00-request.md'))??run.id;}else{const line=readInbox(state)[Number(l.index)];if(!line||line.added!==l.added)throw new T.TaskError('Task changed; refresh');key=`inbox:${line.added??'legacy'}:${l.index}`;goal=line.text;}
-    let task=T.adoptTask(state,key,{goal,project:dirname(state),title:l.kind==='run'?requestTitle(goal)||undefined:undefined});
+    const l=body.legacy??{};let goal='',key='',ref:T.InboxRef|undefined;
+    if(l.kind==='run'){const run=readRuns(state).find(r=>r.id===l.id);if(!run)throw new T.TaskError('Existing run unavailable',404);key=`run:${run.id}`;goal=readTextSafe(join(state,'runs',run.id,'00-request.md'))??run.id;}else{
+      ref={text:String(l.text??''),added:typeof l.added==='number'?l.added:undefined};const n=Number(l.n)||0,line=readInbox(state).filter(x=>lineId(x)===lineId(ref!))[n];
+      if(!line||line.status!=='open')throw new T.TaskError('This task changed. Refresh and try again.');key=lineKey(ref,n);goal=requestOf(line.text,line.notes,state);
+    }
+    let task=T.adoptTask(state,key,{goal,project:dirname(state),title:ref?ref.text:requestTitle(goal)||undefined},ref);
     if(l.kind==='run'&&!task.activeRun)task=T.mutateTask(state,task.id,{revision:task.revision,opId:`link:${l.id}`},t=>{
       const file=join(state,'runs',l.id,'state.json'),run=parse(file);t.activeRun=l.id;t.runIds=[l.id];
-      const finished=run&&['done','abandoned'].includes(run.stage);
+      // Over, unless it was marked done without the person's yes: that still asks for it.
+      const finished=run&&['done','abandoned'].includes(run.stage),over=finished&&gateOf(state,l.id)!=='needs';
       if(finished){
         const report=readTextSafe(join(state,'runs',l.id,'03-impl.md'))??'',preview=/^## Preview[^\n]*\n([\s\S]*?)(?=^## |$(?![\s\S]))/m.exec(report)?.[1]??'';
         const artifacts:R.ArtifactInput[]=[];
         for(const m of preview.matchAll(/!?\[([^\]]*)\]\((attachments\/[^)]+)\)/g))artifacts.push({name:m[1]||undefined,path:join(state,'runs',l.id,m[2])});
         for(const m of preview.matchAll(/https?:\/\/[^\s<>\)]+/g)){const url=R.liveUrl(m[0]);if(url&&!artifacts.some(a=>a.url===url))artifacts.push({url,name:'Existing live preview (mutable)'});}
         if(artifacts.length){
-          try{const result=R.publishResult(state,t.id,{runId:l.id,title:'Existing result',summary:'Preserved from the existing run Preview.',artifacts,roots:[dirname(state)],limitations:['Legacy checks are available in Technical details. Live links remain mutable; only copied files are preserved.'],id:stableUuid(`legacy-result:${t.id}:${l.id}`)});t.currentResult=result.id;t.status='ready';t.safe=true;}
+          try{const result=R.publishResult(state,t.id,{runId:l.id,title:'Existing result',summary:'Preserved from the existing run Preview.',artifacts,roots:[dirname(state)],limitations:['Legacy checks are available in Technical details. Live links remain mutable; only copied files are preserved.'],id:stableUuid(`legacy-result:${t.id}:${l.id}`)});t.currentResult=result.id;t.safe=true;if(over){t.acceptedResult=result.id;t.status='accepted';}else t.status='ready';}
           catch(e){t.status='failed';t.error=(e as Error).message;}
-        }else{t.status='interrupted';t.error='This earlier run has no typed result or Preview output. Its files and evidence remain in Technical details. Resume to publish a result.';}
+        }else if(over){t.status='accepted';t.safe=true;}
+        else{t.status='interrupted';t.error='This earlier run has no typed result or Preview output. Its files and evidence remain in Technical details. Resume to publish a result.';}
       }else{
         const plan=readTextSafe(join(state,'runs',l.id,'01-plan.md'));
         const exploreBrief=readTextSafe(join(state,'runs',l.id,'00-explore.md'));
         put(file,{...run,task_id:t.id,task_policy:{requirePlanConfirmation:run.awaiting==='approvals.plan'}});
         if(run.awaiting==='approvals.plan'&&plan){t.pendingDecision={id:randomUUID(),kind:'proposal',text:'Review the existing plan before production continues.',details:plan,run:l.id,iteration:run.iteration??0,result:null};t.status='waiting';t.safe=true;}
         else if(run.awaiting==='explore'&&exploreBrief){t.pendingDecision={id:randomUUID(),kind:'question',text:'Explore finished. Continue to Plan, or explore further?',details:exploreBrief,options:['Continue to Plan','Explore further'],run:l.id,iteration:run.iteration??0,result:null};t.status='waiting';t.safe=true;}
+        else if(hooks.find?.(state,l.id)){t.status='working';t.safe=false;}
         else{t.status='interrupted';t.error='Existing work is preserved. Review its current session in Technical details before resuming.';}
       }
     });
@@ -187,7 +240,10 @@ export function taskAction(state:string,body:any,hooks:Hooks):{state:string;task
   const mutation={revision:Number(body.revision)===found.task.revision&&['stop','abandon','archive'].includes(op)?task.revision:Number(body.revision),opId:operationId};
   if(task.operations.includes(operationId))return {state,task};
   const allowed=allowedActions(state,task,hooks);
-  if(op==='start'){task=T.mutateTask(state,task.id,mutation,t=>{if(t.status!=='draft')throw new T.TaskError('Task already started');});return {state,task:dispatchReady(state,task.id,hooks,true,body.pick&&typeof body.pick==='object'?body.pick:undefined)};}
+  if(op==='start'){task=T.mutateTask(state,task.id,mutation,t=>{if(t.status!=='draft')throw new T.TaskError('Task already started');
+    // The line's notes may have been written after the task was saved: the run gets what the line says now.
+    const ref=T.inboxRef(t),line=ref&&!t.runIds.length?readInbox(state).find(l=>lineId(l)===lineId(ref)&&l.status==='open'):undefined;
+    if(line){t.inbox=ref!;t.goal=requestOf(line.text,line.notes,state);}});return {state,task:dispatchReady(state,task.id,hooks,true,body.pick&&typeof body.pick==='object'?body.pick:undefined)};}
   if(op==='prompt'){
     // The agent waits on a permission prompt: the user's answer goes into its terminal, so nobody has to open it.
     const key=agentKey(state,task,hooks);
@@ -198,7 +254,7 @@ export function taskAction(state:string,body:any,hooks:Hooks):{state:string;task
     // Closing a task: Delete only before any run exists; Archive hides it; Abandon ends its run.
     if(op==='delete'){
       if(!allowed.delete)throw new T.TaskError('A run already started. Archive or abandon it instead.');
-      replaceTask(state,task.goal,null);T.deleteTask(state,task.id);return {state,task};
+      setLine(state,task,['open','started'],null);T.deleteTask(state,task.id);return {state,task};
     }
     if(op==='abandon'&&!task.activeRun)throw new T.TaskError('No run to abandon');
     // Side effects run inside the mutation, after the revision check and under the task lock, so a stale page changes nothing.
@@ -208,10 +264,14 @@ export function taskAction(state:string,body:any,hooks:Hooks):{state:string;task
         const run=runState(state,t);
         if(run&&!['done','abandoned'].includes(run.stage)){const key=agentKey(state,t,hooks);if(key&&hooks.alive(key))hooks.stop(key);const bad=abandonRun(state,t.activeRun!,String(body.why??'').trim()||'abandoned from the task page');if(bad)throw new T.TaskError(bad);}
       }else if(t.activeRun)setArchived(state,t.activeRun,true);
-      else{const lines=readInbox(state),at=lines.findIndex(l=>l.status==='open'&&l.text===t.goal);if(at>=0){lines[at]={...lines[at]!,status:'archived'};writeInbox(state,lines);}}
+      else setLine(state,t,['open'],'archived');
       t.archived=true;
     })};
   }
+  if(op==='done'||op==='reopen')return {state,task:T.mutateTask(state,task.id,mutation,t=>{
+    if(op==='done'){if(!T.notStarted(t))throw new T.TaskError('Only a task that has not started can be marked done');t.status='accepted';T.addEvent(t,'system','done','Marked done.');setLine(state,t,['open'],'done');}
+    else{if(!T.markedDone(t))throw new T.TaskError('This task was not marked done');t.status='draft';T.addEvent(t,'system','reopen','Opened again.');setLine(state,t,['done'],'open');}
+  })};
   if(op==='stop'&&!allowed.stop)return {state,task};
   task=T.mutateTask(state,task.id,mutation,t=>{
     if(op==='message'){

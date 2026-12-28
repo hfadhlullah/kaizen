@@ -1,5 +1,42 @@
 // The run panel's document tabs (Request, Explore, Plan, Backlog, Work, Review, Preview), with no DOM: what an empty tab
 // says, a building run's progress list read from its progress.md, and the line a link to a finding or backlog item points at.
+import { attach, preview } from "@lib/markdown";
+
+// A finished run as the History tab reads it out: its documents under plain names, in the order the work went, only those
+// written. `first`: the one it opens on, what was done if there is a report, else the furthest it got.
+export type Reading = { k: string; label: string; text: string };
+const READ = [
+  ["request", "What you asked"],
+  ["explore", "Exploration"],
+  ["plan", "Plan"],
+  ["impl", "What was done"],
+  ["preview", "Result"],
+  ["review", "Review"],
+  ["backlog", "Left for later"],
+] as const;
+export function reading(
+  doc: Record<string, any>,
+  run: { id: string; dir: string },
+): { parts: Reading[]; first: string } {
+  const parts = READ.flatMap(([k, label]) => {
+    const src: string = (k === "preview" ? preview(doc.impl) : doc[k]) || "";
+    // The file's own title line says what the section's name says already.
+    const text = src.replace(/^\s*#\s[^\n]*\n+/, "").trim();
+    return text ? [{ k, label, text: attach(text, { state: run.dir, kind: "run", id: run.id }) }] : [];
+  });
+  const has = (k: string) => parts.some((p) => p.k === k);
+  return { parts, first: ["impl", "review", "plan", "explore"].find(has) ?? parts[0]?.k ?? "" };
+}
+export async function readRun(run: { id: string; dir: string }): Promise<Record<string, any> | { error: string }> {
+  try {
+    const r = await fetch(`/run/${encodeURIComponent(run.id)}?dir=${encodeURIComponent(run.dir)}`),
+      d = await r.json();
+    return r.ok && d?.id === run.id ? d : { error: d?.error || "This run could not be read." };
+  } catch {
+    return { error: "The board did not answer." };
+  }
+}
+
 export const NONE: Record<string, string> = {
   request: "request",
   explore: "exploration brief",

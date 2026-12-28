@@ -16,9 +16,9 @@ import {
 import { cn } from "@lib/core";
 import { KindLabel } from "./kind-label.tsx";
 import { ProjectMark } from "@components/shared";
-import { RequestActions } from "./request-actions.tsx";
 import { RequestBadges } from "./request-badges.tsx";
 import { RequestImages } from "./request-images.tsx";
+import { RequestMenu } from "./request-menu.tsx";
 
 // A card: what it is, the words, where it sits, how old. A link leads with its title and summary, coloured from the
 // site's name, over the page's own preview picture when it named one (the browser loads that from the site's server,
@@ -34,7 +34,7 @@ export function RequestCard({ item, ctx }: { item: IceItem; ctx: RowCtx }) {
       data-cur={cur || undefined}
       data-key={k}
       onFocusCapture={() => !cur && setIce({ cur: k })}
-      className="group/card relative mb-3 flex break-inside-avoid flex-col rounded-lg border border-[color:color-mix(in_srgb,var(--line)_80%,transparent)] bg-card shadow-sm hover:border-border hover:shadow-md data-[cur]:border-border data-[cur]:shadow-md data-[cur]:outline data-[cur]:outline-1 data-[cur]:outline-border"
+      className="relative mb-3 max-sm:mb-2 flex break-inside-avoid flex-col rounded-lg border border-[color:color-mix(in_srgb,var(--line)_80%,transparent)] bg-card shadow-sm hover:border-border hover:shadow-md sm:data-[cur]:border-border sm:data-[cur]:shadow-md sm:data-[cur]:outline sm:data-[cur]:outline-1 sm:data-[cur]:outline-border"
     >
       {lk && (
         <a
@@ -43,7 +43,7 @@ export function RequestCard({ item, ctx }: { item: IceItem; ctx: RowCtx }) {
           rel="noopener noreferrer"
           data-img={img || undefined}
           style={{ "--h": hue(site) } as React.CSSProperties}
-          className="group/lk relative flex min-h-[88px] data-[img]:min-h-0 flex-col justify-end gap-[3px] overflow-hidden rounded-t-lg bg-[hsl(var(--h)_42%_30%)] px-3 pb-2.5 pt-3.5 text-white"
+          className="group/lk relative flex min-h-[88px] data-[img]:min-h-0 flex-col justify-end gap-[3px] overflow-hidden rounded-t-lg bg-[hsl(var(--h)_42%_30%)] px-3 pb-2.5 pt-3.5 text-white max-sm:px-2.5"
         >
           {img && (
             // The picture stands above the words, never under them: many carry a title of their own.
@@ -53,15 +53,17 @@ export function RequestCard({ item, ctx }: { item: IceItem; ctx: RowCtx }) {
               loading="lazy"
               referrerPolicy="no-referrer"
               onError={(e) => (e.currentTarget.hidden = true)}
-              className="-mx-3 -mt-3.5 mb-2 aspect-[1.91] w-[calc(100%+24px)] max-w-none object-cover"
+              className="-mx-3 -mt-3.5 mb-2 aspect-[1.91] w-[calc(100%+24px)] max-sm:-mx-2.5 max-sm:w-[calc(100%+20px)] max-w-none object-cover"
             />
           )}
-          <b className="relative break-words text-base leading-[1.35] group-hover/lk:underline">{lk.title || site}</b>
+          <b className="relative break-words text-base leading-[1.35] max-sm:line-clamp-4 max-sm:text-[13px] group-hover/lk:underline">
+            {lk.title || site}
+          </b>
           {lk.summary && <span className="relative line-clamp-2 text-sm leading-[1.4] opacity-90">{lk.summary}</span>}
           <small className="relative text-xs opacity-85">{site}</small>
         </a>
       )}
-      <div className="flex flex-col gap-2 px-3 pb-2.5 pt-3">
+      <div className="flex flex-col gap-2 px-3 pb-2.5 pt-3 max-sm:px-2.5 max-sm:pt-1">
         <div className="flex min-h-4 items-center gap-2">
           <KindLabel kind={item.kind} />
           {item.sorted === "rules" && isLive(item) && (
@@ -71,6 +73,7 @@ export function RequestCard({ item, ctx }: { item: IceItem; ctx: RowCtx }) {
           )}
           <span className="ml-auto inline-flex items-center gap-2.5 text-xs text-muted-foreground">
             <RequestBadges item={item} />
+            <RequestMenu item={item} boards={ctx.boards} />
           </span>
         </div>
         <button
@@ -78,7 +81,7 @@ export function RequestCard({ item, ctx }: { item: IceItem; ctx: RowCtx }) {
           data-title
           title="Open in the Sort list"
           onClick={() => openCard(item)}
-          className="line-clamp-6 cursor-pointer whitespace-pre-line break-words bg-transparent text-left text-[14px] leading-[1.45] text-foreground hover:underline hover:decoration-border hover:underline-offset-[3px]"
+          className="line-clamp-6 cursor-pointer whitespace-pre-line break-words bg-transparent text-left text-[14px] max-sm:text-[13px] leading-[1.45] text-foreground hover:underline hover:decoration-border hover:underline-offset-[3px]"
         >
           {item.text}
         </button>
@@ -108,12 +111,6 @@ export function RequestCard({ item, ctx }: { item: IceItem; ctx: RowCtx }) {
           </span>
         </div>
       </div>
-      <RequestActions
-        item={item}
-        boards={ctx.boards}
-        variant="card"
-        className="hidden border-t border-[color:color-mix(in_srgb,var(--line)_50%,transparent)] px-1.5 pb-1.5 pt-1 group-focus-within/card:flex group-hover/card:flex [@media(hover:none)]:flex"
-      />
     </article>
   );
 }

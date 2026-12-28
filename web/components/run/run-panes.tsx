@@ -1,5 +1,18 @@
 import { useMemo, useRef } from "react";
-import { leaves, rects, resizeAt, saveLayout, useLayout, useRunLifecycle, useRunView, type RvPane } from "@lib/run";
+import { cn } from "@lib/core";
+import {
+  draggedHomeKey,
+  leaves,
+  rects,
+  resizeAt,
+  saveLayout,
+  setDragging,
+  takeFromHome,
+  useLayout,
+  useRunLifecycle,
+  useRunView,
+  type RvPane,
+} from "@lib/run";
 import { Pane } from "./pane.tsx";
 import { PaneGutter } from "./pane-gutter.tsx";
 import { RunEmpty } from "./run-empty.tsx";
@@ -16,6 +29,7 @@ export function RunPanes() {
     kept = useRunView((s) => s.kept),
     empty = useRunView((s) => s.empty),
     ws = useRunView((s) => s.ws),
+    home = useLayout((s) => draggedHomeKey(s.dragging)),
     lay = useLayout((s) => (wsk ? s.all[wsk] : undefined)),
     cur = lay?.screens.find((sc) => sc.id === lay.on),
     box = useRef<HTMLDivElement>(null),
@@ -69,7 +83,21 @@ export function RunPanes() {
           />
         ))}
       {empty && (
-        <div className="absolute inset-0 overflow-auto">
+        // Nothing open here: a tab dragged from the Home window has no pane or tab to land on, so the whole space takes it.
+        <div
+          data-drop="empty"
+          className={cn(
+            "absolute inset-0 overflow-auto",
+            home && "bg-primary/10 outline-2 -outline-offset-2 outline-primary",
+          )}
+          onDragOver={(e) => home && e.preventDefault()}
+          onDrop={(e) => {
+            if (!home) return;
+            e.preventDefault();
+            setDragging(null);
+            void takeFromHome(home, null);
+          }}
+        >
           <RunEmpty />
         </div>
       )}

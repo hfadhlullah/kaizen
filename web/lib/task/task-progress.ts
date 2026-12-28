@@ -9,6 +9,7 @@ const WORD: Record<string, string> = { explore: "Explore", plan: "Plan", build: 
 export function taskProgress(t: TaskView): TaskProgress {
   const stage = t.runStage ?? "",
     pct = STEP[stage] ?? (t.currentResultId ? 85 : 0);
+  if (t.attention?.abandoned) return { word: "Abandoned", pct, tone: "idle" };
   if (t.attention?.category === "completed" || t.status === "accepted") return { word: "Done", pct: 100, tone: "ok" };
   if (t.decision?.kind === "question") return { word: "Question, needs you", pct, tone: "wait" };
   if (t.decision || t.pendingDecision) return { word: "Plan, needs you", pct: STEP.plan, tone: "wait" };

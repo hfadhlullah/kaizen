@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { edgeOf, focusItem, moveInLayout, setDragging, useLayout, useRunView, type Rect, type RvPane } from "@lib/run";
+import {
+  TAB_DRAG,
+  draggedHomeKey,
+  edgeOf,
+  focusItem,
+  moveInLayout,
+  setDragging,
+  takeFromHome,
+  useLayout,
+  useRunView,
+  type Rect,
+  type RvPane,
+} from "@lib/run";
 import { cn } from "@lib/core";
 import { BrowserPane, EditorPane, PreviewPane, TerminalPane } from "@components/panes";
 import { PaneHeader } from "./pane-header.tsx";
@@ -126,11 +138,14 @@ export function Pane({
         const r = e.currentTarget.getBoundingClientRect(),
           d = edgeOf((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
         setEdge(null);
-        moveInLayout(wsk, dragging!, sid, {
-          pane: item.id,
-          dir: d === "l" || d === "r" ? "cols" : "rows",
-          before: d === "l" || d === "t",
-        });
+        const at = {
+            pane: item.id,
+            dir: d === "l" || d === "r" ? ("cols" as const) : ("rows" as const),
+            before: d === "l" || d === "t",
+          },
+          home = draggedHomeKey(dragging);
+        if (home) void takeFromHome(home, sid, at);
+        else moveInLayout(wsk, dragging!, sid, at);
         setDragging(null);
       }}
     >
@@ -142,7 +157,7 @@ export function Pane({
         draggable
         onDragStart={(e) => {
           setDragging(item.id);
-          e.dataTransfer.setData("text/plain", item.id);
+          e.dataTransfer.setData(TAB_DRAG, item.id);
           e.dataTransfer.effectAllowed = "move";
         }}
         onDragEnd={() => setDragging(null)}

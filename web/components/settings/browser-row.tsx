@@ -23,6 +23,12 @@ const CHOICES = {
     values: ["system", "full", "reduce"],
     help: "Animations across kaizen. System follows the device's reduce-motion setting.",
   },
+  search: {
+    id: "sz",
+    label: "Search size",
+    values: ["small", "medium", "large"],
+    help: "How big the Search box opens on a computer.",
+  },
 } as const;
 const permission = () => (typeof Notification === "undefined" ? null : Notification.permission);
 
@@ -32,11 +38,11 @@ export function BrowserRow({
   kind,
   off,
 }: {
-  kind: "theme" | "color" | "motion" | "font" | "notify" | "haptic" | "sound";
+  kind: "theme" | "color" | "motion" | "search" | "font" | "notify" | "haptic" | "sound";
   off?: boolean;
 }) {
   const prefs = useSettings((s) => s.prefs);
-  if (kind === "theme" || kind === "color" || kind === "motion") {
+  if (kind === "theme" || kind === "color" || kind === "motion" || kind === "search") {
     const c = CHOICES[kind];
     return (
       <Field row id={c.id} label={c.label} help={c.help}>

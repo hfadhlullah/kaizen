@@ -14,6 +14,9 @@ import type { TermMic } from "../lib/core/term-handle.ts";
 import { bindSpaceDrag, type CaretDir } from "../lib/phone/space-drag.ts";
 import { bindSwipeKey } from "../lib/phone/swipe-key.ts";
 
+// A new tab in a browser; the desktop app hands it to the computer's default browser.
+const openLink = (url: string) => void window.open(url, "_blank", "noopener");
+
 // Orca's defaults (its "Ghostty Default Style Dark" and "Builtin Tango Light"): a terminal's ANSI
 // palette is content, not board chrome, so these hex values are the one exception to design.md's
 // tokens-only rule.
@@ -99,6 +102,14 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
     theme: theme(),
     // Text a program prints in a grey made for the other theme is darkened or lightened until it can be read.
     minimumContrastRatio: 4.5,
+    // A link a program prints under a label of its own (OSC 8) opens like one that is plain text. xterm's own way asks with a
+    // browser box and opens an empty window first, which the desktop app refuses, so its OK did nothing. The label may say
+    // anything, so pointing at it shows the real address. (http and https only: xterm passes no other scheme on.)
+    linkHandler: {
+      activate: (_e, url) => openLink(url),
+      hover: (_e, url) => (el.title = url),
+      leave: () => el.removeAttribute("title"),
+    },
   });
   // The board's theme toggle, or the system's scheme when none is set: the terminal follows live.
   // getComputedStyle is live, so the same tokens read the new values.
@@ -112,7 +123,7 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
   os.addEventListener("change", retheme);
   const fit = new FitAddon();
   term.loadAddon(fit);
-  term.loadAddon(new WebLinksAddon((_e, url) => window.open(url, "_blank", "noopener")));
+  term.loadAddon(new WebLinksAddon((_e, url) => openLink(url)));
   const search = new SearchAddon();
   term.loadAddon(search);
   // Unicode 11 widths: emoji and CJK take two cells, as agents and tmux count them, so

@@ -62,6 +62,7 @@ export function SettingsItem({ item }: { item: Item }) {
     case "theme":
     case "color":
     case "motion":
+    case "search":
     case "font":
     case "notify":
     case "haptic":

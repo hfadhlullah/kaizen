@@ -12,6 +12,7 @@ Part of [[Web board]].
 A code editor inside a workspace, beside the agents and terminals. You open the project's files in tabs, edit and save them, search and replace across the project, and create, rename or delete files. When the agent changed a file while you were editing it, you see both versions side by side and choose. Where a language's helper program is installed you also get errors, completion and go to definition. On a phone a row of extra keys sits above the keyboard.
 
 ## What it does
+- The + after the open files (`adding` in `editor-pane.tsx`) shows the folder's tree in place of the text; the open files stay open.
 - Editor is a pane kind: `+` and both split menus offer it (`openNew("editor")`). One pane holds file tabs; several panes may exist. An empty pane lists the folder's files itself, and the run panel's strip has a Files button (`#pfiles`, `ProjectFiles`).
 - The engine is CodeMirror 6, bundled apart from the board and loaded the first time an Editor pane shows.
 - A save carries the hash the file had when loaded; when the disk differs the pane opens a side-by-side merge.

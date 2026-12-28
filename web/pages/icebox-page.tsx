@@ -105,7 +105,7 @@ function Icebox() {
     d = data && !data.error ? deriveIce(data, s, { dir, shown, showable }) : null,
     pg = usePager("icebox", d?.filtered ?? []),
     order = pg.rows,
-    cardsOn = s.view === "cards" && !narrow,
+    cardsOn = s.view === "cards",
     chat = !!data?.gatherer?.connected;
   const deck = d && s.swipe ? deckOf(d.filtered, s.skip ?? new Map()) : [];
   // What j, k, the bulk bar and the swipe keys act on, kept where the keys can read it.
@@ -215,7 +215,7 @@ function Icebox() {
     ) : order.length ? (
       cardsOn ? (
         <>
-          <div className="[columns:3_280px] [column-gap:12px]">
+          <div className="[columns:3_280px] [column-gap:12px] max-sm:[columns:2] max-sm:[column-gap:8px]">
             {order.map((it) => (
               <RequestCard key={iceKey(it)} item={it} ctx={ctx} />
             ))}
@@ -250,11 +250,24 @@ function Icebox() {
         </EmptyState>
       </Zero>
     );
+  // Beside the chips; a phone has room for it on the first line only.
+  const viewSwitch = (
+    <Segmented
+      label="View"
+      value={cardsOn ? "cards" : "sort"}
+      options={[
+        { id: "cards", label: "Cards" },
+        { id: "sort", label: "List" },
+      ]}
+      onChange={setView}
+    />
+  );
   return (
     <Shell>
       <div className="mb-3 flex items-center gap-3 max-sm:flex-wrap">
         <span className="text-base font-semibold text-foreground">{countText}</span>
         <span className="flex-1" />
+        {narrow && viewSwitch}
         <label className="relative flex w-72 items-center max-sm:order-last max-sm:w-full">
           <Icon name="search" className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" />
           <Input
@@ -429,17 +442,7 @@ function Icebox() {
               )}
             </PopoverContent>
           </Popover>
-          {!narrow && (
-            <Segmented
-              label="View"
-              value={cardsOn ? "cards" : "sort"}
-              options={[
-                { id: "cards", label: "Cards" },
-                { id: "sort", label: "List" },
-              ]}
-              onChange={setView}
-            />
-          )}
+          {!narrow && viewSwitch}
           <ActionMenu
             label="More"
             className="w-56"
@@ -486,7 +489,7 @@ function Icebox() {
 // The page's one scroll area: it takes the board's page padding (28 px, 16 on a phone). The bottom space is a spacer,
 // not padding: a sticky pager stops at a scroll area's padding, and the cards would show through the gap under it.
 const Shell = ({ children }: { children: React.ReactNode }) => (
-  <div className="flex min-h-0 flex-1 flex-col overflow-auto px-7 pt-6 max-[900px]:px-4">
+  <div className="flex min-h-0 flex-1 flex-col overflow-auto px-7 pt-6 max-[900px]:px-4 max-sm:pt-2">
     {children}
     <div aria-hidden className="h-6 shrink-0" />
   </div>

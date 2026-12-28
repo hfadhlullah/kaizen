@@ -1,13 +1,25 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useRoute } from "@lib/router";
 import { EmptyState, IconButton, Pager } from "@components/shared";
 import { FilterBox } from "@components/board";
 import { FilterMenu, TaskRow } from "@components/task";
 import { focusFilter, newTask, setQuery, useBoard } from "@lib/board";
-import { openTaskRecord, refreshTasks, useTasks, elsewhereNeedYou, filteredTasks, TASK_FILTERS } from "@lib/task";
+import {
+  canMarkDone,
+  categoryName,
+  elsewhereNeedYou,
+  filteredTasks,
+  inFilter,
+  markDone,
+  openTaskRecord,
+  refreshTasks,
+  repeatedTitles,
+  TASK_FILTERS,
+  useTasks,
+} from "@lib/task";
 import { usePager } from "@lib/shared";
-import { cn, host, setStore, useStore } from "@lib/core";
+import { cn, host, setStore, usePhone, useStore } from "@lib/core";
 import { Button, Icon } from "@web/ui";
 
 // The attention-first list of durable tasks: its own search box (the text is the Board's, shared with the header's), tools and
@@ -19,7 +31,8 @@ function Tasks() {
   const { tasks, loaded, error, scope } = useTasks();
   const { filter, query } = useStore(useShallow((s) => ({ filter: s.filter, query: s.query })));
   const [sel, setSel] = useState(0),
-    [spin, setSpin] = useState(false);
+    [spin, setSpin] = useState(false),
+    phone = usePhone();
   // The refresh button spins until the list is read, and for at least 0.7 s so a quick answer still shows it.
   const refreshNow = async () => {
     const t = Date.now();
@@ -32,7 +45,10 @@ function Tasks() {
     matched = filteredTasks(scoped, filter, query),
     elsewhere = elsewhereNeedYou(tasks, scope),
     pg = usePager("tasks", matched),
-    rows = pg.rows;
+    rows = pg.rows,
+    runOf = repeatedTitles(matched),
+    // Open and All hold more than one kind: a small heading starts each.
+    grouped = filter === "open" || filter === "all";
   const pick = Math.max(0, Math.min(sel, rows.length - 1));
   const reset = () => {
     setSel(0);
@@ -69,8 +85,7 @@ function Tasks() {
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
   }, []);
-  const count = (id: string) =>
-    id === "all" ? scoped.length : scoped.filter((t) => t.attention.category === id).length;
+  const count = (id: string) => scoped.filter((t) => inFilter(t, id)).length;
   const clear = () => {
     setStore({ filter: "all" });
     setQuery("");
@@ -83,6 +98,10 @@ function Tasks() {
     </EmptyState>
   ) : !loaded ? (
     <EmptyState busy title="Loading tasks…" />
+  ) : scoped.length && filter === "open" && !query.trim() ? (
+    <EmptyState icon="plus" title="Nothing open" help="Every task here is finished.">
+      <Button onClick={clear}>Show finished tasks</Button>
+    </EmptyState>
   ) : scoped.length ? (
     <EmptyState icon="plus" title="No tasks match" help="Try another search or show all tasks.">
       <Button onClick={clear}>Clear search and filters</Button>
@@ -100,13 +119,15 @@ function Tasks() {
   );
   return (
     <>
-      <div className="mb-2.5 flex flex-wrap items-center gap-2">
+      <div className="mb-2.5 flex flex-wrap items-center gap-2 max-sm:flex-nowrap">
         <label className="tk-q kz-keep">
           <Icon name="search" className="size-3.5" />
-          <FilterBox id="tq" placeholder="Search tasks (press /)" />
+          <FilterBox id="tq" placeholder={phone ? "Search tasks" : "Search tasks (press /)"} />
         </label>
-        <span className="flex items-center gap-2">
+        <span className="flex flex-none items-center gap-2">
           <IconButton
+            // The list refreshes itself; a phone gives the room to the search box.
+            className="max-sm:hidden"
             icon={<Icon name="refresh" className={cn(spin && "motion-safe:animate-spin")} />}
             label="Refresh tasks"
             aria-busy={spin}
@@ -145,13 +166,21 @@ function Tasks() {
         {rows.length ? (
           <div aria-label="Tasks" className="flex flex-col">
             {rows.map((t, i) => (
-              <TaskRow
-                key={t.dir + t.id}
-                task={t}
-                kb={pick === i}
-                data-task-row={i}
-                onClick={() => void openTaskRecord(t)}
-              />
+              <Fragment key={t.dir + t.id}>
+                {grouped && t.attention.category !== rows[i - 1]?.attention.category && (
+                  <h2 className="px-3 pb-1 pt-3 text-xs font-medium text-muted-foreground">
+                    {categoryName(t.attention.category)}
+                  </h2>
+                )}
+                <TaskRow
+                  task={t}
+                  kb={pick === i}
+                  run={runOf(t)}
+                  data-task-row={i}
+                  onClick={() => void openTaskRecord(t)}
+                  onDone={canMarkDone(t) ? () => void markDone(t) : undefined}
+                />
+              </Fragment>
             ))}
           </div>
         ) : (

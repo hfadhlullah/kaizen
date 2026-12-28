@@ -3,12 +3,14 @@
 // the server). The board's engine only opens the page (lib/settings/panel-settings.ts); everything else is here.
 import { create } from "zustand";
 import { host } from "@lib/core";
+import { searchSize } from "@lib/search";
 import type { Data } from "./settings.ts";
 
 export type Prefs = {
   theme: string;
   color: string;
   motion: string;
+  search: string;
   font: number;
   notify: boolean;
   haptic: boolean;
@@ -47,6 +49,7 @@ export const readPrefs = (): Prefs => {
     theme: r.theme || "system",
     color: r.color || "monochrome",
     motion: r.motion || "system",
+    search: searchSize(),
     font: host.font.read(),
     notify: host.notices.on(),
     haptic,

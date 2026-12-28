@@ -222,6 +222,21 @@ test.skipIf(process.platform !== "linux")("terminals and agents of the + menu co
     await fetch(at + "/pty/exit", { method: "POST", headers: { "content-type": "application/json", origin: at }, body: JSON.stringify({ key: shut.key }) });
     for (let i = 0; i < 100 && ((await (await fetch(at + "/shells?dir=" + encodeURIComponent(st))).json()) as any[]).some((x) => x.key === shut.key); i++) await Bun.sleep(100);
 
+    // Dragged into the Home window: listed there from now on, still the same running program.
+    const move = (body: object, origin = at) => fetch(at + "/shell/move", { method: "POST", headers: { "content-type": "application/json", origin }, body: JSON.stringify(body) });
+    const listed = async (q: string) => ((await (await fetch(at + "/shells?" + q)).json()) as any[]).map((x) => x.key);
+    const here = "dir=" + encodeURIComponent(st), homeWs = join(homeDir, ".kaizen", "home");
+    expect((await move({ key: talked.key, home: true }, "https://evil.example")).status).toBe(403);
+    expect((await move({ key: "nope", home: true })).status).toBe(404);
+    expect((await move({ key: talked.key, dir: "/elsewhere/.kaizen", ws: proj })).status).toBe(404);
+    expect((await move({ key: talked.key, dir: st, ws: "/elsewhere" })).status).toBe(400);
+    expect(await (await move({ key: talked.key, home: true })).json()).toMatchObject({ key: talked.key, dir: homeWs, run: "home" });
+    expect(await listed(here)).not.toContain(talked.key);
+    // There and back: a workspace takes it as one of its own.
+    expect((await move({ key: idle.key, home: true })).status).toBe(200);
+    expect(await (await move({ key: idle.key, dir: st, ws: proj })).json()).toMatchObject({ dir: st, ws: proj, run: `ws:${st}:${proj}` });
+    expect(await listed(here)).toContain(idle.key);
+
     b.kill("SIGTERM");
     await b.exited;
     const saved = JSON.parse(readFileSync(file, "utf8"));
@@ -230,10 +245,10 @@ test.skipIf(process.platform !== "linux")("terminals and agents of the + menu co
 
     b = await board();
     const back = (await (await fetch(at + "/shells?dir=" + encodeURIComponent(st))).json()) as any[];
-    expect(back.map((x) => x.key).sort()).toEqual([shell.key, talked.key, idle.key, codex.key].sort());
+    expect(back.map((x) => x.key).sort()).toEqual([shell.key, idle.key, codex.key].sort());
     // The shell: its last screen, then a new prompt in the folder it was in.
     expect(await screen(shell.key, /now-\/.*\/sub/, "echo now-$PWD")).toMatch(/in-\/.*\/sub[\s\S]*opened again[\s\S]*now-\/.*\/sub/);
-    // The agents: their own conversations, the first message not sent twice; one never talked to starts afresh.
+    // The agents: their own conversations (the one moved to Home too, found by the folder it began in), the first message not sent twice; one never talked to starts afresh.
     const claude = await screen(talked.key, /args:.*\./);
     expect(claude).toContain(`--resume ${sid}.`);
     expect(claude).not.toContain("first words");

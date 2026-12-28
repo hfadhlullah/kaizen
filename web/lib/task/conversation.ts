@@ -14,6 +14,8 @@ const QUIET: Record<string, string> = {
   resume: "Resumed",
   finished: "The run finished",
   confirm: "You approved the plan",
+  done: "Marked done",
+  reopen: "Opened again",
 };
 export function conversationItems(t: Pick<TaskView, "messages" | "decision" | "pendingDecision">): ConversationItem[] {
   // Only a waiting plan has its line; a question that waits after an approved plan is the question itself.

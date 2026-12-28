@@ -8,7 +8,9 @@ export type Item = {
   at?: number;
   dot?: string;
   ico: string;
-  page?: boolean; // a page of the app (the empty box lists these when it has little else)
+  name?: string; // the project of a workspace row: typing it finds the workspace as well as its own title does
+  logo?: { dir: string; has: boolean }; // draw the project's mark in place of the icon
+  scope?: "need" | "ws" | "task"; // choosing the row shows this whole list and keeps the palette open
   act: () => void;
 };
 
@@ -31,14 +33,12 @@ const has = (text: string, w: string) =>
   text.includes(w) ||
   (w.length >= 4 && text.split(/[^\p{L}\p{N}]+/u).some((t) => near(w, t.slice(0, w.length)) || near(w, t)));
 
-// Every word of the query in the item (a typo allowed in the longer words). Ranked: the title is the query, starts with it, has a
-// word that starts with it, holds it, else the rest; then what waits on you, then recency.
-export function match(list: Item[], q: string): Item[] {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return list;
+// How well a row answers the query, best first: its title is the query, starts with it, has a word that starts with it, holds
+// it, else the rest. A workspace's project name counts as its title, just after a title that says the same.
+export function score(i: Item, q: string): number {
   const lq = q.trim().toLowerCase();
-  const score = (i: Item) => {
-    const t = i.title.toLowerCase();
+  const of = (text: string) => {
+    const t = text.toLowerCase();
     return t === lq
       ? 0
       : t.startsWith(lq)
@@ -49,10 +49,20 @@ export function match(list: Item[], q: string): Item[] {
             ? 3
             : 4;
   };
+  return Math.min(of(i.title), i.name ? of(i.name) + 0.5 : 4);
+}
+
+// Every word of the query in the item (a typo allowed in the longer words), best score first; then what waits on you, then
+// recency.
+export function match(list: Item[], q: string): Item[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return list;
   return list
     .filter((i) => {
-      const h = (i.title + " " + (i.sub ?? "") + " " + i.hay).toLowerCase();
+      const h = [i.title, i.sub, i.name, i.hay].filter(Boolean).join(" ").toLowerCase();
       return words.every((w) => has(h, w));
     })
-    .sort((a, b) => score(a) - score(b) || +(b.dot === "wait") - +(a.dot === "wait") || (b.at ?? 0) - (a.at ?? 0));
+    .sort(
+      (a, b) => score(a, q) - score(b, q) || +(b.dot === "wait") - +(a.dot === "wait") || (b.at ?? 0) - (a.at ?? 0),
+    );
 }

@@ -1,6 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { cn, isPhone } from "@lib/core";
-import { leaves, rects } from "@lib/run";
+import {
+  TAB_DRAG,
+  draggedHomeKey,
+  draggedKind,
+  giveToHome,
+  homeDragId,
+  leaves,
+  rects,
+  setDragging,
+  staysPut,
+  useLayout,
+} from "@lib/run";
 import { useServer } from "@lib/server";
 import { numbered } from "@lib/shared";
 import {
@@ -10,7 +21,7 @@ import {
   closeHomeTab,
   dockCss,
   focusHomePane,
-  homeTabs,
+  homeItems,
   type HomeShell,
   AGENT_MARKS,
   refreshHomeWs,
@@ -20,6 +31,7 @@ import {
   setDock,
   setDockW,
   showHomeWs,
+  showMoved,
   sizeHomePanes,
   toggleHome,
   toggleMax,
@@ -28,10 +40,11 @@ import {
   useHomeWs,
   WINDOW_AT,
 } from "@lib/home";
-import { TabMenu } from "@components/shared";
+import { IconButton, TabMenu } from "@components/shared";
 import { Icon, Tooltip, TooltipContent, TooltipTrigger } from "@web/ui";
-import { TerminalPane } from "@components/panes";
+import { BrowserPane, EditorPane, TerminalPane } from "@components/panes";
 import { PaneGutter } from "@components/run";
+import { useGuests, type Guest } from "@lib/tabs";
 import { HomeWsAdd } from "./home-ws-add.tsx";
 
 const barBtn =
@@ -62,9 +75,27 @@ function BarButton({
 // The bar's own small glyphs (minimize, maximize, close), drawn as the old window drew them.
 const glyph = "size-(--ico) fill-none stroke-current stroke-2 [stroke-linecap:round]";
 
+const KIND: Record<string, string> = { editor: "pen", local: "link", note: "note" };
+const iconOf = (t?: HomeShell) =>
+  t?.guest ? (KIND[t.guest.kind] ?? "note") : t?.agent && AGENT_MARKS.includes(t.agent) ? t.agent : "term";
+// A tab that came from a workspace: its own Editor, Browser or note, on that workspace's files.
+function GuestPane({ g, live, shown }: { g: Guest; live: boolean; shown: boolean }) {
+  if (g.kind === "editor") return <EditorPane id={g.id} wsk={g.wsk} ws={g} live={live} shown={shown} />;
+  if (g.kind === "local") return <BrowserPane wsk={g.wsk} live={live} shown={shown} />;
+  return (
+    <iframe
+      className="rframe"
+      title={g.title}
+      src={`/notebook?dir=${encodeURIComponent(g.dir)}&note=${encodeURIComponent(g.note ?? "")}&embed=1`}
+    />
+  );
+}
+
 const pct = (v: number) => `${v * 100}%`;
-// The shown tab's terminals, each placed by its rectangle in the tab's layout, so a split or a resize never reconnects one.
-function HomePanes({ tabs }: { tabs: HomeShell[] }) {
+// The shown tab's panes, each placed by its rectangle in the tab's layout, so a split or a resize never reconnects one. An
+// Editor, Browser or note of another tab stays in the page, hidden, also while the window is minimized: taken down it would
+// lose its place, and a page its state. A terminal is only mounted while it shows.
+function HomePanes({ tabs, open }: { tabs: HomeShell[]; open: boolean }) {
   const sc = useHomeWs((s) => s.screens.find((x) => x.id === s.on)),
     box = useRef<HTMLDivElement>(null),
     order = useRef<string[]>([]),
@@ -76,20 +107,25 @@ function HomePanes({ tabs }: { tabs: HomeShell[] }) {
   useEffect(() => {
     if (count < had.current.count || cursor !== had.current.cursor)
       box.current
-        ?.querySelector<HTMLElement>(`[data-pane="${sc?.focus}"] .xterm-helper-textarea`)
+        ?.querySelector<HTMLElement>(
+          `[data-pane="${sc?.focus}"] .xterm-helper-textarea, [data-pane="${sc?.focus}"] .cm-content`,
+        )
         ?.focus({ preventScroll: true });
     had.current = { count, cursor };
   }, [count, cursor]);
   if (!sc) return null;
   // Kept in the order they first showed: React moving one in the page would redraw its terminal.
-  const ids = leaves(sc.tree);
+  const here = open ? leaves(sc.tree) : [],
+    ids = [...here, ...tabs.filter((t) => t.guest && !here.includes(t.key)).map((t) => t.key)];
   order.current = [...order.current.filter((k) => ids.includes(k)), ...ids.filter((k) => !order.current.includes(k))];
-  const split = ids.length > 1;
+  const split = here.length > 1;
   return (
     <div ref={box} className="relative min-h-0 flex-1">
       {order.current.map((k) => {
-        const r = panes[k]!,
-          title = tabs.find((t) => t.key === k)?.title ?? "";
+        const shown = here.includes(k),
+          r = shown ? panes[k] : undefined,
+          t = tabs.find((x) => x.key === k),
+          title = t?.title ?? "";
         return (
           <section
             key={k}
@@ -97,9 +133,12 @@ function HomePanes({ tabs }: { tabs: HomeShell[] }) {
             aria-label={title}
             onFocusCapture={() => focusHomePane(k)}
             onPointerDown={() => focusHomePane(k)}
-            style={{ left: pct(r.l), top: pct(r.t), width: pct(r.w), height: pct(r.h) }}
+            hidden={!r}
+            style={r && { left: pct(r.l), top: pct(r.t), width: pct(r.w), height: pct(r.h) }}
             className={cn(
-              "absolute flex min-h-0 min-w-0 flex-col",
+              "absolute min-h-0 min-w-0 flex-col",
+              r ? "flex" : "hidden",
+              t?.guest && "bg-background",
               split &&
                 sc.focus === k &&
                 "after:pointer-events-none after:absolute after:inset-0 after:z-3 after:shadow-[inset_0_0_0_1px_var(--ring-soft)] after:content-['']",
@@ -119,16 +158,20 @@ function HomePanes({ tabs }: { tabs: HomeShell[] }) {
                 </button>
               </header>
             )}
-            <TerminalPane
-              sessionKey={k}
-              focus={sc.focus === k}
-              onEnd={() => void refreshHomeWs()}
-              className="p-[8px_4px_4px_10px] [&_.xterm]:h-full [&_.xterm-viewport]:bg-transparent!"
-            />
+            {t?.guest ? (
+              <GuestPane g={t.guest} live={open} shown={shown} />
+            ) : (
+              <TerminalPane
+                sessionKey={k}
+                focus={sc.focus === k}
+                onEnd={() => void refreshHomeWs()}
+                className="p-[8px_4px_4px_10px] [&_.xterm]:h-full [&_.xterm-viewport]:bg-transparent!"
+              />
+            )}
           </section>
         );
       })}
-      {guts.map((g) => (
+      {(open ? guts : []).map((g) => (
         <PaneGutter
           key={g.path.join(".") + "/" + g.i}
           g={g}
@@ -138,6 +181,81 @@ function HomePanes({ tabs }: { tabs: HomeShell[] }) {
         />
       ))}
     </div>
+  );
+}
+
+// A workspace tab is being dragged: which one, and why it cannot come here when it cannot.
+function useIncoming() {
+  const id = useLayout((s) => s.dragging);
+  return !id || draggedHomeKey(id) || isPhone() ? null : { id, why: staysPut(draggedKind(id)) };
+}
+const bring = (id: string, right: boolean) =>
+  void giveToHome(id).then((key) => {
+    if (!key) return;
+    if (right) (setDock(true), showHomeWs("open"));
+    showMoved(key, right);
+  });
+// Over the whole open window while a workspace tab is dragged: a terminal or a frame below would keep the drop to itself.
+function DropHere() {
+  const drop = useIncoming(),
+    [over, setOver] = useState(false);
+  useEffect(() => setOver(false), [!drop]);
+  if (!drop) return null;
+  return (
+    <div
+      data-drop="home"
+      onDragOver={(e) => {
+        if (!drop.why) e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(null);
+        bring(drop.id, false);
+      }}
+      className={cn(
+        "absolute inset-0 z-4 grid place-items-center rounded-lg border-2 border-transparent text-sm",
+        over && "border-primary bg-primary/15",
+      )}
+    >
+      {over && <span className="rounded-md bg-card px-3 py-1.5 shadow-md">{drop.why ?? "Move here"}</span>}
+    </div>
+  );
+}
+// The right edge of the page while a workspace tab is dragged: let go and it opens on the right. With nothing docked there the
+// window docks with that tab first, Home's own after it; docked already (`there`), it becomes one more tab.
+function RightEdge({ width, there }: { width: string; there: boolean }) {
+  const drop = useIncoming(),
+    [over, setOver] = useState(false);
+  useEffect(() => setOver(false), [!drop]);
+  if (!drop) return null;
+  return (
+    <>
+      <div
+        data-drop="right"
+        onDragOver={(e) => {
+          if (!drop.why) e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(null);
+          bring(drop.id, !there);
+        }}
+        className="fixed inset-y-0 right-0 z-36 w-14"
+      />
+      {over && (
+        <div
+          aria-hidden="true"
+          style={{ width }}
+          className="pointer-events-none fixed inset-y-2 right-2 z-34 grid place-items-center rounded-lg border-2 border-primary bg-primary/15 text-sm"
+        >
+          <span className="rounded-md bg-card px-3 py-1.5 shadow-md">{drop.why ?? "Open on the right"}</span>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -180,7 +298,8 @@ export function HomeWindow() {
   const s = useHomeWs(),
     el = useRef<HTMLElement>(null),
     shells = useServer((x) => x.shells),
-    tabs = homeTabs(shells, s.ending),
+    hosted = useGuests((x) => x.list),
+    tabs = homeItems(shells, s.ending, hosted),
     open = s.st === "open",
     docked = s.dock && !s.max && !isPhone(),
     [hint, setHint] = useState(false),
@@ -188,7 +307,7 @@ export function HomeWindow() {
       el,
       WINDOW_AT,
       Math.min(760, innerWidth - 32),
-      (e) => isPhone() || s.max || !!(e.target as Element).closest("button,summary"),
+      (e) => isPhone() || s.max || !!(e.target as Element).closest("button,summary,[draggable=true]"),
       {
         over: setHint,
         drop: () => setDock(true),
@@ -227,9 +346,10 @@ export function HomeWindow() {
   }, []);
   const panes = s.screens.map((sc) => leaves(sc.tree).flatMap((k) => tabs.find((t) => t.key === k) ?? [])),
     names = numbered(panes.map((ts) => ts.map((x) => x.title).join(" | "))),
-    bar = s.screens.map((sc, i) => ({ key: sc.id, agent: panes[i]![0]?.agent, title: names[i]! }));
+    bar = s.screens.map((sc, i) => ({ key: sc.id, icon: iconOf(panes[i]![0]), title: names[i]!, item: sc.focus }));
   return (
     <>
+      <RightEdge width={dockCss(s.dockW)} there={open && docked} />
       {hint && (
         // Where the window goes when it is let go here.
         <div
@@ -261,6 +381,7 @@ export function HomeWindow() {
         )}
       >
         {docked && <DockGrip win={el} />}
+        {open && <DropHere />}
         <header
           onPointerDown={drag.onPointerDown}
           className="flex h-(--tabbar) flex-none cursor-default touch-none items-center gap-1.5 border-b border-border pr-1.5 pl-3 select-none max-[640px]:h-12 max-[640px]:cursor-default max-[640px]:pr-1 max-[640px]:pl-3"
@@ -278,6 +399,14 @@ export function HomeWindow() {
                 <div
                   key={t.key}
                   role="presentation"
+                  // Dragged onto the workspace's tabs, its + or a pane's edge, it moves there (lib/run/tab-move.ts).
+                  draggable={!isPhone()}
+                  onDragStart={(e) => {
+                    setDragging(homeDragId(t.item));
+                    e.dataTransfer.setData(TAB_DRAG, t.item);
+                    e.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragEnd={() => setDragging(null)}
                   className={cn(
                     "group flex max-w-[220px] min-w-[120px] flex-none items-center gap-2 pr-1.5 pl-3 text-base max-[640px]:max-w-40 max-[640px]:min-w-0 max-[640px]:pr-1 max-[640px]:pl-2.5",
                     t.key === cur
@@ -293,10 +422,7 @@ export function HomeWindow() {
                     onClick={() => selectHomeTab(t.key)}
                     className="flex h-full min-w-0 flex-1 items-center gap-2 text-left"
                   >
-                    <Icon
-                      name={t.agent && AGENT_MARKS.includes(t.agent) ? t.agent : "term"}
-                      className="size-(--ico-s) flex-none"
-                    />
+                    <Icon name={t.icon} className="size-(--ico-s) flex-none" />
                     <span className="min-w-0 flex-1 truncate">{t.title}</span>
                   </button>
                   <button
@@ -319,7 +445,7 @@ export function HomeWindow() {
             tabs={bar.map((t) => ({
               id: t.key,
               title: t.title,
-              icon: t.agent && AGENT_MARKS.includes(t.agent) ? t.agent : "term",
+              icon: t.icon,
               on: t.key === s.on,
             }))}
             onPick={selectHomeTab}
@@ -332,16 +458,13 @@ export function HomeWindow() {
               <HomeWsAdd mode="rows" />
             </>
           )}
-          <BarButton
+          <IconButton
+            size="sm"
+            icon={docked ? "float" : "dockr"}
             label={docked ? "Float over the page" : "Dock to the right"}
             onClick={() => setDock(!docked)}
-            className={cn("max-[640px]:hidden", docked && "text-foreground")}
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true" className={glyph}>
-              <rect x="4" y="5" width="16" height="14" rx="2" />
-              <path d="M14 5v14" />
-            </svg>
-          </BarButton>
+            className="max-[640px]:hidden"
+          />
           <BarButton
             label={isPhone() ? "Minimize (agents keep running)" : "Minimize to the sidebar"}
             onClick={() => showHomeWs(isPhone() ? "closed" : "min", !isPhone())}
@@ -366,9 +489,9 @@ export function HomeWindow() {
           </BarButton>
         </header>
         <div className={cn("flex min-h-0 flex-1 flex-col", tabs.length ? "bg-(--term-bg,var(--bg))" : "bg-background")}>
-          {!open ? null : tabs.length ? (
-            <HomePanes key={s.on} tabs={tabs} />
-          ) : (
+          {tabs.length ? (
+            <HomePanes tabs={tabs} open={open} />
+          ) : !open ? null : (
             <p className="m-auto text-sm text-muted-foreground">No terminals. Start an agent or a shell with +.</p>
           )}
         </div>

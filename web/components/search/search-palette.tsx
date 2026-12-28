@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { shownRows, useFileRows, useSearch, useSearchRows } from "@lib/search";
-import type { Item } from "@lib/search";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { cn } from "@lib/core";
+import { SCOPES, scopeOptions, searchSize, shownRows, useSearch, useSearchRows } from "@lib/search";
+import type { Item, Scope, SearchSize } from "@lib/search";
 import {
   Command,
   CommandGroup,
@@ -11,7 +12,7 @@ import {
   DialogContent,
   DialogTitle,
 } from "@web/ui";
-import { StateDot } from "@components/shared";
+import { ProjectMark, StateDot } from "@components/shared";
 
 const ICO: Record<string, ReactNode> = {
   ws: (
@@ -22,24 +23,8 @@ const ICO: Record<string, ReactNode> = {
       <path d="M6 8v8M18 10c0 4-6 3-12 6" />
     </>
   ),
-  run: <path d="M5 4l14 8-14 8z" />,
   idea: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z" />,
-  chat: <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />,
-  term: <path d="M4 17l6-5-6-5M12 19h8" />,
   proj: <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />,
-  page: (
-    <>
-      <rect x="4" y="4" width="16" height="16" rx="2" />
-      <path d="M4 9h16" />
-    </>
-  ),
-  act: <path d="M13 3L5 14h6l-1 7 8-11h-6z" />,
-  tab: (
-    <>
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="M3 9h8V5" />
-    </>
-  ),
   plus: <path d="M12 5v14M5 12h14" />,
   search: (
     <>
@@ -75,92 +60,215 @@ function Marked({ text, words }: { text: string; words: string[] }) {
   );
 }
 
-// Search over everything the side menu holds: workspaces, runs and tasks, chats, terminals, projects, pages and actions.
-// Rows come from `useSearchRows` (lib/search); typing filters them, Enter or a click opens one.
+// The three sizes of Settings, Appearance: the box, its field and its rows grow together. A phone's is always as wide as it can.
+const SIZE: Record<SearchSize, { box: string; list: string; field: string; row: string; sub: string; mark: number }> = {
+  small: {
+    box: "top-[14vh] w-[min(560px,calc(100vw-32px))]",
+    list: "max-h-[min(480px,72vh)]",
+    field: "h-10 text-lg",
+    row: "h-(--btn-s) text-base",
+    sub: "text-sm",
+    mark: 16,
+  },
+  medium: {
+    box: "top-[12vh] w-[min(760px,calc(100vw-32px))]",
+    list: "max-h-[min(620px,76vh)]",
+    field: "h-14 text-[18px]",
+    row: "h-11 text-[15px]",
+    sub: "text-[13px]",
+    mark: 20,
+  },
+  large: {
+    box: "top-[8vh] w-[min(1000px,calc(100vw-32px))]",
+    list: "max-h-[min(800px,84vh)]",
+    field: "h-[68px] text-[22px]",
+    row: "h-[52px] text-[17px]",
+    sub: "text-[15px]",
+    mark: 24,
+  },
+};
+
+// Search over what the side menu and the Tasks page hold. Empty it shows no results, only its options: one list to look
+// through (Needs you, Workspaces, Tasks). Typing filters workspaces and tasks; Enter or a click opens one. Rows come from
+// `useSearchRows` (lib/search).
 export function SearchPalette() {
   const open = useSearch((s) => s.open),
     newTask = useSearch((s) => s.newTask),
-    items = useSearchRows(open);
+    items = useSearchRows(open),
+    size = SIZE[useMemo(searchSize, [open])];
   const [q, setQ] = useState(""),
-    [sel, setSel] = useState("0");
-  const files = useFileRows(open, q),
-    rows = useMemo(() => shownRows(items, q, newTask, files), [items, q, newTask, files]);
+    [sel, setSel] = useState("0"),
+    [scope, setScope] = useState<Scope | null>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const rows = useMemo(() => shownRows(items, q, newTask, scope), [items, q, newTask, scope]),
+    options = useMemo(() => (q.trim() || scope ? [] : scopeOptions(items)), [items, q, scope]);
   useEffect(() => {
-    if (open) setQ("");
+    if (open) (setQ(""), setScope(null));
   }, [open]);
   const picked = useRef(false);
   const close = () => useSearch.setState({ open: false });
-  // Rows are numbered by position, so the selection is a number as text; a new query starts on the first row.
-  useEffect(() => setSel("0"), [q]);
+  // Rows are numbered by position, so the selection is a number as text; a new query or list starts on the first row.
+  useEffect(() => setSel("0"), [q, scope]);
+  const choose = (s: Scope | null) => (setScope(s), field.current?.focus());
+  const pick = (row: Item) => {
+    if (row.scope) return choose(row.scope);
+    picked.current = true;
+    close();
+    // After the palette has gone: what a row opens takes the focus. One that opens nothing (Toggle theme) leaves it nowhere,
+    // so it goes back to where the person was typing.
+    setTimeout(() => {
+      row.act();
+      setTimeout(() => document.activeElement === document.body && useSearch.getState().back(), 150);
+    }, 0);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (q) return;
+    if (scope && e.key === "Backspace") return (e.preventDefault(), setScope(null));
+    // The options stand side by side, so the arrows that point along them move too.
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step || !options.length) return;
+    e.preventDefault();
+    setSel((n) => String((+n + step + options.length) % options.length));
+  };
   const groups: [string, { row: Item; n: number }[]][] = [];
   rows.forEach((row, n) => {
     const g = groups.find((x) => x[0] === row.group);
     g ? g[1].push({ row, n }) : groups.push([row.group, [{ row, n }]]);
   });
-  const none = !!q.trim() && rows.length === 1;
+  const found = rows.filter((r) => r.group !== "Create" && !r.scope).length,
+    none = (!!q.trim() || !!scope) && !found;
   const words = useMemo(() => q.toLowerCase().split(/\s+/).filter(Boolean), [q]);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent
         aria-label="Search"
         aria-describedby={undefined}
-        // Closed by Escape or a click away: focus goes back to where it was. A chosen row takes the focus itself.
+        // Closed with nothing chosen: focus goes back to where it was, caret and all. A chosen row takes the focus itself.
         onCloseAutoFocus={(e) => {
-          if (!picked.current) return;
-          picked.current = false;
           e.preventDefault();
+          if (!picked.current) useSearch.getState().back();
+          picked.current = false;
         }}
-        className="top-[14vh] w-[min(560px,calc(100vw-32px))] translate-y-0 gap-0 overflow-hidden rounded-md p-0 shadow-md"
+        className={cn("translate-y-0 gap-0 overflow-hidden rounded-md p-0 shadow-md", size.box)}
       >
         <DialogTitle className="sr-only">Search</DialogTitle>
-        <Command shouldFilter={false} value={sel} onValueChange={setSel} loop className="max-h-[min(480px,72vh)]">
-          <div className="flex items-center gap-2 border-b border-border px-3">
-            <Glyph name="search" className="size-[15px] flex-none text-muted-foreground" />
+        <Command
+          shouldFilter={false}
+          value={sel}
+          onValueChange={setSel}
+          onKeyDown={onKeyDown}
+          loop
+          className={size.list}
+        >
+          <div className="flex flex-none items-center gap-2.5 border-b border-border px-4">
+            <Glyph name="search" className="size-[18px] flex-none text-muted-foreground" />
+            {scope && (
+              <button
+                type="button"
+                aria-label={`Search everything, not only ${SCOPES.find((s) => s.id === scope)!.label}`}
+                onClick={() => choose(null)}
+                className="flex min-h-7 flex-none items-center gap-1.5 rounded-sm bg-muted px-2 text-base text-foreground hover:text-strong max-[640px]:min-h-10"
+              >
+                {SCOPES.find((s) => s.id === scope)!.label}
+                <Glyph name="x" className="size-3.5 text-muted-foreground" />
+              </button>
+            )}
             <CommandInput
+              ref={field}
               value={q}
               onValueChange={setQ}
-              placeholder="Search"
+              placeholder={scope ? "Type to narrow" : "Search workspaces and tasks"}
               aria-label="Search"
               autoFocus
               autoComplete="off"
               spellCheck={false}
-              className="mb-0 h-10 min-w-0 flex-1 border-0 bg-transparent px-0 text-lg focus-visible:border-0"
+              className={cn(
+                "mb-0 min-w-0 flex-1 border-0 bg-transparent px-0 focus-visible:border-0 max-[640px]:h-12",
+                size.field,
+              )}
             />
           </div>
-          <CommandList className="max-h-none flex-1 overflow-auto p-1">
+          <CommandList className="max-h-none flex-1 overflow-auto p-1.5">
+            {options.length > 0 && (
+              <CommandGroup
+                aria-label="Look through"
+                className="[&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-wrap [&_[cmdk-group-items]]:gap-2 p-2.5"
+              >
+                {options.map((o, n) => (
+                  <CommandItem
+                    key={o.id}
+                    value={String(n)}
+                    onSelect={() => choose(o.id)}
+                    className={cn(
+                      "gap-2 rounded-full border border-border px-3.5 py-1 text-foreground data-[selected=true]:border-muted-foreground",
+                      size.sub,
+                    )}
+                  >
+                    {o.id === "need" && <StateDot state="wait" />}
+                    {o.label}
+                    <span className="tabular-nums text-muted-foreground">{o.n}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            )}
+            {none && (
+              <div className={cn("px-2 py-4 text-center text-muted-foreground", size.sub)}>
+                {q.trim() ? "No workspace or task found" : "Nothing here"}
+              </div>
+            )}
             {groups.map(([g, list]) => (
-              <CommandGroup key={g} heading={g}>
+              <CommandGroup
+                key={g}
+                heading={g === "Create" || scope ? undefined : g}
+                className={cn(g === "Create" && "mt-1.5 border-t border-border pt-1.5")}
+              >
                 {list.map(({ row, n }) => (
                   <CommandItem
                     key={n}
                     value={String(n)}
-                    className="h-(--btn-s) gap-2 px-2 text-base text-foreground"
-                    onSelect={() => {
-                      picked.current = true;
-                      close();
-                      // After the palette has gone: what a row opens takes the focus.
-                      setTimeout(row.act, 0);
-                    }}
+                    className={cn(
+                      "gap-2.5 px-2.5 text-foreground",
+                      size.row,
+                      (row.scope || g === "Create") && "text-muted-foreground",
+                    )}
+                    onSelect={() => pick(row)}
                   >
-                    <Glyph name={row.ico} className="size-3.5 flex-none text-muted-foreground" />
-                    {row.dot && <StateDot state={row.dot} />}
+                    {row.logo ? (
+                      <ProjectMark
+                        dir={row.logo.dir}
+                        label={row.name ?? row.title}
+                        logo={row.logo.has}
+                        size={size.mark}
+                      />
+                    ) : row.dot ? (
+                      <span className="grid flex-none place-items-center" style={{ width: size.mark }}>
+                        <StateDot state={row.dot} />
+                      </span>
+                    ) : row.scope ? (
+                      <span className="flex-none" style={{ width: size.mark }} />
+                    ) : (
+                      <span className="grid flex-none place-items-center" style={{ width: size.mark }}>
+                        <Glyph name={row.ico} className="size-4 text-muted-foreground" />
+                      </span>
+                    )}
                     <span className="min-w-0 truncate">
-                      <Marked text={row.title} words={words} />
+                      <Marked text={row.title} words={row.scope || g === "Create" ? [] : words} />
                     </span>
                     {row.sub && (
-                      <span className="min-w-0 flex-[0_1_auto] truncate text-sm text-muted-foreground">{row.sub}</span>
+                      <span className={cn("min-w-0 flex-[0_2_auto] truncate text-muted-foreground", size.sub)}>
+                        <Marked text={row.sub} words={words} />
+                      </span>
                     )}
                     {row.when && (
-                      <span className="ml-auto flex-none pl-2 text-xs text-muted-foreground">{row.when}</span>
+                      <span className="ml-auto flex-none pl-2 text-sm text-muted-foreground">{row.when}</span>
                     )}
                   </CommandItem>
                 ))}
               </CommandGroup>
             ))}
-            {none && <div className="px-2 py-3.5 text-center text-sm text-muted-foreground">No results</div>}
           </CommandList>
           <span role="status" aria-live="polite" className="sr-only">
-            {rows.length} result{rows.length === 1 ? "" : "s"} found
+            {options.length ? "" : `${found} result${found === 1 ? "" : "s"} found`}
           </span>
         </Command>
       </DialogContent>
