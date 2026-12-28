@@ -2,9 +2,9 @@
 // while of quiet, so a phone can dictate with a model it could never run and the desktop app needs no WebGPU. The audio goes to
 // a loopback port and nowhere else. Without whisper-server installed, the page runs Whisper itself (web/lib/dictation/engine.ts).
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 // ggerganov/whisper.cpp on Hugging Face; a download that does not match its hash is thrown away.
 export const MODELS: Record<string, { file: string; size: number; sha256: string }> = {
@@ -104,6 +104,28 @@ export function ensureWhisper(name: string) {
   busy = start(name)
     .catch((e) => { phase = "error"; error = String((e as Error).message ?? e); })
     .finally(() => { busy = null; });
+}
+
+/** How the person says "Hey Kaizen" (web/lib/dictation/voice.ts): the shape of a few samples, never the sound. Only their account can read the file. */
+const VOICE = () => join(homedir(), ".kaizen", "voice.json");
+export function readVoice(file = VOICE()): { samples: { shape: number[][]; text: string }[] } {
+  try { return { samples: voiceOf(JSON.parse(readFileSync(file, "utf8"))) ?? [] }; } catch { return { samples: [] }; }
+}
+const voiceOf = (v: any) => {
+  const ok = Array.isArray(v?.samples) && v.samples.length <= 12 && v.samples.every((s: any) =>
+    typeof s?.text === "string" && s.text.length <= 80 && Array.isArray(s.shape) && s.shape.length >= 10 && s.shape.length <= 150 &&
+    s.shape.every((f: any) => Array.isArray(f) && f.length === 12 && f.every((n: any) => Number.isFinite(n))));
+  return ok ? v.samples.map((s: any) => ({ shape: s.shape.map((f: number[]) => f.map((n) => Math.round(n * 1000) / 1000)), text: s.text })) : null;
+};
+/** False when it is not a voice. No samples: forgotten. */
+export function saveVoice(v: unknown, file = VOICE()) {
+  const samples = voiceOf(v);
+  if (!samples) return false;
+  if (!samples.length) { rmSync(file, { force: true }); return true; }
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(`${file}.tmp`, JSON.stringify({ samples }), { mode: 0o600 });
+  renameSync(`${file}.tmp`, file);
+  return true;
 }
 
 // What Whisper writes for sounds that are not speech: "[Music]", "(applause)", "♪".

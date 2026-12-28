@@ -10,7 +10,8 @@ const Dot = () => (
     className="size-3 flex-none rounded-full bg-primary [transform:scale(calc(.6+1.2*min(1,var(--lvl,0))))] transition-transform duration-75"
   />
 );
-const status = (live: Live) => (live.ending ? "Finishing…" : "Listening");
+const status = (live: Live) =>
+  live.ending ? "Finishing…" : live.left ? `Sending in ${live.left}. Keep talking to go on` : "Listening";
 
 function Words({ live, className }: { live: Live; className: string }) {
   const end = useRef<HTMLDivElement>(null);

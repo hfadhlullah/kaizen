@@ -109,6 +109,7 @@ const BY_DESIGN: Record<string, [string, RegExp]> = {
   "lib/notebook/deal.ts": ["the card-deal effect animates a node the editor engine owns", /getAnimations|animate\(|querySelector/],
   "lib/notes/rich.ts": ["contenteditable note editor", /contenteditable|contentEditable/i],
   "lib/dictation/engine.ts": ["microphone, Whisper worker and recording session", /getUserMedia|Worker/],
+  "lib/dictation/wake.ts": ["\"Hey Kaizen\": keeps the microphone open and finds the mic button on screen to hand it to", /kz-talk/],
   "lib/task/zoom.ts": ["pinch and wheel zoom gesture", /wheel|touch|pointer/],
   "lib/phone/sheet-swipe.ts": ["phone sheet swipe gesture", /touch|pointer/],
   "lib/phone/space-drag.ts": ["hold-Space-and-slide cursor gesture on the phone key bars", /pointer/],
@@ -218,6 +219,7 @@ const DOC_LOOKUPS: Record<string, [number, string]> = {
   "components/context/context-panel.tsx": [2, "the dialog form of the pane makes the rest of the app inert: the side menu and the page's other children"],
   "pages/tasks-page.tsx": [1, "scroll the row the keyboard moved to into view, by its data attribute"],
   "lib/icebox/use-ice-keys.ts": [2, "an open popup keeps the keys; scroll the row under the cursor into view, by its data attribute"],
+  "lib/dictation/wake.ts": [1, "\"Hey Kaizen\" presses a mic button on screen that can send, by its data attribute: the terminal's is drawn by term.js, outside React"],
   "lib/icebox/icebox-view.ts": [1, "focus a row's title after it opens, by its data attribute"],
   "lib/icebox/icebox-actions.ts": [1, "focus the current row's title after an action, by its data attribute"],
 };

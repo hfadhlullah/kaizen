@@ -2,8 +2,9 @@
 // for a phone; else Whisper runs in the page: audio never leaves the browser, and the model is fetched once and cached. The library and the models are pinned here and in chunks.ts. One session listens at a time; the button that
 // started it shows its state through dictation-store.ts.
 import { toast } from "@lib/core";
-import { openMic, savedMic } from "./mic.ts";
-import { ASR_MODELS, SAMPLE_RATE, insertAt, makeChunker, makeOrdered, modelFor, wav } from "./chunks.ts";
+import { openMic, savedMic, sendAfter } from "./mic.ts";
+import { afterWake, dropName, makeHush, phantom } from "./wake-rules.ts";
+import { ASR_MODELS, SAMPLE_RATE, insertAt, makeChunker, makeGate, makeOrdered, modelFor, wav } from "./chunks.ts";
 import { idleMic, markMic, openLive, setLive } from "./dictation-store.ts";
 
 const TFJS = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.0";
@@ -130,7 +131,7 @@ const phone = () => matchMedia("(pointer: coarse)").matches;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // The engine on the board's computer: true once it is ready, false when it is not installed there. The first start downloads
 // the model, so its progress shows on the button.
-async function loadPc(id: string): Promise<boolean> {
+export async function loadPc(id: string): Promise<boolean> {
   const post = { method: "POST", headers: { "content-type": "application/json" }, body: "{}" };
   let s = await fetch("/dictation/start", post).then((r) => (r.ok ? r.json() : { engine: false }));
   while (s.engine && s.phase !== "ready") {
@@ -152,6 +153,69 @@ async function pcText(a: Float32Array): Promise<string> {
   if (!r.ok) throw new Error(j.error ?? r.status);
   return j.text;
 }
+// The open microphone: its sound in blocks, to one listener at a time.
+export type Tap = { on(cb: ((c: Float32Array) => void) | null): void; close(): void; live(): boolean; resume(): void };
+export async function openTap(): Promise<Tap> {
+  let stream: MediaStream;
+  try {
+    stream = await openMic((audio) => navigator.mediaDevices.getUserMedia({ audio }), savedMic(), toast);
+  } catch (err: any) {
+    throw new Error(
+      err.name === "NotAllowedError"
+        ? "the microphone is blocked for this page. Allow it in the browser, then try again."
+        : err.message,
+    );
+  }
+  let ctx: AudioContext | null = null;
+  try {
+    const c = (ctx = new AudioContext({ sampleRate: SAMPLE_RATE }));
+    void c.resume(); // a phone starts it paused
+    await c.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET_SRC], { type: "text/javascript" })));
+    const src = c.createMediaStreamSource(stream),
+      tap = new AudioWorkletNode(c, "kz-tap");
+    src.connect(tap);
+    const gate = makeGate();
+    return {
+      on: (cb) => void (tap.port.onmessage = cb && ((e) => cb(gate(e.data)))),
+      live: () => c.state !== "closed" && stream.getTracks().every((t) => t.readyState === "live"),
+      resume: () => void c.resume(),
+      close() {
+        try {
+          tap.port.onmessage = null;
+          src.disconnect();
+          tap.disconnect();
+          stream.getTracks().forEach((t) => t.stop());
+          void c.close();
+        } catch {}
+      },
+    };
+  } catch (err) {
+    stream.getTracks().forEach((t) => t.stop());
+    void ctx?.close();
+    throw err;
+  }
+}
+// Asks for the microphone once, only so the inputs can be named, and lets go of it.
+export const askMic = () =>
+  navigator.mediaDevices.getUserMedia({ audio: true }).then((s) => s.getTracks().forEach((t) => t.stop()));
+
+// A microphone that is open already ("Hey Kaizen" listens with it, wake.ts), lent to a session: `lead` is what was said
+// before the session was ready, `woke` that the name started it, `named` that `lead` begins with the name, and `done` gives the microphone back.
+export type Loan = { tap: Tap; woke: boolean; named?: boolean; lead(): Float32Array[]; done(): void };
+let handed: Loan | null = null,
+  lender: (() => Loan | null) | null = null;
+export const setLender = (f: () => Loan | null) => void (lender = f);
+export const borrowMic = () => lender?.() ?? null;
+// Presses the mic button `el` with the microphone in hand. False when nothing took it.
+export function talkInto(el: HTMLElement, loan: Loan) {
+  handed = loan;
+  el.dispatchEvent(new Event("kz-talk"));
+  const took = !handed;
+  handed = null;
+  return took;
+}
+export const dictating = () => !!active || starting;
+
 // Sets the value as typing does: React keeps its own copy of a controlled field's value and drops an input event that
 // matches it, so the value goes in through the element's own setter.
 function setValue(f: Field, v: string) {
@@ -179,17 +243,20 @@ export const listeningFor = (id: string) => active?.id === id;
 // asks for the microphone and starts listening into the owner's target field. Text lands where the caret is when each chunk
 // arrives (or after the last insertion when the field is not focused), so typing while the mic is on is kept.
 export async function toggleMic(o: Owner) {
+  let loan = handed;
+  handed = null;
   if (active) {
     const mine = active.id === o.id;
     active.stop();
-    if (mine) return;
+    if (mine) return loan?.done();
   }
   // One press at a time: the model load and the permission prompt are both awaits a second press could slip through.
-  if (starting) return;
+  if (starting) return loan?.done();
   starting = true;
   const fail = (why: string) => {
     idleMic(o.id);
     starting = false;
+    loan?.done();
     toast(why);
   };
   markMic(o.id, { loading: true, busy: true, pct: null });
@@ -212,34 +279,24 @@ export async function toggleMic(o: Owner) {
   if (gone()) {
     idleMic(o.id);
     starting = false;
-    return;
+    return loan?.done();
   }
-  let stream: MediaStream;
+  let tap: Tap;
+  loan ??= lender?.() ?? null;
   try {
-    stream = await openMic((audio) => navigator.mediaDevices.getUserMedia({ audio }), savedMic(), toast);
+    tap = loan?.tap ?? (await openTap());
   } catch (err: any) {
-    return fail("Microphone not available: " + (err.name === "NotAllowedError" ? "permission denied" : err.message));
+    return fail("Microphone not available: " + err.message);
   }
+  const hangUp = () => (loan ? loan.done() : tap.close());
   // The field went away while the permission prompt was up (its dialog closed): nothing to type into.
   if (gone()) {
-    stream.getTracks().forEach((t) => t.stop());
+    hangUp();
     idleMic(o.id);
     starting = false;
     return;
   }
   if (active) active.stop();
-  let ctx: AudioContext, src: MediaStreamAudioSourceNode, tap: AudioWorkletNode;
-  try {
-    ctx = new AudioContext({ sampleRate: SAMPLE_RATE });
-    void ctx.resume(); // a phone starts it paused
-    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET_SRC], { type: "text/javascript" })));
-    src = ctx.createMediaStreamSource(stream);
-    tap = new AudioWorkletNode(ctx, "kz-tap");
-  } catch (err: any) {
-    stream.getTracks().forEach((t) => t.stop());
-    return fail("Microphone not available: " + err.message);
-  }
-  src.connect(tap);
   const f = o.target(),
     id = o.id,
     sid = Math.random().toString(36).slice(2), // chunk seqs are per session, so a result is matched by session id too
@@ -258,8 +315,18 @@ export async function toggleMic(o: Owner) {
     failed = false, // a piece was lost: what is left is written, not sent
     round = 0, // goes up when starting over
     asking = false;
-  const write = (t: string) => {
+  const woke = !!loan?.woke,
+    after = o.send ? sendAfter() : 0,
+    hush = makeHush();
+  let wrote = false, // something was put into the field as it came
+    left: number | null = null;
+  // The name that started it is not part of the message.
+  const own = (t: string) =>
+    woke && !round && !said && !wrote ? (loan?.named ? dropName(t) : (afterWake(t) ?? t)) : t;
+  const write = (raw: string) => {
+    const t = own(raw);
     if (hold) return void setLive(sid, { text: (said = [said, t].filter(Boolean).join(" ")), now: "" });
+    if (t) wrote = true;
     put(t);
   };
   const put = (t: string) => {
@@ -292,7 +359,7 @@ export async function toggleMic(o: Owner) {
       r = round;
     const now = await pcText(a).catch(() => "");
     asking = false;
-    if (n === seq && r === round && !stopping && !order.waiting) setLive(sid, { now });
+    if (n === seq && r === round && !stopping && !order.waiting) setLive(sid, { now: own(now) });
   };
   const live = pc && hold ? setInterval(() => void peek(), 900) : undefined;
   const drain = () => {
@@ -304,17 +371,33 @@ export async function toggleMic(o: Owner) {
       if (hold) {
         setLive(sid, null);
         put(said);
-        // Nothing said sends nothing: a bare Enter could answer a question the agent is asking.
-        if (how === "send" && said && !failed && f.isConnected) o.send?.();
       }
+      // Nothing said sends nothing: a bare Enter could answer a question the agent is asking.
+      if (how === "send" && (said || wrote) && !failed && f.isConnected) o.send?.();
     }
   };
-  tap.port.onmessage = (e) => {
-    const { level, ready } = chunker.push(e.data);
+  // Quiet for long enough after something was said: sent. The name and then nothing: put away.
+  const pauseOver = (quiet: number) => {
+    const spoken = (hold ? !!said && !phantom(said) : wrote) && !order.waiting && !failed;
+    if (after && spoken && quiet >= after) return sess.stop("send");
+    if (woke && !spoken && !order.waiting && quiet >= 8) return sess.stop(failed ? "keep" : "drop");
+    const n = after && spoken && quiet >= 1 ? Math.max(1, Math.ceil(after - quiet)) : null;
+    if (n === left) return;
+    left = n;
+    markMic(id, { left });
+    setLive(sid, { left });
+  };
+  // Typing in the field while it listens is not silence.
+  const typing = () => hush.reset();
+  const el = f instanceof HTMLElement ? f : null;
+  el?.addEventListener("keydown", typing);
+  const hear = (c: Float32Array) => {
+    const { level, ready } = chunker.push(c);
     f.style?.setProperty("--lvl", level);
     o.el?.style.setProperty("--lvl", level);
     sheet?.style.setProperty("--lvl", level);
     if (ready) flush();
+    pauseOver(hush.push(c));
   };
   const sess: Session = {
     id,
@@ -336,6 +419,7 @@ export async function toggleMic(o: Owner) {
     restart: () => {
       if (stopping) return;
       round++;
+      hush.reset();
       said = "";
       failed = false;
       chunker.reset();
@@ -352,14 +436,10 @@ export async function toggleMic(o: Owner) {
       markMic(id, { on: false });
       f.classList?.remove("dictating");
       f.style?.removeProperty("--lvl");
-      try {
-        tap.port.onmessage = null;
-        src.disconnect();
-        tap.disconnect();
-        stream.getTracks().forEach((t) => t.stop());
-        ctx.close();
-      } catch {}
+      el?.removeEventListener("keydown", typing);
+      tap.on(null);
       active = null;
+      hangUp();
       if (how === "drop") {
         idleMic(id);
         sessions.delete(sess);
@@ -376,4 +456,7 @@ export async function toggleMic(o: Owner) {
   f.classList?.add("dictating");
   if (hold) openLive(sid, phone() ? null : (f.hold ?? null), !!o.send);
   else f.focus();
+  const lead = loan?.lead() ?? [];
+  tap.on(hear);
+  lead.forEach(hear);
 }

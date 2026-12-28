@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.94.8",
+    "highlights": [
+      {
+        "title": "Hey Kaizen",
+        "text": "Say \"Hey Kaizen\" and start talking, no click needed. Turn it on in Settings, Keyboard & Dictation. It needs whisper.cpp on your computer, and the sound stays there. If it misses you, teach it your voice there: say the name six times."
+      },
+      {
+        "title": "Dictation sends by itself",
+        "text": "In a terminal or the chat, your words are sent after 3 quiet seconds, with a count first. Keep talking to go on. Change the seconds or turn it off in Settings."
+      }
+    ],
+    "fixes": [
+      "Settings says clearly where your speech is turned into text.",
+      "The microphone list in Settings fills in as soon as the microphone is allowed, and a meter shows what the picked one hears."
+    ]
+  },
+  {
     "version": "1.94.7",
     "highlights": [
       {

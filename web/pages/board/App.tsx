@@ -8,7 +8,7 @@ import { SourceMarks } from "@components/rail";
 import { Rail, Sprite } from "@components/shell";
 import { FootBar } from "@components/footer";
 import { ContextPanel } from "@components/context";
-import { DictationLive } from "@components/shared";
+import { DictationLive, WakeSign } from "@components/shared";
 import { Header } from "./header.tsx";
 import { KeyHelp } from "./help.tsx";
 import { Pages } from "./pages.tsx";
@@ -64,6 +64,7 @@ export function App() {
         <ContextPanel />
       </div>
       <DictationLive />
+      <WakeSign />
       <KeyHelp />
       <Portal />
     </TooltipProvider>

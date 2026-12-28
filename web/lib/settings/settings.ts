@@ -18,7 +18,7 @@ export const SETTINGS_NAV: [string, SettingsPage[]][] = [
       {
         id: "keyboard",
         title: "Keyboard & Dictation",
-        desc: "Shortcuts, and speech-to-text dictation run in the browser.",
+        desc: "Shortcuts, and talking instead of typing.",
         ico: "kbd",
       },
       { id: "terminal", title: "Terminal", desc: "Board terminals and the terminal dashboard.", ico: "term" },
@@ -301,6 +301,15 @@ export function genericSections(d: Data, env: Env): Map<string, Map<string, Item
     put("backup", "Contents", item("bk-what", "backup", w + "folders projects brain chats", "what"));
   }
   put("keyboard", "Dictation", item("v-mic", "mic", "microphone input device mic dictation shortcut"));
+  put(
+    "keyboard",
+    "Dictation",
+    item(
+      "v-wake",
+      "handsfree",
+      "hey kaizen wake word voice hands-free listen send by itself automatic silence seconds teach my voice train",
+    ),
+  );
   put("mobile", "Phone", item("phset", "phone", "phone mobile tailscale qr connect address setup"));
   put("mobile", "Phone", item("waset", "whatsapp", "whatsapp phone mobile qr message send"));
   put("integrations", "Google", item("gg-id", "google-id", "google oauth client id sheets write back"));

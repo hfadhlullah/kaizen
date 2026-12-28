@@ -53,12 +53,28 @@ export function MicButton({
       if (listeningFor(id)) stopDictation(true);
     };
   }, []);
+  const press = () => {
+    if (target.current) void toggleMic({ id, el: wrap.current, target: () => target.current!, send });
+  };
+  // "Hey Kaizen" (lib/dictation/wake.ts) presses the ones that can send.
+  const latest = useRef(press);
+  latest.current = press;
+  useEffect(() => {
+    const el = wrap.current,
+      on = () => latest.current();
+    el?.addEventListener("kz-talk", on);
+    return () => el?.removeEventListener("kz-talk", on);
+  }, []);
   if (!hasMic()) return null;
   return (
-    <span ref={wrap} className={cn("inline-flex", className)}>
+    <span ref={wrap} data-kz-talk={send ? "field" : undefined} className={cn("inline-flex", className)}>
       <IconButton
         icon={
-          st.on ? (
+          st.on && st.left ? (
+            <i title="Sends by itself. Keep talking or type to go on" className="text-sm not-italic tabular-nums">
+              {st.left}
+            </i>
+          ) : st.on ? (
             <Vu />
           ) : st.loading && st.pct != null ? (
             <i className="text-[10px] not-italic tabular-nums">{st.pct}%</i>
@@ -71,7 +87,7 @@ export function MicButton({
         onClick={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (target.current) void toggleMic({ id, el: wrap.current, target: () => target.current!, send });
+          press();
         }}
       />
     </span>

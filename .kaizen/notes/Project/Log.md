@@ -411,3 +411,4 @@ updated: 2026-11-16
 - 2026-12-28 direct change — Web board/Home workspace, Phone layout, Run workspace: past runs from the panel button, × ends Home on a phone, 640px is a phone everywhere
 - 2026-12-28 direct change — Web board/Cards (Search), Home workspace (moving tabs), Run workspace (History reads runs), Editor, Terminal screen and paste, Kept panes, Sources and icebox/Icebox page: Search only finds workspaces and tasks, tabs move between a workspace and Home, terminal links open in the default browser
 - 2026-12-28 direct change — Web board/Tasks, Terminals: opening old work no longer reopens it, inbox lines keep their identity and notes, Not started and Mark done; an agent's spinner stays on while it thinks
+- 2026-12-28 direct change — Web board/Dictation, Settings phone and dictation: "Hey Kaizen" starts dictation, what was said is sent after a pause, Speech to text is a row of its own; "Hey Kaizen" can be taught one voice

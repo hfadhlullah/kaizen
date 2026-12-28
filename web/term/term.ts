@@ -487,6 +487,9 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
       if (term.textarea) mic!.press(micId, b, term.textarea, into);
     };
     b.onclick = press;
+    // "Hey Kaizen" (lib/dictation/wake.ts) presses it, also when the phone's big key is an Enter key.
+    b.dataset.kzTalk = "terminal";
+    b.addEventListener("kz-talk", press);
     return { b, press };
   };
   let stopViewport = () => {};

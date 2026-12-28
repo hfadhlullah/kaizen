@@ -11,9 +11,38 @@ export const rms = (c: ArrayLike<number>) => {
   for (let i = 0; i < c.length; i++) s += c[i] * c[i];
   return Math.sqrt(s / c.length);
 };
+// Whether a block is talking. The microphone's own gate says so where there is one, else a fixed level does.
+const marked = new WeakMap<Float32Array, boolean>();
+export const isLoud = (c: Float32Array) => marked.get(c) ?? rms(c) > VOICED_RMS;
+/** Learns how loud the room is and marks each block: a phone turns its microphone up until a fan or a street is as loud as a
+ * voice was meant to be. The room is the quietest quarter second of the last four; talking is well above it. A voice always
+ * has gaps, and the limit has a top, so long talking is never taken for the room. */
+export function makeGate() {
+  const lows: number[] = [];
+  let sum = 0,
+    n = 0;
+  return (c: Float32Array) => {
+    const r = rms(c);
+    sum += r * r * c.length;
+    n += c.length;
+    if (n >= SAMPLE_RATE / 4) {
+      lows.push(Math.sqrt(sum / n));
+      if (lows.length > 16) lows.shift();
+      sum = n = 0;
+    }
+    const room = lows.length > 1 ? Math.min(...lows) : 0;
+    marked.set(c, r > Math.min(0.06, Math.max(VOICED_RMS, room * 2.2)));
+    return c;
+  };
+}
 // The meter: 0 to 1 (two decimals, as the CSS variable has always been written).
 export const meter = (r: number) => Math.min(1, r * 8).toFixed(2);
 
+export const joinBlocks = (buf: Float32Array[]) =>
+  join(
+    buf,
+    buf.reduce((n, c) => n + c.length, 0),
+  );
 const join = (buf: Float32Array[], len: number) => {
   const a = new Float32Array(len);
   let o = 0;
@@ -62,7 +91,7 @@ export function makeChunker({ max = MAX_CHUNK, minVoiced = MIN_VOICED, silence =
       buf.push(c);
       len += c.length;
       const r = rms(c);
-      if (r > VOICED_RMS) {
+      if (isLoud(c)) {
         voiced += c.length;
         quiet = 0;
       } else quiet += c.length;

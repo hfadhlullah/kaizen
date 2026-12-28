@@ -1,6 +1,6 @@
 // `kaizen web`: the board in a browser. A loopback HTTP server over state.ts and
 // one HTML page; the page never sees the filesystem, only JSON.
-import { ensureWhisper, findServer, MAX_AUDIO, MODELS, stopWhisper, transcribe, whisperStatus } from "./whisper.ts";
+import { ensureWhisper, findServer, MAX_AUDIO, MODELS, stopWhisper, transcribe, whisperStatus, readVoice, saveVoice } from "./whisper.ts";
 import { bypassForLaunch, agentEnabled, argsOf, commandOf, prefersBypass, publicPref, readPrefs, savePrefs, withEnv } from "./agent-prefs.ts";
 import { awakeHolder, wantAwake } from "./keep-awake.ts";
 import { existsSync, readdirSync, readlinkSync, statSync, lstatSync, realpathSync, readFileSync, renameSync, watch, appendFileSync, mkdirSync, cpSync, rmSync, writeFileSync, type FSWatcher } from "node:fs";
@@ -1317,13 +1317,22 @@ export async function web(repoDir: string, opts: Opts = {}) {
         ensureWhisper(MODELS[want] ? want : "small");
         return json(whisperStatus());
       }
+      // "Hey Kaizen" in the person's own voice: read by the page that listens, written by the one that teaches.
+      if (req.method === "GET" && path === "/dictation/voice") return sameOrigin(req) ? json(readVoice()) : bad("cross-origin request refused", 403);
+      if (req.method === "POST" && path === "/dictation/voice") {
+        const refused = strict(req);
+        if (refused) return refused;
+        return saveVoice(await req.json().catch(() => null)) ? json({ ok: true }) : bad("not a voice");
+      }
       if (req.method === "POST" && path === "/dictation") {
         if (!sameOrigin(req)) return bad("cross-origin request refused", 403);
         if (!/^audio\/wav/i.test(req.headers.get("content-type") ?? "")) return bad("audio/wav body expected", 415);
         if (Number(req.headers.get("content-length") ?? 0) > MAX_AUDIO) return bad("recording too long", 413);
         const bytes = new Uint8Array(await req.arrayBuffer());
         if (bytes.length > MAX_AUDIO) return bad("recording too long", 413);
-        try { return json({ text: await transcribe(bytes, (await dictationSetting("language")) || "auto", await dictationSetting("words")) }); } catch (e) { return bad(String((e as Error).message ?? e), 503); }
+        // "Hey Kaizen" is too short to guess a language from, and My words shown to Whisper would make it hear them in noise.
+        const wake = url.searchParams.get("wake") === "1", said = (await dictationSetting("language")) || "auto";
+        try { return json({ text: await transcribe(bytes, wake && said === "auto" ? "english" : said, wake ? "" : await dictationSetting("words")) }); } catch (e) { return bad(String((e as Error).message ?? e), 503); }
       }
       // The phone's Attach key: any file, saved on this computer under its own name, and its path typed into the terminal.
       if (req.method === "POST" && path === "/term-file") {

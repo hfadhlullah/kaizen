@@ -162,7 +162,7 @@ test("rows sit on their page in the order the page asks for, with the project-on
       .get("keyboard")!
       .get("Dictation")!
       .map((i) => i.kind),
-  ).toEqual(["mic"]);
+  ).toEqual(["mic", "handsfree"]);
   expect(
     g
       .get("terminal")!

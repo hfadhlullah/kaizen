@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "bun:test";
-import { clean, echoes, glossary, heard, modelFile, speech, transcribe, whisperStatus } from "./whisper.ts";
+import { clean, echoes, glossary, heard, modelFile, readVoice, saveVoice, speech, transcribe, whisperStatus } from "./whisper.ts";
 
 const body = "a small model";
 const models = { m: { file: "m.bin", size: body.length, sha256: createHash("sha256").update(body).digest("hex") } };
@@ -60,4 +60,20 @@ test("the list written out for a mumble is not taken for speech, a word from it 
 test("nothing is transcribed before the engine runs", async () => {
   expect(whisperStatus().phase).toBe("off");
   await expect(transcribe(new Uint8Array(1))).rejects.toThrow("not running");
+});
+
+test("a taught voice is kept for its owner only, checked, and forgotten when emptied", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "kz-voice-")), "sub", "voice.json");
+  const shape = Array.from({ length: 20 }, () => Array(12).fill(0.12345));
+  expect(readVoice(file)).toEqual({ samples: [] });
+  expect(saveVoice({ samples: [{ shape, text: "Hey Kaisen." }], extra: "x" }, file)).toBe(true);
+  expect(readVoice(file).samples[0]).toEqual({ shape: shape.map((f) => f.map(() => 0.123)), text: "Hey Kaisen." });
+  if (process.platform !== "win32") expect(statSync(file).mode & 0o777).toBe(0o600);
+  for (const bad of [null, {}, { samples: [{ shape: [[1]], text: "" }] }, { samples: [{ shape: shape.map(() => Array(12).fill("1")), text: "" }] }, { samples: [{ shape }] }])
+    expect(saveVoice(bad, file)).toBe(false);
+  expect(readVoice(file).samples.length).toBe(1);
+  writeFileSync(file, "not json");
+  expect(readVoice(file)).toEqual({ samples: [] });
+  expect(saveVoice({ samples: [] }, file)).toBe(true);
+  expect(existsSync(file)).toBe(false);
 });

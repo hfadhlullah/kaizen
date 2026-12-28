@@ -5,7 +5,7 @@ import { motion, setHost } from "@lib/core";
 import { askNotify, notifyOn, playSound, SOUNDS, soundPick } from "@lib/core";
 import { navigate } from "@lib/router";
 import { cardKey as key, dirHeader, getServer, load } from "@lib/server";
-import { startTerminalDictation } from "@lib/dictation";
+import { startTerminalDictation, startWake } from "@lib/dictation";
 import { FONT_MAX, FONT_MIN, fontRead, fontSet } from "@lib/terminal";
 import { newTask, runPopup, via } from "@lib/board";
 import { cardHref, gitProjects, isHomeDir, wsHref } from "@lib/rail";
@@ -52,6 +52,7 @@ function openCardIn({ dir, id, text }: { dir: string; id?: string; text?: string
 
 export function initHost() {
   startTerminalDictation();
+  startWake();
   setHost({
     open: {
       card: openCardIn,

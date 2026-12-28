@@ -313,6 +313,22 @@ Either way the first press downloads the model from huggingface.co, once. `small
 the board — switches to `tiny`, `base`, or `large-v3-turbo` (574 MB on your computer, about 1.5 GB in the
 page), the most accurate, which needs a capable GPU.
 
+**It sends by itself.** In a terminal or the chat, what you said is sent after 3 quiet seconds. A count shows
+first; keep talking (or typing, in the chat) and it waits again. Settings → Keyboard & Dictation → *Send by itself*
+changes it to 2 or 5 seconds, or off. Other fields are never sent for you.
+
+**Hey Kaizen.** Turn it on in the same place and say "Hey Kaizen" to start dictating without touching anything, in one
+breath with your message or with a pause after it. The words go to the terminal or chat you used last, else to one on
+screen, else the chat opens. Say nothing for 8 seconds and it closes. It needs whisper.cpp on your computer: the start of each
+sentence it hears is turned into text there, and goes nowhere else. It listens only while kaizen is on screen, in the
+browser where you turned it on, and a mic with a green dot shows that it does (in the footer, or at the top on a phone).
+Anyone near the microphone can say it, so leave it off where that matters.
+
+If it sometimes misses you, press *Your voice* → **Teach** and say "Hey Kaizen" six times, with a short pause between. It then
+knows the name by how you sound too, not only by what Whisper wrote. Your computer keeps the pattern of your voice
+(`~/.kaizen/voice.json`), never the recording, and your phone uses it as well. **Forget** deletes it. It is not a lock:
+someone else can still say the name.
+
 **Dictation language.** Whisper knows many languages. On `auto` it guesses yours again for every
 sentence, which can go wrong on a short one. Pick yours under Settings → Keyboard & Dictation →
 *Dictation language* (Indonesian, English and others): it stops guessing, and it is faster. Single English words in

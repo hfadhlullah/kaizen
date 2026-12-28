@@ -38,6 +38,16 @@ You can talk instead of type. Every terminal has a microphone, the phone has a b
 - With the board's engine the sentence being said is re-read about every 0.9 s.
 - Send with nothing said presses no Enter.
 
+### Send by itself and "Hey Kaizen" (2026-12-28)
+- Send by itself (`kz-send-after`, per browser: 0, 2, 3 or 5 s, default 3): `pauseOver` in `engine.ts` counts quiet (`makeHush`) once something was said and every transcript is in, shows `left` in the live panel or on the mic button, then ends with `send`. Only where the owner has a `send`. What Whisper writes for a cough (`phantom`) is never sent.
+- "Hey Kaizen" (`kz-wake`, per browser, off by default): `wake.ts` keeps one `Tap` (the open microphone) while the page is visible; `makeEar` in `wake-rules.ts` picks the first 2.5 s after a pause, `POST /dictation?wake=1` turns it into text (English when the language is `auto`, without My words: both made it mishear), and `afterWake` looks for the name.
+- The open microphone is handed over as a `Loan` with what was said so far, so nothing is lost, and comes back when the session ends. A mic button pressed by hand borrows it too.
+- It presses a mic button marked `data-kz-talk` with a `kz-talk` event: the one last focused, else a terminal's, else the chat's.
+- One window per browser listens (Web Lock `kz-wake`). `WakeSign` (`components/shared`) shows it in the footer and at the top of a phone.
+- A taught voice (`voice.ts`, `teach.ts`, `components/dictation`): six samples kept as MFCC shapes with what Whisper wrote, in `~/.kaizen/voice.json` (0600; `readVoice`/`saveVoice` in `cli/whisper.ts`, `GET`/`POST /dictation/voice`; no samples deletes it). When the text is not the name, `makeKnower` lays the sound over the samples (dynamic time warping); the limit comes from how far the samples are from each other, looser when the text is close or a known mishearing. Measured with four generated voices: 14 of 32 new tries known by text, 32 of 32 with the voice, 0 of 64 other phrases. Not yet measured on many real voices.
+- What counts as talking follows the room (`makeGate` in `chunks.ts`, one per open microphone): a phone turns its microphone up, so a fixed level never heard the end of a phrase.
+- It needs the board's engine; the in-page Whisper is never used for it.
+
 ### Language and My words (2026-12-24)
 - `dictation.language` is a name Whisper knows or `auto`, which guesses it for each piece of speech. In the page the same setting is passed to the worker.
 - `dictation.words`: names and terms separated by commas or lines. `glossary()` shows them to Whisper as a prompt, cut at 400 characters. On a mumble Whisper can write out the list it was shown: `echoes()` spots a text holding nothing but words from it, the piece is heard again without the list, and `heard()` picks between the two. This needs the board's engine.

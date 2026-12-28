@@ -5,6 +5,7 @@ export * from "./chip.tsx";
 export * from "./client-mark.tsx";
 export * from "./confirm-dialog.tsx";
 export * from "./dictation-live.tsx";
+export * from "./wake-sign.tsx";
 export * from "./empty-state.tsx";
 export * from "./field.tsx";
 export * from "./filter-popover.tsx";

@@ -9,7 +9,7 @@ import { BrainRow } from "./brain-row.tsx";
 import { BrowserRow } from "./browser-row.tsx";
 import { CleanupRow } from "./cleanup-row.tsx";
 import { IntegrationRow } from "./integration-row.tsx";
-import { MicRow } from "./mic-row.tsx";
+import { HandsFreeRows, MicRow } from "./mic-row.tsx";
 import { PhoneCard, WhatsAppCard } from "@components/phone";
 import { OrchestrationFlow } from "./orchestration-flow.tsx";
 import { SettingRow } from "./setting-row.tsx";
@@ -41,6 +41,8 @@ export function SettingsItem({ item }: { item: Item }) {
       return <BackupRow which={ref} />;
     case "mic":
       return <MicRow />;
+    case "handsfree":
+      return <HandsFreeRows />;
     case "phone":
       return (
         <div id="phset" className="px-3.5 py-2.5">
