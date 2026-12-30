@@ -12,7 +12,7 @@ test.skipIf(process.platform === "win32")("Notes can list, save, rename and dele
   writeFileSync(join(notes, "now.md"), "Old.");
   const port = 20000 + Math.floor(Math.random() * 20000), base = `http://127.0.0.1:${port}`;
   const p = Bun.spawn([process.execPath, join(import.meta.dir, "install.ts"), "web", "--foreground", "--no-open", "--port", String(port)],
-    { env: { ...process.env, PATH: `${join(home, "bin")}:${process.env.PATH}`, HOME: home, USERPROFILE: home, KAIZEN_HOME: join(home, "kz") }, stdout: "ignore", stderr: "ignore" });
+    { cwd: home, env: { ...process.env, PATH: `${join(home, "bin")}:${process.env.PATH}`, HOME: home, USERPROFILE: home, KAIZEN_HOME: join(home, "kz") }, stdout: "ignore", stderr: "ignore" });
   try {
     for (let i = 0; i < 100; i++) { try { if ((await fetch(base + "/")).ok) break; } catch { /* not up yet */ } await Bun.sleep(100); }
     const post = (path: string, body: object) => fetch(base + path, { method: "POST", headers: { origin: base, "content-type": "application/json" }, body: JSON.stringify({ dir: brain, ...body }) });

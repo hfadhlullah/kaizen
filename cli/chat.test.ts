@@ -250,9 +250,9 @@ test("parseLine and takeMoves", () => {
     .toEqual({ t: "step", step: { kind: "cmd", text: "cat a.md", ok: false } });
   expect(parseLine(`{"type":"item.completed","item":{"type":"file_change","changes":[{"path":"a.ts"}],"status":"completed"}}`))
     .toEqual({ t: "step", step: { kind: "edit", text: "a.ts", ok: true } });
-  expect(takeMoves("ok\n\n[[kaizen:project A]]\n")).toEqual({ text: "ok", move: { op: "project", arg: "A" }, run: null, task: null, taskAdd: null });
-  expect(takeMoves("ok\n[[kaizen:task BeWise | Phase 5: Bank Jago first | hold the rest]]").task).toEqual({ project: "BeWise", goal: "Phase 5: Bank Jago first | hold the rest" });
-  expect(takeMoves("[[kaizen:task-add BeWise | abc | also hold BNI]]").taskAdd).toEqual({ project: "BeWise", id: "abc", text: "also hold BNI" });
+  expect(takeMoves("ok\n\n[[kaizen:project A]]\n")).toEqual({ text: "ok", move: { op: "project", arg: "A" }, run: null, tasks: [], taskAdds: [] });
+  expect(takeMoves("ok\n[[kaizen:task BeWise | Phase 5: Bank Jago first | hold the rest]]").tasks).toEqual([{ project: "BeWise", goal: "Phase 5: Bank Jago first | hold the rest" }]);
+  expect(takeMoves("[[kaizen:task-add BeWise | abc | also hold BNI]]").taskAdds).toEqual([{ project: "BeWise", id: "abc", text: "also hold BNI" }]);
   // Only a line of its own counts: a move quoted inside a sentence is text.
   expect(takeMoves("write `[[kaizen:project A]]` to move").move).toBeNull();
 });
@@ -440,6 +440,18 @@ const simpleTurn = (text: string, project: string) => new Promise<string>((res) 
   const why = sendChat(base, null, text, project, board, (e) => { if (e.t === "chat") id = e.id; if (e.t === "done") res(id); }, false, [], true);
   if (why) throw new Error(why);
 });
+test.if(posix)("every task line in a reply is saved, in order, each with its own line; a repeated one once", async () => {
+  const tasks: string[] = [], adds: string[] = [];
+  board.task = (dir, goal) => { tasks.push(goal); return goal === "Bad" ? { error: "disk full" } : { ok: true, id: "T-" + tasks.length }; };
+  board.taskAdd = (_, id, text) => { adds.push(id + "|" + text); return { ok: true }; };
+  fake(say(`Saved.\n[[kaizen:task A | Fix the footer]]\n[[kaizen:task D | Fix the footer]]\n[[kaizen:task A | Bad]]\n[[kaizen:task A | Fix the footer]]\n[[kaizen:task-add A | t1 | one]]\n[[kaizen:task-add A | t1 | two]]`));
+  const { id } = await turn(null, "add these", projA);
+  expect(tasks).toEqual(["Fix the footer", "Fix the footer", "Bad"]);
+  expect(adds).toEqual(["t1|one", "t1|two"]);
+  const steps = readChat(base, id)!.messages[1]!.steps!.filter((s) => s.kind === "project");
+  expect(steps.map((s) => [s.text, s.ok])).toEqual([["Added a task in A", true], ["Added a task in D", true], ["Could not add the task: disk full", false], ["Added to a task in A", true], ["Added to a task in A", true]]);
+});
+
 test.if(posix)("a Simple chat gets its own rules and never the lite/full question; its task step carries the task", async () => {
   board.task = () => ({ ok: true, id: "T-9" });
   fakeClaude(claudeSay(`Saved it.\n[[kaizen:task ${join(root, "A")} | add a dark mode]]`)); only("claude"); pathBin();

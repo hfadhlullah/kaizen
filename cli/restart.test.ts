@@ -260,6 +260,43 @@ test.skipIf(process.platform !== "linux")("terminals and agents of the + menu co
   }
 }, 60_000);
 
+// A dev board next to the app, on the same home folder: what the app has open is not left over from a crash.
+test.skipIf(process.platform !== "linux")("a second board starts nothing while the board whose agents are listed still runs", async () => {
+  const homeDir = join(root, "home-beside"), proj = join(homeDir, "a"), st = join(proj, ".kaizen"), bin = join(root, "bin-beside"), starts = join(homeDir, "starts");
+  for (const d of [st, join(homeDir, ".kaizen"), join(homeDir, ".claude"), bin]) mkdirSync(d, { recursive: true });
+  writeFileSync(join(homeDir, ".kaizen", "projects"), proj + "\n");
+  writeFileSync(join(bin, "claude"), `#!/bin/sh\necho x >> "${starts}"\nwhile read x; do :; done\n`, { mode: 0o755 });
+  const repo = join(import.meta.dir, ".."), file = join(homeDir, ".kaizen", "resume-after-upgrade.json"), count = () => { try { return readFileSync(starts, "utf8").split("x").length - 1; } catch { return 0; } };
+  const board = async (port: number) => {
+    const p = Bun.spawn([process.execPath, join(repo, "cli", "install.ts"), "web", "--port", String(port), "--no-open", "--foreground"], {
+      cwd: proj, stdout: "ignore", stderr: "ignore",
+      env: { ...process.env, HOME: homeDir, USERPROFILE: homeDir, KAIZEN_HOME: repo, CLAUDE_CONFIG_DIR: join(homeDir, ".claude"),
+        PATH: `${bin}:/usr/bin:/bin`, SHELL: "/bin/false", DISPLAY: "", WAYLAND_DISPLAY: "", TERMINAL: "", TMUX: "" },
+    });
+    for (let i = 0; ; i++) { try { await fetch(`http://127.0.0.1:${port}/state`); return p; } catch { if (i > 150) throw new Error("board did not start"); await Bun.sleep(50); } }
+  };
+  const port = freePort(), at = `http://127.0.0.1:${port}`, all: Bun.Subprocess[] = [];
+  try {
+    const first = await board(port); all.push(first);
+    await fetch(at + "/shell", { method: "POST", headers: { "content-type": "application/json", origin: at }, body: JSON.stringify({ dir: st, agent: "claude" }) });
+    for (let i = 0; i < 120 && !existsSync(file); i++) await Bun.sleep(50);
+    expect(JSON.parse(readFileSync(file, "utf8"))).toMatchObject({ crash: true, board: { pid: first.pid } });
+    const second = await board(freePort()); all.push(second);
+    await Bun.sleep(500);
+    expect(count()).toBe(1);
+    second.kill("SIGTERM"); await second.exited;
+    // The first board's list is as it was; once that board died, the next one does bring its agent back.
+    expect(JSON.parse(readFileSync(file, "utf8")).board.pid).toBe(first.pid);
+    first.kill("SIGKILL"); await first.exited;
+    all.push(await board(freePort()));
+    for (let i = 0; i < 60 && count() < 2; i++) await Bun.sleep(50);
+    expect(count()).toBe(2);
+  } finally {
+    for (const p of all) p.kill("SIGKILL");
+    Bun.spawnSync(["pkill", "-f", `${bin}/`]);
+  }
+}, 60_000);
+
 // A computer shutting down ends terminals and board together.
 test.skipIf(!posix)("a terminal ended from outside a moment ago still counts as open; one kaizen closed, or that ended by itself, does not", async () => {
   for (const [k, cmd] of [["cut-term", "sleep 60"], ["cut-shut", "sleep 60"], ["cut-done", "exit 0"]] as const) startPty(k, ["sh", "-c", cmd], root);

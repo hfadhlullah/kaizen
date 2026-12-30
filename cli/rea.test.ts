@@ -129,7 +129,7 @@ test("G-02 G-07 the board applies only the plan it showed, with its token, and r
   chmodSync(join(bin, "npx"), 0o755); chmodSync(join(bin, "npm"), 0o755);
   const port = 20000 + Math.floor(Math.random() * 20000);
   const p = Bun.spawn([process.execPath, join(import.meta.dir, "install.ts"), "web", "--foreground", "--no-open", "--port", String(port)],
-    { env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home, USERPROFILE: home, KAIZEN_HOME: join(home, "kz") }, stdout: "ignore", stderr: "ignore" });
+    { cwd: home, env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, HOME: home, USERPROFILE: home, KAIZEN_HOME: join(home, "kz") }, stdout: "ignore", stderr: "ignore" });
   try {
     const base = `http://127.0.0.1:${port}`;
     for (let i = 0; i < 100; i++) { try { if ((await fetch(base + "/")).ok) break; } catch { /* not up yet */ } await Bun.sleep(100); }

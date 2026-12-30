@@ -5,7 +5,7 @@ import { mkdtempSync,mkdirSync,writeFileSync,readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { taskAction,taskEvent,dispatchReady,taskList,taskView,reconcile,autoRecover,QUIET_MS } from './task-service.ts';
-import { readTask,mutateTask,addEvent } from './tasks.ts';
+import { readTask,mutateTask,addEvent,boardMark,boardRuns } from './tasks.ts';
 import { listResults } from './task-results.ts';
 import { setRunState,finishRun } from './state.ts';
 function fixture(runner='full') {
@@ -520,4 +520,75 @@ test('a task saved for later starts nothing, can be reworded until it starts, an
  expect(picks).toEqual([{kind:'lite',yolo:false,asks:true}]);
  expect(readTask(f.state,t.id)!.asks).toBe(true);
  expect(()=>taskAction(f.state,{op:'edit',id:t.id,revision:t.revision,goal:'Other',operationId:'late'},hooks)).toThrow('already started');
+});
+// A message added before planning, planned from, and never receipted by the agent.
+const planned=()=>{const f=fixture();f.ack();f.send('message',{text:'Also cover item 8',baseResultId:null});f.event({type:'boundary'});dispatchReady(f.state,f.created.id,f.hooks);f.ack();return f;};
+test('a plan published without a receipt settles the message it was planned from, and the approval starts one launch',()=>{
+ const f=planned();expect(f.now().inputs.map(i=>i.state)).toEqual(['dispatched']);
+ f.send('message',{text:'Sent while it plans',baseResultId:null});
+ f.event({type:'proposal',text:'Build all 8'});
+ // The message the agent has not seen stays queued.
+ expect(f.now().inputs.map(i=>i.state)).toEqual(['applied','queued']);
+ const before=f.count();f.send('confirm',{decisionId:f.now().pendingDecision!.id});
+ expect(f.count()).toBe(before+1);
+ expect(f.now().inputs.map(i=>i.state)).toEqual(['applied','dispatched','dispatched']);expect(f.now().status).toBe('working');
+ // A late receipt for the settled message is fine.
+ f.ack();f.event({type:'receipt',inputIds:f.now().inputs.map(i=>i.id),outcome:'applied'});
+ expect(f.now().inputs.every(i=>i.state==='applied')).toBe(true);
+});
+test('a task already stuck with its approval behind an old message starts on the next pass, and so does an answer to a question',()=>{
+ const f=planned();f.event({type:'proposal',text:'Build all 8'});
+ // As an older version left it: approved and queued, the old message still dispatched.
+ mutateTask(f.state,f.created.id,{revision:f.now().revision,opId:'old-shape'},t=>{t.pendingDecision=null;t.safe=true;t.status='draft';t.inputs[0]!.state='dispatched';t.inputs.push({...t.inputs[0]!,id:'x:continue',intent:'answer',text:'The current plan is approved.',state:'queued',at:Date.now()-600_000});});
+ const before=f.count();const up=dispatchReady(f.state,f.created.id,f.hooks);
+ expect(f.count()).toBe(before+1);expect(up.launch!.inputIds).toEqual([up.inputs[0]!.id,'x:continue']);
+ const g=planned();g.event({type:'question',text:'Which date?'});const n=g.count();
+ g.send('message',{text:'November 21',baseResultId:null});expect(g.count()).toBe(n+1);expect(g.now().launch!.inputIds).toHaveLength(2);
+});
+test('a retry with nothing to send leaves the task file as it is',()=>{
+ const f=planned();f.event({type:'receipt',inputIds:f.now().launch!.inputIds});f.event({type:'boundary'});
+ const file=join(f.state,'tasks',f.created.id,'task.json'),was=readFileSync(file,'utf8');
+ for(let i=0;i<50;i++)dispatchReady(f.state,f.created.id,f.hooks);
+ expect(readFileSync(file,'utf8')).toBe(was);
+});
+test('an approval that cannot be sent says so under Needs you, and Resume sends it',()=>{
+ const f=fixture();f.ack();f.event({type:'proposal',text:'Build it'});
+ mutateTask(f.state,f.created.id,{revision:f.now().revision,opId:'blocked'},t=>{t.pendingDecision=null;t.safe=true;t.status='draft';t.launch!.phase='started';t.inputs.push({id:'x:continue',intent:'answer',text:'The current plan is approved.',state:'queued',at:Date.now(),baseResult:null,baseRun:t.activeRun});});
+ const gone={...f.hooks,alive:()=>false};
+ mutateTask(f.state,f.created.id,{revision:f.now().revision,opId:'pty'},t=>{t.launch!.phase='interrupted';});
+ // Fresh: it may still go out.
+ expect(reconcile(f.state,f.now(),gone).status).toBe('draft');
+ mutateTask(f.state,f.created.id,{revision:f.now().revision,opId:'age'},t=>{t.inputs.at(-1)!.at-=61_000;});
+ const stuck=reconcile(f.state,f.now(),gone),view=taskView(f.state,stuck,gone);
+ expect(view.attention).toMatchObject({category:'needs-you'});expect(view.attention.reason).toContain('Your approval was saved');expect(view.actions.resume).toBe(true);
+ expect(autoRecover(f.state,stuck,gone).status).toBe('interrupted');
+ const before=f.count();taskAction(f.state,{op:'resume',id:f.created.id,revision:f.now().revision,operationId:'again'},gone);
+ expect(f.count()).toBe(before+1);expect(f.now().launch!.inputIds).toEqual(['x:continue']);
+});
+test('a second board leaves the first one\'s task alone while that board runs, and takes over once it is gone',async()=>{
+ const f=fixture();f.ack();
+ const other=Bun.spawn([process.execPath,'-e','setInterval(()=>{},1000)'],{stdout:'ignore',stderr:'ignore'});
+ try{
+  // The launch belongs to the other process; this one sees no terminal for it.
+  mutateTask(f.state,f.created.id,{revision:f.now().revision,opId:'theirs'},t=>{t.launch!.board=boardMark(other.pid);});
+  const here={...f.hooks,alive:()=>false},was=f.now().revision,before=f.count();
+  expect(reconcile(f.state,f.now(),here).status).toBe('working');expect(autoRecover(f.state,f.now(),here).revision).toBe(was);
+  expect(taskView(f.state,f.now(),here)).toMatchObject({agentAlive:true,actions:{resume:false,stop:true}});
+  // A decision given here is saved, and its own board sends it.
+  f.event({type:'proposal',text:'Build it'});taskAction(f.state,{op:'confirm',id:f.created.id,revision:f.now().revision,operationId:'yes',decisionId:f.now().pendingDecision!.id},here);
+  expect(f.count()).toBe(before);expect(f.now().inputs.at(-1)!.state).toBe('queued');
+  // Stop waits for that board to end its agent.
+  taskAction(f.state,{op:'stop',id:f.created.id,revision:f.now().revision,operationId:'halt'},here);
+  expect(reconcile(f.state,f.now(),here).status).toBe('stopping');
+  other.kill();await other.exited;
+  expect(reconcile(f.state,f.now(),here).status).toBe('interrupted');
+  // The number again in use by another process is not that board.
+  expect(boardRuns({...boardMark(process.pid),start:'another start'})).toBe(false);expect(boardRuns(boardMark(process.pid))).toBe(true);
+ }finally{other.kill();}
+});
+test('a task marked as ended while its agent is alive goes back to work, and is noticed again when it really ends',()=>{
+ const f=fixture();f.ack();
+ expect(reconcile(f.state,f.now(),{...f.hooks,alive:()=>false}).status).toBe('interrupted');
+ const back=reconcile(f.state,f.now(),f.hooks);expect(back).toMatchObject({status:'working',queuePaused:false});expect(back.error).toBeUndefined();
+ expect(reconcile(f.state,f.now(),{...f.hooks,alive:()=>false}).status).toBe('interrupted');
 });

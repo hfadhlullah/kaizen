@@ -115,7 +115,7 @@ ${tasksList || "(none)"}
 Each project's kaizen runs live in <project>/.kaizen/runs/<id>/ (state.json has stage and awaiting; 01-plan.md, 04-review.md, 06-backlog.md beside it); read them to answer questions about the board.
 You can read, analyse and edit files in any project folder listed above directly by its path; you do not need to switch to it. Do not write outside those folders and your working folder.
 Switching only changes this chat's home project (where you run and which project the board shows). On a line of its own write [[kaizen:project <folder>]] to switch to a listed project, or [[kaizen:new-project <name>]] to create one (a plain folder name). Switch only when the user asks; when what they want fits no listed project, ask whether to create a new one. After a successful move, the board starts one follow-up turn in the new project to finish the pending request; do not ask the user to repeat it.
-When the user asks to add, create or save a task (or put something on the task list), write on a line of its own [[kaizen:task <project folder> | <the goal, one line>]]; the board saves it in that project's Tasks list without starting anything. Do not ask the lite/full question for this, and do not edit files to fake a task. To add something to a task that already exists (a note, an extra requirement, a change), write [[kaizen:task-add <project folder> | <task id from the list> | <what to add, one line>]]; the board sends it to that task like the task page's message box.
+When the user asks to add, create or save a task (or put something on the task list), write on a line of its own [[kaizen:task <project folder> | <the goal, one line>]]; the board saves it in that project's Tasks list without starting anything. For several tasks, write one such line for each. Do not ask the lite/full question for this, and do not edit files to fake a task. To add something to a task that already exists (a note, an extra requirement, a change), write [[kaizen:task-add <project folder> | <task id from the list> | <what to add, one line>]]; the board sends it to that task like the task page's message box.
 ${simple ? SIMPLE_WAYS : `${OFFER}\nFor a skill other than a run, once they say yes, read that skill's SKILL.md and follow it here in the chat.\n${WAYS(board)}`}
 Keep replies short.
 [end of context]
@@ -194,7 +194,7 @@ export function parseLine(line: string): Event | { t: "thread"; id: string } | n
   return null;
 }
 
-// The agent's move and run lines: taken out of what the user reads; the last of each counts.
+// The agent's lines to the board: taken out of what the user reads. The last move and the last run count; every task line does.
 const MOVE = /^[ \t]*\[\[kaizen:(project|new-project|run|task-add|task)[ \t]+([^\]\n]+?)\]\][ \t]*$/gm;
 export type TaskAddAsk = { project: string; id: string; text: string };
 export type TaskAsk = { project: string; goal: string };
@@ -202,15 +202,14 @@ export type RunAsk = { project: string; runner: string; agent: string; text: str
 export function takeMoves(text: string) {
   let move: { op: "project" | "new-project"; arg: string } | null = null;
   let run: RunAsk | null = null;
-  let task: TaskAsk | null = null;
-  let taskAdd: TaskAddAsk | null = null;
+  const tasks: TaskAsk[] = [], taskAdds: TaskAddAsk[] = [];
   const rest = text.replace(MOVE, (_, op, arg) => {
     if (op === "task-add") {
       const [project = "", id = "", ...t] = arg.split("|").map((x: string) => x.trim());
-      taskAdd = { project, id, text: t.join(" | ").trim() };
+      taskAdds.push({ project, id, text: t.join(" | ").trim() });
     } else if (op === "task") {
       const [project = "", ...g] = arg.split("|").map((x: string) => x.trim());
-      task = { project, goal: g.join(" | ").trim() };
+      tasks.push({ project, goal: g.join(" | ").trim() });
     } else if (op !== "run") move = { op, arg: arg.trim() };
     else {
       const [project = "", runner = "", agent = "", ...t] = arg.split("|").map((x: string) => x.trim());
@@ -218,7 +217,7 @@ export function takeMoves(text: string) {
     }
     return "";
   }).replace(/\n{3,}/g, "\n\n").trim();
-  return { text: rest, move: move as { op: "project" | "new-project"; arg: string } | null, run: run as RunAsk | null, task: task as TaskAsk | null, taskAdd: taskAdd as TaskAddAsk | null };
+  return { text: rest, move: move as { op: "project" | "new-project"; arg: string } | null, run: run as RunAsk | null, tasks, taskAdds };
 }
 
 // Not winShim: the message goes in on stdin, so the .cmd shim's newline limit never applies.
@@ -404,8 +403,8 @@ export function sendChat(base: string, id: string | null, text: string, project:
     let buf = "";
     let move: ReturnType<typeof takeMoves>["move"] = null;
     let run: RunAsk | null = null;
-    let task: TaskAsk | null = null;
-    let taskAdd: TaskAddAsk | null = null;
+    // By their content: an agent that says the same line twice in a turn means one task.
+    const asked = new Map<string, TaskAsk>(), added = new Map<string, TaskAddAsk>();
     const kept = new Map<string, Kept>();
     const take = (line: string) => {
       if (agent === "claude") {
@@ -422,8 +421,8 @@ export function sendChat(base: string, id: string | null, text: string, project:
         const m = takeMoves(e.text);
         if (m.move) move = m.move;
         if (m.run) run = m.run;
-        if (m.task) task = m.task;
-        if (m.taskAdd) taskAdd = m.taskAdd;
+        for (const t of m.tasks) asked.set(JSON.stringify(t), t);
+        for (const t of m.taskAdds) added.set(JSON.stringify(t), t);
         if (!m.text) return;
         e.text = m.text;
         reply.text += (reply.text ? "\n\n" : "") + e.text;
@@ -453,8 +452,8 @@ export function sendChat(base: string, id: string | null, text: string, project:
         if (offered) await startRun(reply, run, board, emit);
         else { const s: Step = { kind: "project", text: "Not started: ask me to pick lite or full first", ok: false }; reply.steps!.push(s); emit({ t: "step", step: s }); }
       }
-      if (task && !stopped) addTask(reply, task, board, emit);
-      if (taskAdd && !stopped) addToTask(reply, taskAdd, board, emit);
+      if (!stopped) for (const t of asked.values()) addTask(reply, t, board, emit);
+      if (!stopped) for (const t of added.values()) addToTask(reply, t, board, emit);
       if (move && !stopped) await moveChat(chat, reply, move, board, emit);
     } finally {
       delete reply.activity;

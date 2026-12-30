@@ -382,7 +382,7 @@ export function TaskMenu({ i, onEdit, onGone }: { i: Item; onEdit: () => void; o
           ),
       },
     ],
-    dots = <IconButton icon="more" label="Task menu" />;
+    dots = <IconButton icon="more" label="Task menu" data-corner="" />;
   return (
     <PhoneMenu
       title={i.title}

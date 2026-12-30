@@ -92,10 +92,10 @@ export const scopeOf = (s: { tab: Tab; project: string; home: boolean }) =>
   s.tab === "terminal" && s.home ? HOME : s.tab === "chat" || s.tab === "terminal" ? s.project : "";
 /** Home, where a project's dir would stand. */
 export const HOME = "home";
-export const goTab = (tab: Tab) => setSimple({ tab, open: null, menu: false, to: null });
-export const goHome = () => setSimple({ home: true, tab: "terminal", open: null, menu: false, to: null });
+export const goTab = (tab: Tab) => setSimple({ tab, open: null, look: null, menu: false, to: null });
+export const goHome = () => setSimple({ home: true, tab: "terminal", open: null, look: null, menu: false, to: null });
 export const goProject = (project: string) =>
-  setSimple({ project, home: false, tab: "chat", open: null, menu: false, to: null });
+  setSimple({ project, home: false, tab: "chat", open: null, look: null, menu: false, to: null });
 export const openItem = (open: string | null) =>
   setSimple((s) => ({ open, menu: false, to: null, panel: open ? true : s.panel }));
 

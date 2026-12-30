@@ -17,8 +17,14 @@ export const HUNG_MS=5*60_000;
 // A run left at review with nothing awaited, its result published and its agent quiet this long (or gone), is over:
 // Looks good comes back and finishes it as the review approval. While the agent prints, the review is still running.
 export const QUIET_MS=2*60_000;
-const leftInReview=(run:any,task:T.Task,key:string|undefined,hooks?:Hooks)=>run.stage==='review'&&!run.awaiting&&!!task.currentResult
+// Started by another board that still runs: only that one sees the agent's terminal, so it alone judges, recovers and sends.
+const elsewhere=(task:T.Task)=>!!task.launch?.board&&task.launch.board.pid!==process.pid&&T.boardRuns(task.launch.board);
+const leftInReview=(run:any,task:T.Task,key:string|undefined,hooks?:Hooks)=>!elsewhere(task)&&run.stage==='review'&&!run.awaiting&&!!task.currentResult
   &&(!key||!hooks?.alive(key)||(hooks.idle?.(key)??0)>=QUIET_MS);
+// How long a saved message may wait with nothing able to send it before the task says so.
+export const STUCK_MS=60_000;
+// The two reasons reconcile gives for an agent it cannot find. One ended on purpose (HUNG_MS) is not among them.
+const MISJUDGED=/^(The agent ended before|The launch was interrupted)/;
 const runtimeLaunches = new Set<string>();
 const parse = (file:string) => { try { return JSON.parse(readFileSync(file,'utf8')); } catch { return null; } };
 const put = (file:string,value:unknown) => { const temp = file + `.${process.pid}.${randomUUID()}.tmp`; writeFileSync(temp,JSON.stringify(value,null,2)+'\n'); renameSync(temp,file); };
@@ -30,9 +36,10 @@ export function resultViews(state:string,id:string) {
 }
 // The one place that says which buttons a task may use; the page only draws this list and taskAction refuses the rest.
 const agentKey=(state:string,t:T.Task,hooks?:Hooks)=>t.launch?.pty??(t.activeRun?hooks?.find?.(state,t.activeRun):undefined);
+const agentAlive=(task:T.Task,key:string|undefined,hooks?:Hooks)=>!!(key&&hooks?.alive(key))||(['working','stopping'].includes(task.status)&&elsewhere(task));
 export function allowedActions(state:string,task:T.Task,hooks?:Hooks) {
   const run=runState(state,task),finished=!!run&&(['done','abandoned'].includes(run.stage)||!!run.healed),live=!!task.activeRun&&!!run&&!finished;
-  const key=agentKey(state,task,hooks),alive=!!(key&&hooks?.alive(key));
+  const key=agentKey(state,task,hooks),alive=agentAlive(task,key,hooks);
   let accept=false,acceptWhy:string|undefined;
   try{T.acceptTask(structuredClone(task),task.currentResult??'');accept=true;}catch{/* not acceptable now */}
   // Looks good on a run that waits for its review approval (or open findings) is that approval: it is sent to the run.
@@ -71,7 +78,7 @@ export function taskView(state:string,task:T.Task,hooks?:Hooks) {
   if(abandoned)task={...task,pendingDecision:null};
   // Adopted from a run: named as the Board names the run.
   const title=(task.legacyKey?.startsWith('run:')&&requestTitle(task.goal))||task.title;
-  return {...task,title,agents:taskAgents(state,task,!!run&&!finished,!!(key&&hooks?.alive(key))),actions:allowedActions(state,task,hooks),runStage:run&&!finished?String(run.stage??''):undefined,...(hooks?.asking?{agentAsking:!!(agentKey(state,task,hooks)&&hooks.asking(agentKey(state,task,hooks)!))}:{}),...(hooks?{agentAlive:!!(agentKey(state,task,hooks)&&hooks.alive(agentKey(state,task,hooks)!))}:{}),activeRun:finished&&['ready','accepted'].includes(task.status)?null:task.activeRun,projectName:task.project?.split(/[\\/]/).pop()??'Choose a project',dir:state,updatedAt:task.updated,attention:{category:p.filter,reason:p.reason,action:p.action,...(abandoned?{abandoned:true}:{})},statusLabel:p.label,decision:!task.project?{id:'project',kind:'project',text:'Choose a named project for your saved goal.'}:task.pendingDecision,messages:task.events,runs:task.runIds,currentResultId:task.currentResult,acceptedResultId:task.acceptedResult};
+  return {...task,title,agents:taskAgents(state,task,!!run&&!finished,agentAlive(task,key,hooks)),actions:allowedActions(state,task,hooks),runStage:run&&!finished?String(run.stage??''):undefined,...(hooks?.asking?{agentAsking:!!(agentKey(state,task,hooks)&&hooks.asking(agentKey(state,task,hooks)!))}:{}),...(hooks?{agentAlive:agentAlive(task,key,hooks)}:{}),activeRun:finished&&['ready','accepted'].includes(task.status)?null:task.activeRun,projectName:task.project?.split(/[\\/]/).pop()??'Choose a project',dir:state,updatedAt:task.updated,attention:{category:p.filter,reason:p.reason,action:p.action,...(abandoned?{abandoned:true}:{})},statusLabel:p.label,decision:!task.project?{id:'project',kind:'project',text:'Choose a named project for your saved goal.'}:task.pendingDecision,messages:task.events,runs:task.runIds,currentResultId:task.currentResult,acceptedResultId:task.acceptedResult};
 }
 // An inbox line is known by its words and its stamp. Its place in the file changes with every line added or removed.
 const lineId=(l:T.InboxRef)=>`${l.added??'legacy'}\0${l.text}`;
@@ -142,6 +149,14 @@ export function reconcile(state:string,task:T.Task,hooks?:Hooks):T.Task {
   if(task.legacyKey?.startsWith('run:')&&task.status==='interrupted'&&!task.currentResult&&!task.inputs.length&&!task.launch&&runState(state,task)?.stage==='done'&&gateOf(state,task.activeRun!)!=='needs')
     return T.mutateTask(state,task.id,{revision:task.revision,opId:`was-done:${task.revision}`},t=>{t.status='accepted';t.safe=true;t.queuePaused=false;t.error=undefined;});
   if(T.normalizePause(structuredClone(task)))task=T.mutateTask(state,task.id,{revision:task.revision,opId:`heal:${task.revision}`},t=>{T.normalizePause(t);});
+  if(hooks&&elsewhere(task))return task;
+  // Marked as ended by a board that could not see its terminal, while the agent works on in this one.
+  if(task.status==='interrupted'&&MISJUDGED.test(task.error??'')&&task.launch?.pty&&hooks?.alive(task.launch.pty))
+    return T.mutateTask(state,task.id,{revision:task.revision,opId:`alive:${task.revision}`},t=>{t.status='working';t.queuePaused=false;t.error=undefined;if(t.launch!.phase==='interrupted')t.launch!.phase='started';});
+  // Saved for the agent, and nothing here can send it: say so instead of waiting in silence.
+  const waits=task.inputs.filter(i=>i.state==='queued');
+  if(hooks&&['draft','ready'].includes(task.status)&&task.activeRun&&!task.pendingDecision&&waits.length&&Date.now()-Math.min(...waits.map(i=>i.at))>STUCK_MS&&!T.dispatchInputs(structuredClone(task)).length)
+    return T.mutateTask(state,task.id,{revision:task.revision,opId:`stuck:${task.revision}`},t=>{t.status='interrupted';t.queuePaused=true;t.safe=false;t.error=`Your ${waits.some(i=>i.id.endsWith(':continue'))?'approval':'message'} was saved but could not be sent to the agent. Resume to send it again.`;});
   // The run finished with a saved result and nothing left to apply: the task is ready, whatever became of the agent.
   // Not while its agent is still alive: clearing launch would stop tracking it; the heal runs once it ends.
   if(['working','interrupted'].includes(task.status)&&task.currentResult&&!task.pendingDecision&&task.inputs.every(i=>['applied','failed'].includes(i.state))&&!(hooks&&task.launch?.pty&&hooks.alive(task.launch.pty))){
@@ -163,7 +178,7 @@ export function reconcile(state:string,task:T.Task,hooks?:Hooks):T.Task {
   if(task.launch && ['intent','started'].includes(task.launch.phase) && !runtimeLaunches.has(task.launch.id) && hooks && !(task.launch.pty&&hooks.alive(task.launch.pty))) reason='The launch was interrupted before the agent acknowledged it. Review the existing session before resuming.';
   // No terminal id on record (or none left): the agent is gone when none is found for the run and the launch is old enough not to be starting.
   else if(task.status==='working'&&task.launch&&hooks&&!task.safe&&!(agentKey(state,task,hooks)&&hooks.alive(agentKey(state,task,hooks)!))&&(task.launch.pty||Date.now()-task.launch.at>60_000))reason='The agent ended before reporting a safe handback. Your requests and previous results are saved.';
-  if(reason) return T.mutateTask(state,task.id,{revision:task.revision,opId:`interrupted:${task.launch?.id}`},t=>{T.recoverLaunch(t);t.status='interrupted';t.error=reason;t.queuePaused=true;});
+  if(reason) return T.mutateTask(state,task.id,{revision:task.revision,opId:`interrupted:${task.launch?.id}:${task.revision}`},t=>{T.recoverLaunch(t);t.status='interrupted';t.error=reason;t.queuePaused=true;});
   return task;
 }
 function stopped(t:T.Task,key?:string) {
@@ -173,7 +188,9 @@ function stopped(t:T.Task,key?:string) {
 function runState(state:string,task:T.Task) { return task.activeRun?parse(join(state,'runs',task.activeRun,'state.json')):null; }
 export function dispatchReady(state:string,id:string,hooks:Hooks,initial=false,pick?:any):T.Task {
   let task=T.readTask(state,id)!;
-  if(task.pendingDecision||task.queuePaused||!task.safe||task.status==='accepted')return task;
+  if(task.pendingDecision||task.queuePaused||!task.safe||task.status==='accepted'||elsewhere(task))return task;
+  // Nothing to send: the file stays as it is.
+  if(!initial&&!T.dispatchInputs(structuredClone(task)).length)return task;
   const previous=runState(state,task);
   const finished=!previous||['done','abandoned'].includes(previous.stage);
   const run=finished?`${new Date().toISOString().slice(0,10)}-task-${id.slice(0,8)}-${task.runIds.length+1}`:task.activeRun!;
@@ -182,7 +199,7 @@ export function dispatchReady(state:string,id:string,hooks:Hooks,initial=false,p
     const batch=T.dispatchInputs(t);ids=batch.map(i=>i.id);
     if(!initial&&!batch.length)return;
     if(pick?.asks===true)t.asks=true; // Yolo turned off for this task: launchRun reads it for every run of it
-    const launch=T.beginLaunch(t,ids);launch.run=run;
+    const launch=T.beginLaunch(t,ids);launch.run=run;launch.board=T.boardMark();
     t.activeRun=run;if(!t.runIds.includes(run))t.runIds.push(run);
   });
   if(!task.launch||task.launch.phase!=='intent')return task;
@@ -327,7 +344,7 @@ export function taskAction(state:string,body:any,hooks:Hooks):{state:string;task
   if(op==='stop'){
     const key=agentKey(state,task,hooks);
     if(key&&hooks.alive(key))hooks.stop(key);
-    else try{task=T.mutateTask(state,task.id,{revision:task.revision,opId:operationId+':stopped'},t=>stopped(t,key));}
+    else if(!elsewhere(task))try{task=T.mutateTask(state,task.id,{revision:task.revision,opId:operationId+':stopped'},t=>stopped(t,key));}
     catch{task=T.readTask(state,task.id)!;/* the pump confirmed the stop first: same outcome */}
   }else if(['message','confirm','resume'].includes(op)){
     // A working agent that has printed nothing for HUNG_MS is hung (a live one redraws its spinner every second): a message ends it,
@@ -349,7 +366,7 @@ function approvePlan(state:string,t:T.Task,d:T.TaskDecision,via:'board'|'termina
   const file=join(state,'runs',d.run!,'state.json'),run=parse(file);if(!run||Number(run.iteration??0)!==d.iteration||(run.awaiting!=='approvals.plan'&&run.task_confirmed?.proposal!==d.id))throw new T.TaskError('This run is no longer waiting for this plan.');
   put(file,{...run,task_confirmed:{proposal:d.id,iteration:d.iteration,at:Date.now(),via},awaiting:null});
   const approval=join(state,'runs',d.run!,'02-approval.md');writeFileSync(approval,(readTextSafe(approval)??'')+`\nTask proposal ${d.id} explicitly confirmed by user via ${via} at ${new Date().toISOString()}.\n`);
-  t.initialConfirmed=true;t.pendingDecision=null;t.safe=true;T.addEvent(t,'user','confirm',via==='terminal'?'Plan approved in the agent terminal.':'Plan approved.');
+  t.initialConfirmed=true;t.pendingDecision=null;t.safe=true;T.settleDispatched(t);T.addEvent(t,'user','confirm',via==='terminal'?'Plan approved in the agent terminal.':'Plan approved.');
 }
 export function taskEvent(state:string,id:string,runId:string,event:any,operationId:string):T.Task {
   const task=T.readTask(state,id);if(!task||task.activeRun!==runId)throw new T.TaskError('This run does not own the task');
@@ -363,7 +380,7 @@ export function taskEvent(state:string,id:string,runId:string,event:any,operatio
       if(!event.text?.trim())throw new T.TaskError('Question/proposal text is required',400);
       t.pendingDecision={id:randomUUID(),kind:event.type,text:String(event.text),run:runId,iteration:run.iteration??0,result:t.currentResult,...(event.details?{details:String(event.details)}:{}),...(Array.isArray(event.options)?{options:event.options.map(String)}:{})};t.status='waiting';t.safe=true;T.addEvent(t,'assistant',event.type,event.text,undefined,agent);
       if(t.launch)t.launch.phase='acknowledged';
-      if(event.type==='proposal')put(join(state,'runs',runId,'state.json'),{...run,awaiting:'approvals.plan',task_policy:{requirePlanConfirmation:true},task_confirmed:null});
+      if(event.type==='proposal'){T.settleDispatched(t);put(join(state,'runs',runId,'state.json'),{...run,awaiting:'approvals.plan',task_policy:{requirePlanConfirmation:true},task_confirmed:null});}
     }else if(event.type==='approved'){
       // The user approved the plan by typing to the agent: the agent records it and goes on, nothing is queued.
       const d=t.pendingDecision;
@@ -405,7 +422,7 @@ export function taskEvent(state:string,id:string,runId:string,event:any,operatio
 // has to open the terminal to Resume. Three tries, then one more every half hour; a launch that cannot start stays failed.
 const ENDED=/^(The agent ended|The launch was interrupted)/;
 export function autoRecover(state:string,task:T.Task,hooks:Hooks):T.Task {
-  if(!['interrupted','failed'].includes(task.status)||!task.queuePaused||task.archived||!ENDED.test(task.error??''))return task;
+  if(!['interrupted','failed'].includes(task.status)||!task.queuePaused||task.archived||elsewhere(task)||!ENDED.test(task.error??''))return task;
   const run=runState(state,task);if(!run||['done','abandoned'].includes(run.stage)||run.healed)return task;
   const n=task.recoveries??0;if(n>=3&&Date.now()-(task.recoveredAt??0)<30*60_000)return task;
   if(!allowedActions(state,task,hooks).resume)return task;

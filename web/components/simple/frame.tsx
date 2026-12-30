@@ -1,5 +1,6 @@
 // The frame around every page. On a computer a side menu that folds (Ctrl+B) and a Tasks pane with an edge to drag; on a
-// phone the page slides aside for the menu, a task pushes in from the right, and a swipe from the left edge goes back.
+// phone the page slides aside for the menu, a task pushes in from the right, and a swipe
+// from an edge opens what is in that corner: the menu on the left, the page's own button on the right.
 import { useEffect, useRef, useState, type FocusEvent, type ReactNode, type TouchEvent } from "react";
 import { IconButton } from "@components/shared";
 import { AgentMark } from "@components/task";
@@ -154,7 +155,11 @@ export function Pane({ label, children, still }: { label: string; children?: Rea
 }
 
 // A sideways finger drag that starts where `from` allows; `done` hears how far it went.
-function useSwipe(from: (x: number) => boolean, move: (dx: number) => void, done: (dx: number, ms: number) => void) {
+function useSwipe(
+  from: (x: number, t: Element) => boolean,
+  move: (dx: number) => void,
+  done: (dx: number, ms: number) => void,
+) {
   const s = useRef<{ x: number; y: number; t: number; on: boolean } | null>(null);
   return {
     onTouchStart: (e: TouchEvent) => {
@@ -162,7 +167,12 @@ function useSwipe(from: (x: number) => boolean, move: (dx: number) => void, done
       // A row that scrolls sideways itself (tabs, a diff's long lines) keeps the drag.
       const own = e.target instanceof Element && e.target.closest<HTMLElement>(".overflow-x-auto,.overflow-auto");
       s.current =
-        from(p.clientX) && !(own && own.scrollWidth > own.clientWidth && own.scrollLeft > 0)
+        e.target instanceof Element &&
+        from(p.clientX, e.target) &&
+        !(
+          own &&
+          (p.clientX < innerWidth / 2 ? own.scrollLeft > 0 : own.scrollLeft < own.scrollWidth - own.clientWidth - 1)
+        )
           ? { x: p.clientX, y: p.clientY, t: Date.now(), on: false }
           : null;
     },
@@ -186,35 +196,70 @@ function useSwipe(from: (x: number) => boolean, move: (dx: number) => void, done
     },
   };
 }
-/** A phone page that comes in from the right and goes back there; a swipe from the left edge takes it back. `children` is empty
- *  while it is closed: it leaves with what it last showed. */
-export function Push({ onBack, children, edge }: { onBack: () => void; edge?: boolean; children?: ReactNode }) {
+// The browser's own back and forward start at the same edges. While there is a page to go to, a touch there is taken from the
+// browser, and the tap or the scroll it would have made is made here.
+const EDGE = 24;
+function useEdges(el: HTMLElement | null) {
+  useEffect(() => {
+    if (!el) return;
+    let s: { x: number; y: number; last: number; moved: boolean; at: HTMLElement; box: HTMLElement | null } | null =
+      null;
+    const start = (e: globalThis.TouchEvent) => {
+      const p = e.touches[0]!,
+        at = e.target;
+      s = null;
+      if (history.length < 2 || e.touches.length > 1 || (p.clientX > EDGE && p.clientX < innerWidth - EDGE)) return;
+      if (!(at instanceof HTMLElement) || at.closest("input,textarea,select,.termkeys")) return;
+      let box: HTMLElement | null = at.closest(".term") ? null : at; // a terminal scrolls itself
+      while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY)))
+        box = box.parentElement;
+      e.preventDefault();
+      s = { x: p.clientX, y: p.clientY, last: p.clientY, moved: false, at, box };
+    };
+    const move = (e: globalThis.TouchEvent) => {
+      if (!s) return;
+      const p = e.touches[0]!;
+      if (Math.hypot(p.clientX - s.x, p.clientY - s.y) > 10) s.moved = true;
+      if (s.moved && Math.abs(p.clientY - s.y) > Math.abs(p.clientX - s.x)) s.box?.scrollBy(0, s.last - p.clientY);
+      s.last = p.clientY;
+    };
+    const end = (e: globalThis.TouchEvent) => {
+      if (s && !s.moved && e.type === "touchend") s.at.click();
+      s = null;
+    };
+    el.addEventListener("touchstart", start, { passive: false });
+    el.addEventListener("touchmove", move, { passive: true });
+    el.addEventListener("touchend", end);
+    el.addEventListener("touchcancel", end);
+    return () => {
+      el.removeEventListener("touchstart", start);
+      el.removeEventListener("touchmove", move);
+      el.removeEventListener("touchend", end);
+      el.removeEventListener("touchcancel", end);
+    };
+  }, [el]);
+}
+/** A phone page that comes in from the right and goes back there. `children` is empty while it is closed: it leaves with what
+ *  it last showed. */
+export function Push({ children, edge }: { edge?: boolean; children?: ReactNode }) {
   const open = !!children,
     last = useRef<ReactNode>(null),
-    [, tick] = useState(0),
-    [dx, setDx] = useState(0),
-    swipe = useSwipe(
-      (x) => x < 32,
-      (d) => setDx(Math.max(0, d)),
-      (d, ms) => (d > 110 || (d > 40 && ms < 250) ? onBack() : setDx(0)),
-    );
+    [, tick] = useState(0);
   if (open) last.current = children;
   useEffect(() => {
     if (open) return;
-    const t = setTimeout(() => ((last.current = null), setDx(0), tick((n) => n + 1)), 380);
+    const t = setTimeout(() => ((last.current = null), tick((n) => n + 1)), 380);
     return () => clearTimeout(t);
   }, [open]);
   if (!last.current) return null;
   return (
     <div
       className={cn(
-        "push absolute inset-0 flex flex-col bg-background pt-[env(safe-area-inset-top)]",
+        "push slide absolute inset-0 flex flex-col bg-background pt-[env(safe-area-inset-top)]",
         edge ? "z-40" : "z-20",
-        (!dx || !open) && "slide",
       )}
       inert={!open}
-      style={!open ? { transform: "translateX(100%)" } : dx ? { transform: `translateX(${dx}px)` } : undefined}
-      {...swipe}
+      style={open ? undefined : { transform: "translateX(100%)" }}
     >
       {last.current}
     </div>
@@ -231,20 +276,35 @@ export function Frame({
   children: ReactNode;
   bar?: ReactNode; // the phone's bottom bar
   page?: ReactNode; // the computer's right pane, or the phone's page over this one
-  over?: boolean; // the phone shows a page over this one, so an edge swipe is that page's
+  over?: boolean; // the phone shows a page over this one
 }) {
   const phone = useNarrow(),
     { menu, fold, tab } = useSimple(),
     [dx, setDx] = useState<number | null>(null),
     W = Math.min(330, innerWidth * 0.84),
+    [root, setRoot] = useState<HTMLElement | null>(null), // set on a phone only
+    right = useRef(false),
     swipe = useSwipe(
-      (x) => menu || (x < 28 && !over),
-      (d) => setDx(Math.max(0, Math.min(W, (menu ? W : 0) + d))),
+      (x, t) => {
+        right.current = !menu && x > innerWidth - 28 && !t.closest(".termkeys");
+        return menu || x < 28 || right.current;
+      },
+      (d) => !right.current && setDx(Math.max(0, Math.min(W, (menu ? W : 0) + d))),
       (d, ms) => {
+        // From the right edge: the button in the top right corner of the page on top.
+        if (right.current) {
+          if (d < -60 || (d < -30 && ms < 250))
+            [...(root?.querySelectorAll<HTMLElement>("[data-corner]") ?? [])]
+              .filter((b) => b.offsetParent && !b.closest("[inert]"))
+              .pop()
+              ?.click();
+          return;
+        }
         setDx(null);
         if (Math.abs(d) > 90 || (Math.abs(d) > 30 && ms < 250)) setSimple({ menu: d > 0 });
       },
     );
+  useEdges(root);
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
@@ -307,7 +367,7 @@ export function Frame({
     );
   const x = dx ?? (menu ? W : 0);
   return (
-    <div className="relative min-h-0 flex-1 overflow-hidden bg-card" data-swipe {...swipe}>
+    <div ref={setRoot} className="relative min-h-0 flex-1 overflow-hidden bg-card" data-swipe {...swipe}>
       <div
         className="absolute inset-y-0 left-0 pt-[env(safe-area-inset-top)]"
         style={{ width: W, visibility: x ? undefined : "hidden" }}
@@ -325,15 +385,17 @@ export function Frame({
         <div className="flex min-h-0 flex-1 flex-col" inert={menu || over} onFocus={typeOn} onBlur={typeOff}>
           {children}
           {/* the bar folds away as the box above it settles down in its place, and comes back the same way */}
-          <div
-            className={cn(
-              "grid min-h-2.5 flex-none transition-[grid-template-rows,opacity,translate] duration-300 ease-[var(--ios)]",
-              typing ? "translate-y-4 grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]",
-            )}
-            inert={typing}
-          >
-            <div className="min-h-0">{bar}</div>
-          </div>
+          {bar && (
+            <div
+              className={cn(
+                "grid min-h-2.5 flex-none transition-[grid-template-rows,opacity,translate] duration-300 ease-[var(--ios)]",
+                typing ? "translate-y-4 grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]",
+              )}
+              inert={typing}
+            >
+              <div className="min-h-0">{bar}</div>
+            </div>
+          )}
         </div>
         {page}
         {menu && (

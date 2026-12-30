@@ -18,6 +18,13 @@ export function keyboardViewport(
     ? { height: Math.round(height), top: Math.round(offsetTop) }
     : null;
 }
+// How tall the page is without a keyboard. An iPhone can report the small height as the window's too, and then the two look
+// the same: so the page's own height counts as well, and the tallest seen since the phone was last turned.
+let tall = { width: 0, height: 0 };
+export function fullHeight(width: number, ...heights: number[]) {
+  tall = { width, height: Math.max(tall.width === width ? tall.height : 0, ...heights) };
+  return tall.height;
+}
 export function trackTerminalViewport() {
   if (users++ === 0) {
     const vv = window.visualViewport;
@@ -32,9 +39,10 @@ export function trackTerminalViewport() {
     const update = () => {
       const active = document.activeElement;
       const focused = active instanceof HTMLElement && !!active.closest(".term, .termkeys, .edpane");
+      const full = fullHeight(window.innerWidth, window.innerHeight, document.documentElement.clientHeight);
       const viewport =
         vv && matchMedia("(max-width:640px)").matches
-          ? keyboardViewport(vv.height, vv.offsetTop, window.innerHeight, vv.scale, focused)
+          ? keyboardViewport(vv.height, vv.offsetTop, full, vv.scale, focused)
           : null;
       if (!viewport) return clear();
       rootStyle.setProperty("--term-viewport-height", `${viewport.height}px`);

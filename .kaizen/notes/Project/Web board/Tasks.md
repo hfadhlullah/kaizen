@@ -57,6 +57,13 @@ Result images sit in `.tp-zoom` (`web/components/task/artifact-view.tsx`), wired
 - Stop, Abandon and Archive whose page revision equals the one read just before `reconcile` bumped it use the post-reconcile revision; an older page still fails, and every other action stays strict.
 - A ready task whose run is still in review and whose agent is gone offers Resume (relaunches the agent to finish the review). A stopping task can always be abandoned, and the 1-second task pump in `cli/web.ts` runs `reconcile` for stopping tasks so a live terminal is asked to stop again.
 - `reconcile` also puts a working or interrupted task back to `ready` when it has a current result, every input applied or failed, and its run reached `done` (or healed): Looks good is offered and no second run starts. A Stop whose confirm write loses the race with the pump re-reads the task and counts as success.
+- A `proposal` event, and the plan's approval, mark every `dispatched` input `applied` (`settleDispatched` in `cli/tasks.ts`): the plan was made from them. A `queued` one stays queued. `dispatchInputs` sends a leftover `dispatched` input again with the next batch once the task is `safe`, instead of holding the batch back (2026-12-30: an approved plan never started because the agent sent no receipt).
+- `dispatchReady` writes nothing when there is nothing to send; the pump calls it every second.
+- A saved message or approval nothing can send for `STUCK_MS` (60 s) makes `reconcile` set the task `interrupted` with that reason, so it shows under Needs you with Resume. `autoRecover` leaves it to the user.
+- Two boards on one project (the desktop app and a dev or test board): `launch.board` (`boardMark()`: pid and start time) names the board that started the agent. While that process runs (`boardRuns()`), `elsewhere()` in `cli/task-service.ts` keeps every other board from judging, recovering, dispatching or confirming a stop; a decision given on another board is saved and the owner's pump sends it. A launch from before this has no `board` and is judged as before.
+- The list of open agents (`~/.kaizen/resume-after-upgrade.json`) names its board too. A board that starts while that one runs (`beside` in `cli/web.ts`) starts none of them again and never writes the list; its own agents are not brought back after it closes.
+- A task marked as ended while its terminal is alive in this board goes back to `working` (`MISJUDGED`).
+- Test boards must be spawned with a `cwd` outside this repo: a board opened in the checkout lists the checkout's real tasks, whatever its `HOME`.
 - Known residual: a tmux-kept agent missing from the resume list reads as dead after a board restart.
 
 ## What it does

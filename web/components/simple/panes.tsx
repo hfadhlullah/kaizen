@@ -15,6 +15,7 @@ import {
   showOpen,
   useSimple,
   useView,
+  whereOf,
   type Open,
 } from "@lib/simple";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@web/ui";
@@ -197,6 +198,7 @@ export function Panes({
                 >
                   <OpenMark o={x} />
                   <span className="truncate">{x.title}</span>
+                  {whereOf(x, project) && <span className="truncate text-muted-foreground">{whereOf(x, project)}</span>}
                   {all.length > 1 && (
                     <span
                       className="flex-none text-[12px] text-muted-foreground"
@@ -287,7 +289,10 @@ export function Panes({
                     )}
                   >
                     <OpenMark o={o} />
-                    <span className="min-w-0 flex-1 truncate">{o.title}</span>
+                    <span className="min-w-0 flex-1 truncate">
+                      {o.title}
+                      {whereOf(o, project) && <span className="text-muted-foreground"> {whereOf(o, project)}</span>}
+                    </span>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <IconButton size="sm" icon="more" label={`Move ${o.title}`} />

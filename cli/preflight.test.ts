@@ -180,7 +180,7 @@ test.skipIf(process.platform === "win32")("G-01 G-06 board Create PR stops on an
   writeFileSync(join(root, ".kaizen", "projects"), project + "\n");
   const port = 20000 + Math.floor(Math.random() * 20000);
   const p = Bun.spawn([process.execPath, join(import.meta.dir, "install.ts"), "web", "--foreground", "--no-open", "--port", String(port)],
-    { env: { ...process.env, HOME: root, USERPROFILE: root, KAIZEN_HOME: join(root, "kz") }, stdout: "ignore", stderr: "ignore" });
+    { cwd: root, env: { ...process.env, HOME: root, USERPROFILE: root, KAIZEN_HOME: join(root, "kz") }, stdout: "ignore", stderr: "ignore" });
   try {
     const base = `http://127.0.0.1:${port}`;
     for (let i = 0; i < 100; i++) { try { if ((await fetch(base + "/")).ok) break; } catch { /* not up yet */ } await Bun.sleep(100); }

@@ -2,7 +2,7 @@
 description: A board terminal on a phone: the key bar and message box, the keys panel and history, hold Space to move the cursor, fitting above the soft keyboard
 tags: [project, web-board]
 sources: [web/term/term.ts, web/lib/phone/space-drag.ts, web/lib/phone/swipe-key.ts, web/lib/terminal/viewport.ts, cli/term-history.ts, cli/term-history.test.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Terminal on phone
 
@@ -14,6 +14,7 @@ On a phone a terminal gets what a touch keyboard lacks. Under it sits a box to t
 ## What it does
 - On a coarse pointer `web/term/term.ts` adds a bar (`.termkeys`) right after the terminal: the message box, a swipeable chip row, a Ctrl letter pad, a ⋯ menu, a keys panel and a History panel.
 - The phone's own keyboard stays shut over the terminal (`inputMode = "none"`) until Raw keyboard asks for it; the message box has its own.
+- A tap reaches an agent that tracks the mouse as the browser's own click. When none follows within 400 ms, `touchEnd` sends the press and release itself, and a later click is dropped, so it is never sent twice.
 - `web/lib/terminal/viewport.ts` fits the app to the visible area while a terminal, the message box or the Editor has focus.
 
 ## Where it lives
@@ -42,6 +43,7 @@ On a phone a terminal gets what a touch keyboard lacks. Under it sits a box to t
 ### Fitting above the keyboard
 - iOS keeps the layout viewport tall when the soft keyboard covers it. `trackTerminalViewport()` sets `--term-viewport-height` and `--term-viewport-top` from `visualViewport` and adds `body.term-keyboard` while the focused element is inside `.term`, `.termkeys` or `.edpane`.
 - `keyboardViewport` ignores pinch zoom (scale off 1), a difference under 100 px, and a height under 30% of the screen (`LEAST`): a far too small reading once shrank the page to its header and tabs until the phone was turned (2026-12-25).
+- An iPhone can report the small height as `innerHeight` too, and then nothing seems covered. `fullHeight` compares with the page's own height and the tallest seen at this width instead (2026-12-30, reproduced with a simulated keyboard, not on a phone).
 - The height is read again 100, 350 and 1000 ms (`AGAIN`) after a resize, a focus change, `pageshow` or a return to the app, because the reading can settle after the last event. Listeners are removed when the last user unmounts.
 - The Home window is a fixed box of its own on a phone and takes the same height and top.
 

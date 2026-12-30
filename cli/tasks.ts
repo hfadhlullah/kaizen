@@ -8,7 +8,9 @@ export type InputState = "received" | "queued" | "dispatched" | "applied" | "fai
 export type TaskInput = { id: string; text: string; intent: "change" | "answer" | "status"; at: number; state: InputState; baseResult: string | null; baseRun: string | null; error?: string };
 export type TaskEvent = { id: string; at: number; role: "user" | "assistant" | "system"; type: string; text: string; inputIds?: string[]; agent?: string };
 export type TaskDecision = { id: string; kind: "question" | "proposal" | "rebase"; text: string; run: string | null; iteration: number; result: string | null; options?: string[]; summary?: string; details?: string; runRevision?: number };
-export type TaskLaunch = { id: string; run: string | null; inputIds: string[]; phase: "intent" | "started" | "acknowledged" | "interrupted"; at: number; pty?: string };
+export type TaskLaunch = { id: string; run: string | null; inputIds: string[]; phase: "intent" | "started" | "acknowledged" | "interrupted"; at: number; pty?: string; board?: BoardMark };
+// The board process that started a launch: only it can see that agent's terminal.
+export type BoardMark = { pid: number; start: string; at: number };
 export type Task = {
   schema: 1; id: string; title: string; goal: string; project: string | null; revision: number; created: number; updated: number;
   status: "draft" | "waiting" | "working" | "ready" | "accepted" | "stopping" | "interrupted" | "failed";
@@ -56,6 +58,27 @@ export function acquireTaskLock(lock: string): () => void {
   }
   writeFileSync(join(lock, "owner.json"), JSON.stringify({ pid: process.pid }), { mode: 0o600 });
   return () => rmSync(lock, { recursive: true, force: true });
+}
+// When a process began, so a number the system gave to another process later is not taken for it; "" where that cannot be read.
+function startOf(pid: number): string {
+  try {
+    if (process.platform === "linux") { const stat = readFileSync(`/proc/${pid}/stat`, "utf8"); return stat.slice(stat.lastIndexOf(")") + 2).split(" ")[19] ?? ""; }
+    const cmd = process.platform === "win32" ? ["powershell.exe", "-NoProfile", "-Command", `(Get-Process -Id ${pid}).StartTime.Ticks`] : ["ps", "-o", "lstart=", "-p", String(pid)];
+    return Bun.spawnSync(cmd, { stdin: "ignore", stderr: "ignore", timeout: 5000, windowsHide: true }).stdout.toString().trim();
+  } catch { return ""; }
+}
+let own: BoardMark | undefined;
+export const boardMark = (pid = process.pid): BoardMark => pid === process.pid ? (own ??= { pid, start: startOf(pid), at: Date.now() }) : { pid, start: startOf(pid), at: Date.now() };
+// Asked every second for every task, so whether a number is still that board is asked of the system once; after that only whether the process is there.
+const known = new Map<string, boolean>();
+export function boardRuns(b: BoardMark): boolean {
+  const key = `${b.pid}:${b.start}`;
+  try { process.kill(b.pid, 0); } catch (e) { if ((e as NodeJS.ErrnoException).code !== "EPERM") { known.delete(key); return false; } }
+  const was = known.get(key); if (was !== undefined) return was;
+  const now = startOf(b.pid);
+  // Unreadable on either side: the number alone counts, for a day.
+  if (!b.start || !now) return Date.now() - b.at < 86_400_000;
+  known.set(key, now === b.start); return now === b.start;
 }
 function locked<T>(state: string, id: string, fn: () => T): T {
   const dir = taskDir(state, id); mkdirSync(dir, { recursive: true, mode: 0o700 });
@@ -158,9 +181,9 @@ export function receiveInput(task: Task, input: { id: string; text: string; inte
 }
 export function dispatchInputs(task: Task): TaskInput[] {
   if (!task.safe || task.writePhase || task.queuePaused || task.pendingDecision || task.status === "stopping" || task.status === "interrupted" || (task.launch && task.launch.phase !== "acknowledged")) return [];
-  if (task.inputs.some((i) => i.state === "dispatched")) return [];
-  const batch = task.inputs.filter((i) => i.state === "queued" || i.state === "received");
-  if (!batch.length) return [];
+  // Safe means the agent handed back: a message it was given and never receipted goes along again, it does not hold back the rest.
+  if (!task.inputs.some((i) => i.state === "queued" || i.state === "received")) return [];
+  const batch = task.inputs.filter((i) => i.state === "queued" || i.state === "received" || i.state === "dispatched");
   for (const i of batch) i.state = "dispatched";
   task.safe = false; task.status = "working"; return batch;
 }
@@ -170,6 +193,8 @@ export function acknowledgeInputs(task: Task, ids: string[], outcome: "applied" 
   }
   for (const item of task.inputs.filter((i) => ids.includes(i.id))) { item.state = outcome; if (error) item.error = error; }
 }
+// A published or approved plan was made from every message the agent was given. One still queued it has not seen.
+export function settleDispatched(task: Task) { for (const i of task.inputs) if (i.state === "dispatched") i.state = "applied"; }
 export function safeBoundary(task: Task, run: string, text = "Work paused at a safe boundary") {
   if (task.activeRun !== run) throw new TaskError("This acknowledgement belongs to another run");
   if (task.inputs.some((i) => i.state === "dispatched")) throw new TaskError("Acknowledge dispatched requests before the next pass");

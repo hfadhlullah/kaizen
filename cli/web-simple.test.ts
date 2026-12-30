@@ -22,7 +22,7 @@ test.skipIf(process.platform === "win32")("board /run-diff and /claude-sessions 
   writeFileSync(join(home, ".claude", "sessions", `${process.pid}.json`), JSON.stringify({ pid: process.pid, sessionId: "s1", cwd: proj, kind: "interactive", status: "idle", statusUpdatedAt: Date.now() }));
   const port = 20000 + Math.floor(Math.random() * 20000), base = `http://127.0.0.1:${port}`;
   const p = Bun.spawn([process.execPath, join(import.meta.dir, "install.ts"), "web", "--foreground", "--no-open", "--port", String(port)],
-    { env: { ...process.env, HOME: home, USERPROFILE: home, KAIZEN_HOME: join(home, "kz") }, stdout: "ignore", stderr: "ignore" });
+    { cwd: home, env: { ...process.env, HOME: home, USERPROFILE: home, KAIZEN_HOME: join(home, "kz") }, stdout: "ignore", stderr: "ignore" });
   try {
     for (let i = 0; i < 100; i++) { try { if ((await fetch(base + "/")).ok) break; } catch { /* not up yet */ } await Bun.sleep(100); }
     const diff = (o: object) => fetch(base + "/run-diff?" + new URLSearchParams({ dir: st, id, path: "a.ts", ...o }));
@@ -49,7 +49,7 @@ test.skipIf(process.platform === "win32")("a task not started keeps its notes wh
   writeFileSync(join(a!, "inbox.md"), "- open: Fix the menu\n  slow on phones\n");
   const port = 20000 + Math.floor(Math.random() * 20000), base = `http://127.0.0.1:${port}`;
   const p = Bun.spawn([process.execPath, join(import.meta.dir, "install.ts"), "web", "--foreground", "--no-open", "--port", String(port)],
-    { env: { ...process.env, HOME: home, USERPROFILE: home, KAIZEN_HOME: join(home, "kz") }, stdout: "ignore", stderr: "ignore" });
+    { cwd: home, env: { ...process.env, HOME: home, USERPROFILE: home, KAIZEN_HOME: join(home, "kz") }, stdout: "ignore", stderr: "ignore" });
   try {
     for (let i = 0; i < 100; i++) { try { if ((await fetch(base + "/")).ok) break; } catch { /* not up yet */ } await Bun.sleep(100); }
     const list = async () => ((await (await fetch(base + "/tasks?all=1")).json()) as any).tasks.filter((t: any) => t.dir.startsWith(home)) as any[]; // the board also lists the folder it was started in

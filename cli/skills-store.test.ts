@@ -155,7 +155,7 @@ test("board refuses store installs without an inspect token, and removes only wh
   mkdirSync(join(home, ".kaizen"), { recursive: true });
   const port = 20000 + Math.floor(Math.random() * 20000);
   const p = Bun.spawn([process.execPath, join(import.meta.dir, "install.ts"), "web", "--foreground", "--no-open", "--port", String(port)],
-    { env: { ...process.env, HOME: home, USERPROFILE: home, KAIZEN_HOME: join(home, "kz"), KAIZEN_SKILLS_SH: `http://127.0.0.1:${fake.port}` }, stdout: "ignore", stderr: "ignore" });
+    { cwd: home, env: { ...process.env, HOME: home, USERPROFILE: home, KAIZEN_HOME: join(home, "kz"), KAIZEN_SKILLS_SH: `http://127.0.0.1:${fake.port}` }, stdout: "ignore", stderr: "ignore" });
   try {
     const base = `http://127.0.0.1:${port}`;
     for (let i = 0; i < 100; i++) { try { if ((await fetch(base + "/")).ok) break; } catch { /* not up yet */ } await Bun.sleep(100); }

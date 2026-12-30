@@ -917,8 +917,37 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
   // full-screen Claude Code does — goes to it as a wheel report.
   // ponytail: always the SGR (1006) encoding; an agent asking for X10 mouse would misread it.
   let lastY: number | null = null;
+  const cellAt = (x: number, y: number) => {
+    const r = (el.querySelector<HTMLElement>(".xterm-screen") ?? el).getBoundingClientRect(),
+      at = (v: number, size: number, n: number) => Math.min(n, Math.max(1, Math.ceil(v / (size / n))));
+    return `${at(x - r.left, r.width, term.cols)};${at(y - r.top, r.height, term.rows)}`;
+  };
+  // A tap reaches an agent that tracks the mouse as the click a browser makes of it. An iPhone makes none when the page
+  // changes at that moment, so a tap no click follows is sent from here, and a click that comes after all is dropped.
+  let tap: { x: number; y: number; t: number } | null = null,
+    tapWait: ReturnType<typeof setTimeout> | undefined,
+    tapSent = 0;
   const touchStart = (e: TouchEvent) => {
     lastY = e.touches.length === 1 ? e.touches[0].clientY : null;
+    clearTimeout(tapWait);
+    const onScreen = e.target instanceof Element && e.target.closest(".xterm");
+    tap = lastY !== null && onScreen ? { x: e.touches[0].clientX, y: lastY, t: Date.now() } : null;
+  };
+  const touchEnd = (e: TouchEvent) => {
+    const a = tap,
+      p = e.changedTouches[0];
+    tap = null;
+    if (!a || !p || Math.hypot(p.clientX - a.x, p.clientY - a.y) > 10 || Date.now() - a.t > 500) return;
+    const at = cellAt(a.x, a.y);
+    tapWait = setTimeout(() => {
+      if (term.modes.mouseTrackingMode === "none") return;
+      tapSent = Date.now();
+      send({ t: "i", d: `\x1b[<0;${at}M\x1b[<0;${at}m` });
+    }, 400);
+  };
+  const mouseCame = (e: MouseEvent) => {
+    clearTimeout(tapWait);
+    if (Date.now() - tapSent < 800) e.stopPropagation();
   };
   const touchMove = (e: TouchEvent) => {
     if (lastY === null || e.touches.length !== 1) return;
@@ -930,13 +959,12 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
     if (!lines) return;
     lastY -= lines * cell;
     if (term.modes.mouseTrackingMode === "none") return term.scrollLines(lines);
-    const r = (screen ?? el).getBoundingClientRect();
-    const col = Math.min(term.cols, Math.max(1, Math.ceil((t.clientX - r.left) / (r.width / term.cols))));
-    const row = Math.min(term.rows, Math.max(1, Math.ceil((t.clientY - r.top) / cell)));
-    send({ t: "i", d: `\x1b[<${lines > 0 ? 65 : 64};${col};${row}M`.repeat(Math.abs(lines)) });
+    send({ t: "i", d: `\x1b[<${lines > 0 ? 65 : 64};${cellAt(t.clientX, t.clientY)}M`.repeat(Math.abs(lines)) });
   };
   el.addEventListener("touchstart", touchStart, { passive: true });
   el.addEventListener("touchmove", touchMove, { passive: false });
+  el.addEventListener("touchend", touchEnd, { passive: true });
+  el.addEventListener("mousedown", mouseCame, true);
   // Top-right strip: search the output (all devices; Ctrl/Cmd+Shift+F from the terminal)
   // and, with a mouse, Paste — phones already have Paste in the key bar.
   const tools = document.createElement("div");
@@ -1119,6 +1147,9 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
     cancelAnimationFrame(frame);
     el.removeEventListener("touchstart", touchStart);
     el.removeEventListener("touchmove", touchMove);
+    el.removeEventListener("touchend", touchEnd);
+    el.removeEventListener("mousedown", mouseCame, true);
+    clearTimeout(tapWait);
     typed.dispose();
     stopViewport();
     bar?.remove();

@@ -230,6 +230,7 @@ input ids; acknowledge the launch before doing anything else:
 - `{"type":"question","text":"...","options":["..."]}` requests material input.
 - `{"type":"proposal","text":"outcome, constraints and checks","details":"full plan"}`
   requests explicit confirmation of this run/iteration/result. Stop production here.
+  It also settles the dispatched inputs it was planned from; one still queued stays queued.
 - `{"type":"approved"}` records that the user approved the current plan by typing to
   you in the agent terminal. Send it only on a clear yes, then continue the build.
 - `{"type":"answered","text":"..."}` records the user's answer to your open question (or

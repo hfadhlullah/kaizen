@@ -21,7 +21,6 @@ import {
   Frame,
   Icebox,
   Look,
-  Mark,
   Now,
   Older,
   Pane,
@@ -56,7 +55,6 @@ import {
   useOnScreen,
   useSimple,
   useView,
-  WORD,
   type Item,
 } from "@lib/simple";
 import { Button, Sheet, SheetTitle, Toaster, TooltipProvider } from "@web/ui";
@@ -229,23 +227,26 @@ function Pages() {
         over={!!task || !!look}
         page={
           <>
-            <Push onBack={back}>{task && view}</Push>
+            <Push>{task && view}</Push>
             <Look />
             <Sheet open={!!deciding && !look} onOpenChange={(o) => !o && setUp(null)}>
               {deciding && <Decide i={deciding} onClose={() => setUp(null)} />}
             </Sheet>
           </>
         }
+        // An open terminal gets the whole page; the menu leads to the chat and the tasks.
         bar={
-          <FloatingBar
-            on={tab}
-            onPick={(t) => (t === "chat" ? setSimple({ tab: "chat", open: null }) : goTab(t as "tasks"))}
-            tabs={[
-              { id: "chat", label: "Chat", icon: "chat" },
-              { id: "tasks", label: "Tasks", icon: "bulb", n: need },
-              { id: "terminal", label: "Terminal", icon: "term" },
-            ]}
-          />
+          !(tab === "terminal" && at && name === "Terminal") && (
+            <FloatingBar
+              on={tab}
+              onPick={(t) => (t === "chat" ? setSimple({ tab: "chat", open: null }) : goTab(t as "tasks"))}
+              tabs={[
+                { id: "chat", label: "Chat", icon: "chat" },
+                { id: "tasks", label: "Tasks", icon: "bulb", n: need },
+                { id: "terminal", label: "Terminal", icon: "term" },
+              ]}
+            />
+          )
         }
       >
         <div role="main" className="flex min-h-0 flex-1 flex-col">
@@ -260,19 +261,10 @@ function Pages() {
               )}
               <WakeSign />
             </div>
-            {tab !== "search" && <Round icon="search" sprite="i" label="Search" onClick={() => goTab("search")} />}
+            {tab !== "search" && (
+              <Round corner icon="search" sprite="i" label="Search" onClick={() => goTab("search")} />
+            )}
           </div>
-          {tab === "terminal" && run && (
-            <button
-              type="button"
-              onClick={() => show(run)}
-              className="mx-4 mb-2 flex min-h-11 flex-none items-center gap-3 rounded-[14px] border border-border bg-card px-4 text-left text-[15px]"
-            >
-              <Mark i={run} />
-              <span className="min-w-0 flex-1 truncate">{WORD[run.state]}</span>
-              <span className="text-muted-foreground">See the task</span>
-            </button>
-          )}
           {tab === "chat" ? chat : tab === "tasks" ? list : other[tab] && rise(other[tab])}
           {terms}
         </div>

@@ -43,6 +43,12 @@ export const projectName = (dir: string) => getView().projects.find((p) => p.dir
 export const inPlace = (o: Pick<Open, "dir">, place: string) =>
   !place || (place === HOME ? !o.dir || isHomeDir(o.dir) || o.dir === getView().home : o.dir === place);
 
+/** The project to name beside a session where every project's are listed; "" inside one place, and where its title says it. */
+export const whereOf = (o: Pick<Open, "dir" | "project" | "title">, place: string) => {
+  const name = place ? "" : inPlace(o, HOME) ? "Home" : o.project;
+  return o.title.endsWith(", " + name) ? "" : name;
+};
+
 /** The session the Terminal page shows in this place: the last one used if it is drawn there, else the first tab's own. */
 export function onScreen(opens: Open[], place: string, at: string, screens: Screen[]): Open | undefined {
   const here = opens.filter((o) => inPlace(o, place)),

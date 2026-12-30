@@ -420,8 +420,9 @@ export async function web(repoDir: string, opts: Opts = {}) {
       if ((task.status === "stopping" || task.status === "ready") && !task.archived) { try { if (taskService.reconcile(dir, task, taskHooks).revision !== task.revision) changed(); } catch { /* next pass */ } if (task.status === "stopping") continue; }
       // A working task whose agent died is noticed and started again here, not only when someone opens it.
       if (["working", "interrupted", "failed"].includes(task.status) && !task.archived) { try { const r = taskService.autoRecover(dir, taskService.reconcile(dir, task, taskHooks), taskHooks); if (r.revision !== task.revision) changed(); } catch { /* next pass */ } continue; }
-      if (!task.safe || task.queuePaused || task.pendingDecision || !task.inputs.some(i => i.state === "queued")) continue;
-      try { taskService.dispatchReady(dir, task.id, taskHooks); changed(); } catch { /* CAS conflict: next pass reads the new state */ }
+      if (task.pendingDecision || !task.inputs.some(i => i.state === "queued")) continue;
+      // Sends what waits. What nothing can send any more becomes "Needs you" in reconcile.
+      try { const t = taskService.reconcile(dir, task, taskHooks); if (taskService.dispatchReady(dir, t.id, taskHooks).revision !== task.revision) changed(); } catch { /* CAS conflict: next pass reads the new state */ }
     }
   }, 1000);
   taskPump.unref();
@@ -611,6 +612,9 @@ export async function web(repoDir: string, opts: Opts = {}) {
   // While the board runs the list is kept current (crash: true), so a board that died
   // without stopping leaves it too. Each card's last screen goes beside it (tailOf).
   const RESUME_LIST = join(home, ".kaizen", "resume-after-upgrade.json");
+  // Opened beside a board that still runs (a dev board next to the app): the list, and the agents on it, are that one's.
+  // A list written at a stop is meant for the next board, even while the old one is still closing.
+  const beside = (() => { try { const s = JSON.parse(readText(RESUME_LIST)); return !!s.crash && !!s.board && s.board.pid !== process.pid && tasks.boardRuns(s.board); } catch { return false; } })();
   const TAILS = join(home, ".kaizen", "pty");
   const tailOf = (key: string) => join(TAILS, `${key}.log`);
   type Live = { dir: string; key: string; run: string | null; tmux?: string; resumed?: number };
@@ -629,7 +633,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
     const live = new Set(ptyKeys().filter((k) => ptyState(k)?.alive || cutOff(k)));
     for (const k of again.keys()) if (!live.has(k)) again.delete(k);
     if (!live.size) {
-      if (lastList) { rmSync(RESUME_LIST, { force: true }); lastList = ""; }
+      if (lastList && !beside) { rmSync(RESUME_LIST, { force: true }); lastList = ""; }
       return;
     }
     // Which project and run each session belongs to, found once: a run owns its session
@@ -666,7 +670,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         if (t) { writeFileSync(tailOf(key), t, { mode: 0o600 }); written.set(key, total); }
       }
       const body = JSON.stringify([list, shellList]);
-      if (!crash || body !== lastList) writeList({ at: Date.now(), crash, list, shells: shellList });
+      if (!beside && (!crash || body !== lastList)) writeList({ at: Date.now(), crash, board: tasks.boardMark(), list, shells: shellList });
       lastList = body;
     } catch { /* nothing resumes; the card offers Resume */ }
     if (crash) return;
@@ -3580,7 +3584,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
   // not closing what was open in it.
   // Every agent starts again in its card, never in a window: a board set to open
   // terminals leaves those runs on their Resume button.
-  if (existsSync(RESUME_LIST)) {
+  if (!beside && existsSync(RESUME_LIST)) {
     let saved: { at?: number; crash?: boolean; list?: Live[]; shells?: SavedShell[] } = {};
     try { saved = JSON.parse(readText(RESUME_LIST)); } catch { /* unreadable: nothing to resume */ }
     rmSync(RESUME_LIST, { force: true });

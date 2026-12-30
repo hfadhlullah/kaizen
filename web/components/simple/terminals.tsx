@@ -59,12 +59,12 @@ export function Look() {
     i = useView((s) => (look?.item ? s.items.find((x) => x.key === look.item) : undefined)),
     d = useDetail(look && i ? i : null),
     close = () => setSimple({ look: null });
-  if (!look) return <Push onBack={close} edge />; // closed: it slides out with what it showed
+  if (!look) return <Push edge />; // closed: it slides out with what it showed
   // Its own address, set before the pane reads it.
   const k = "simple:look:" + (look.item ?? look.dir);
   if (shownUrl !== k + look.url) (keepUrl(k, look.url), (shownUrl = k + look.url));
   return (
-    <Push onBack={close} edge>
+    <Push edge>
       <div className="chrome flex h-14 flex-none items-center gap-1 px-2">
         <IconButton icon="chev" label="Back" className="[&_svg]:rotate-90" onClick={close} />
         <h2 className="min-w-0 flex-1 truncate text-[17px] font-semibold">{i?.title ?? "Browser"}</h2>

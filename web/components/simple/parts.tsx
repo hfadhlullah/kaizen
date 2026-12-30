@@ -112,9 +112,11 @@ export const Round = ({
   icon,
   sprite,
   label,
+  corner,
   onClick,
 }: {
   icon: string;
+  corner?: boolean; // the page's top right button: a swipe from the right edge presses it
   sprite?: "r" | "i";
   label: string;
   onClick?: () => void;
@@ -122,6 +124,7 @@ export const Round = ({
   <button
     type="button"
     aria-label={label}
+    data-corner={corner ? "" : undefined}
     onClick={onClick}
     className="press grid size-11 flex-none place-items-center rounded-full border border-border bg-card text-foreground shadow-sm"
   >

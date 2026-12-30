@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { TaskView } from "@lib/task";
-import { onScreen, type Open } from "./data.ts";
+import { onScreen, whereOf, type Open } from "./data.ts";
 import { HOME } from "./store.ts";
 import { lead, leftLines, planSteps } from "./detail.ts";
 import { timeline } from "./talk.ts";
@@ -167,6 +167,14 @@ test("a project counts only its own tasks, in its worktrees' folder form too, an
   expect([a, b].filter((i) => isIn(i, "/p/shop/.kaizen"))).toEqual([a]);
   expect([a, b].filter((i) => isIn(i, "/p/loyalty/.kaizen"))).toEqual([]);
   expect([a, b].filter((i) => isIn(i, ""))).toHaveLength(2);
+});
+
+test("a session names its project where every project's are listed, and only there", () => {
+  const o = { dir: "/p/shop/.kaizen", project: "shop", title: "Claude" };
+  expect(whereOf(o, "")).toBe("shop");
+  expect(whereOf(o, "/p/shop/.kaizen")).toBe("");
+  expect(whereOf({ ...o, title: "Browser, shop" }, "")).toBe("");
+  expect(whereOf({ dir: "", project: "", title: "Claude" }, "")).toBe("Home");
 });
 
 test("the task beside the terminals is one of the place on screen, never another project's", () => {

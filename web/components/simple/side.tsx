@@ -20,6 +20,7 @@ import {
   scopeOf,
   useSimple,
   useView,
+  whereOf,
   WORD,
   type Open,
   type Project,
@@ -211,6 +212,12 @@ function Sessions() {
             <span className="min-w-0 flex-1">
               <span className="block truncate">{o.title}</span>
               <span className={cn(small, "flex min-w-0 items-center gap-1.5")}>
+                {whereOf(o, project) && (
+                  <>
+                    <span className="truncate">{whereOf(o, project)}</span>
+                    <span aria-hidden>·</span>
+                  </>
+                )}
                 <span className="flex-none">
                   {o.kind === "browser"
                     ? "Browser"

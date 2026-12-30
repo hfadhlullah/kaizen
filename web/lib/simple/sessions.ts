@@ -1,7 +1,7 @@
 // Opening, showing and closing what the Terminal page holds: agents and terminals (the board's own sessions, so Full lists
 // them too), and this device's browsers and editors.
 import { create } from "zustand";
-import { post, toast, toastAction, ask } from "@lib/core";
+import { ask, isPhone, post, toast, toastAction } from "@lib/core";
 import { dirtyPaths } from "@lib/editor";
 import { preview } from "@lib/markdown";
 import {
@@ -42,6 +42,8 @@ export const showOpen = (at: string) =>
       project: stay || home ? s.project : getView().projects.some((p) => p.dir === o.dir) ? o.dir : "",
       menu: false,
       to: null,
+      // A phone's task page, and a page over it, cover the terminals: they go back, or what was asked for stays under them.
+      ...(isPhone() && { open: null, look: null }),
       hidden: s.hidden.filter((x) => x !== at),
     };
   });
