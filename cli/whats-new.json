@@ -1,5 +1,28 @@
 [
   {
+    "version": "1.95.2",
+    "highlights": [
+      {
+        "title": "Keep writing while kaizen answers",
+        "text": "A message you send during an answer shows at once as Waiting, and goes when the answer is done, even with the page closed. Until then you can edit or remove it. One busy chat no longer blocks the others."
+      },
+      {
+        "title": "Clearer plan questions",
+        "text": "In the Simple view, a plan's questions are now easy to read and pick from, with a note where you want one."
+      },
+      {
+        "title": "No more trust question in your projects",
+        "text": "Claude starts without asking to trust a folder inside your Projects folder. Anywhere else it still asks you."
+      }
+    ],
+    "fixes": [
+      "A project no longer shows another project's chat when you switch quickly.",
+      "An approved plan always starts, and two open boards no longer get in each other's way.",
+      "Sessions show which project they belong to.",
+      "On a phone: the terminal stays visible above the keyboard and takes taps, and a swipe from the left or right edge opens the menus."
+    ]
+  },
+  {
     "version": "1.95.1",
     "highlights": [
       {
