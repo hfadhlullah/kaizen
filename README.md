@@ -41,7 +41,7 @@
 </details>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hfadhlullah/kaizen/main/site/media/workspace.gif" alt="Animated walkthrough of a kaizen run in the workspace: plan, approval, build, a fresh review and the finished app" width="100%">
+  <img src="https://raw.githubusercontent.com/hfadhlullah/kaizen/main/site/media/workspace.gif" alt="A dashboard is asked for in the chat, its plan is approved on the task card, the steps tick off, a second agent's review comes back, the finished dashboard opens, and the result is approved" width="100%">
 </p>
 
 ## The problem
@@ -67,7 +67,7 @@ Prefer a window of its own? [Download the desktop app](https://kaizen.sarahdigit
 3. **Open kaizen** with `kaizen web`, or type `/kaizen <request>` in your agent.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/hfadhlullah/kaizen/main/site/media/workspace.png" alt="The kaizen workspace: agent tabs, the app in a browser pane, and the plan waiting for review" width="100%">
+  <img src="https://raw.githubusercontent.com/hfadhlullah/kaizen/main/site/media/workspace.png" alt="kaizen's Simple view: the chat with a finished task, and its review by a second agent beside it" width="100%">
 </p>
 
 ## Requirements

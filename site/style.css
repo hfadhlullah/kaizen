@@ -41,7 +41,9 @@ h1 span { display: block; }
 .tile p { margin-top: 10px; color: var(--dim); font-size: 19px; line-height: 1.35; }
 .cold { grid-column: span 4; grid-row: span 2; min-height: 620px; }
 .cold h2 { font-size: clamp(36px, 5vw, 60px); max-width: 10em; }
-.cold img { position: absolute; left: 34px; top: 240px; width: 1100px; max-width: none; border-radius: 14px 0 0 0; border: 1px solid var(--line); }
+/* The picture sits on its bottom right corner: that is where the review is. */
+.cold .shot { position: absolute; left: 34px; right: 0; top: 240px; bottom: 0; overflow: hidden; border-radius: 14px 0 0 0; border: 1px solid var(--line); }
+.cold img { position: absolute; right: 0; bottom: 0; width: 1100px; height: auto; max-width: none; }
 .phone { grid-column: span 2; grid-row: span 3; }
 .iphone { position: absolute; left: 0; right: 0; bottom: 24px; margin: 0 auto; width: min(calc(100% - 36px), 300px); padding: 42px 0 0; overflow: hidden; background: #121212; border: 9px solid #000; border-radius: 48px; box-shadow: 0 0 0 1.5px #48484a; }
 .iphone::before { content: ""; position: absolute; top: 11px; left: 50%; width: 31%; height: 23px; margin-left: -15.5%; border-radius: 99px; background: #000; }
@@ -138,8 +140,9 @@ h1 span { display: block; }
   .bento { grid-template-columns: 1fr 1fr; margin-top: 90px; }
   .tile { grid-column: span 2; grid-row: auto; min-height: 240px; padding: 26px; }
   .cold { min-height: 460px; }
-  .cold img { left: 26px; top: 200px; width: 860px; }
-  .phone { min-height: 680px; }
+  .cold .shot { left: 26px; top: 200px; }
+  .cold img { width: 860px; }
+  .phone { min-height: 770px; }
   .plan, .loop { grid-column: span 1; min-height: 220px; padding: 20px; }
   .approve { left: 20px; bottom: 20px; }
   .loop svg { right: 16px; bottom: 16px; width: 76px; }

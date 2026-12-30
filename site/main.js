@@ -101,7 +101,7 @@ mm.add("(prefers-reduced-motion: no-preference)", () => {
     }),
   );
 
-  gsap.from(".cold img", { y: 120, ease: "none", scrollTrigger: { trigger: ".cold", start: "top 80%", end: "bottom 60%", scrub: 0.6 } });
+  gsap.from(".cold .shot", { y: 120, ease: "none", scrollTrigger: { trigger: ".cold", start: "top 80%", end: "bottom 60%", scrub: 0.6 } });
   gsap.from(".iphone", { y: 110, ease: "none", scrollTrigger: { trigger: ".phone", start: "top 85%", end: "bottom 70%", scrub: 0.6 } });
   gsap.from(".ring", { strokeDashoffset: 1, duration: 1.6, ease: "power2.inOut", scrollTrigger: { trigger: ".loop", start: "top 80%", toggleActions: "play none none reverse" } });
   gsap.from(".approve", { scale: 0.8, autoAlpha: 0, duration: 0.7, ease: "back.out(2.2)", scrollTrigger: { trigger: ".plan", start: "top 75%", toggleActions: "play none none reverse" } });
