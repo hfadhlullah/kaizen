@@ -15,6 +15,7 @@ export * from "./mic-button.tsx";
 export * from "./pager.tsx";
 export * from "./picker.tsx";
 export * from "./project-mark.tsx";
+export * from "./queued.tsx";
 export * from "./segmented.tsx";
 export * from "./state-dot.tsx";
 export * from "./status-mark.tsx";

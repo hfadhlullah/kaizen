@@ -3,7 +3,7 @@ import type { TaskView } from "@lib/task";
 import { onScreen, whereOf, type Open } from "./data.ts";
 import { HOME } from "./store.ts";
 import { lead, leftLines, planSteps } from "./detail.ts";
-import { timeline } from "./talk.ts";
+import { chatOf, timeline } from "./talk.ts";
 import {
   askMark,
   few,
@@ -39,6 +39,20 @@ test("Full is the default; the choice is only ever the stored one, and a visit t
   // A link into Full holds for that browser tab, so a reload there does not jump back to Simple.
   expect(pickUi("simple", "?view=tasks", true)).toBe("full");
   expect(fullHref({ view: "settings" })).toBe("/?view=settings&ui=full");
+});
+
+test("a project never opens another project's chat, even when that one was kept for it", () => {
+  const chats = [
+    { id: "r", project: "/p/rimba" },
+    { id: "k2", project: "/p/kaizen" },
+    { id: "k1", project: "/p/kaizen" },
+    { id: "e", project: null },
+  ];
+  expect(chatOf(chats, "k1", "/p/kaizen")).toBe("k1");
+  expect(chatOf(chats, "r", "/p/kaizen")).toBe("k2");
+  expect(chatOf(chats, "r", "/p/shop")).toBeUndefined();
+  expect(chatOf(chats, "new", "/p/rimba")).toBeUndefined();
+  expect(chatOf(chats, undefined, "")).toBe("e");
 });
 
 test("a task's state is what it needs from the person", () => {

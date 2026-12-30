@@ -1,7 +1,7 @@
 // What the Simple view starts: the same stores and event stream as the board, with every project in them, and the host's
 // functions pointed at Simple's own pages. The board's engines (its cards, workspaces and router pages) do not run.
 import { askNotify, notifier, notifyUser, setHost } from "@lib/core";
-import { getHome } from "@lib/home";
+import { anySending } from "@lib/home";
 import {
   askingNow,
   cardKey,
@@ -108,11 +108,11 @@ export function startSimple() {
   setOnRestart(() => {
     const free = () => {
       const el = document.activeElement;
-      return !getHome().sending && !(el instanceof HTMLElement && el.matches("textarea,input,[contenteditable]"));
+      return !anySending() && !(el instanceof HTMLElement && el.matches("textarea,input,[contenteditable]"));
     };
     const go = () => (sendNow(), location.reload());
     if (free()) return go();
-    const t = setInterval(() => (free() || document.hidden) && !getHome().sending && (clearInterval(t), go()), 1000);
+    const t = setInterval(() => (free() || document.hidden) && !anySending() && (clearInterval(t), go()), 1000);
   });
   // A decision still in its five seconds goes at once when the page is left.
   addEventListener("visibilitychange", () => document.hidden && sendNow());

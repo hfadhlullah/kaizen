@@ -123,7 +123,6 @@ const day = (at: string) => {
 export function Older() {
   const chats = useHome((s) => s.chats),
     now = useHome((s) => s.cur?.id),
-    busy = useHome((s) => s.sending),
     project = useSimple((s) => s.project),
     [n, setN] = useState(PAGE),
     list = chats;
@@ -131,7 +130,6 @@ export function Older() {
     <div className={page}>
       <Button
         className={cn(tall, "mb-2 flex-none self-start")}
-        disabled={busy}
         onClick={() => (goProject(project), freshChat(project))}
       >
         New chat

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { ChatList, HomeComposer, HomeMessage } from "@components/home";
 import { projectName, SUGGEST, deleteChat, setHome, setSide, show, useHome } from "@lib/home";
 import { host, cn } from "@lib/core";
-import { IconButton } from "@components/shared";
+import { IconButton, QueuedMessages } from "@components/shared";
 
 // Home: the chat list beside a conversation with kaizen's main agent. A new chat starts in the project picked above
 // (none in All projects); the board follows the open chat. Requests and state are in lib/home/home-store.ts.
@@ -99,12 +99,12 @@ export function HomePage() {
               />
             ))
           )}
+          <QueuedMessages bubble="max-w-[80%] whitespace-pre-wrap rounded-[18px_18px_4px_18px] bg-muted px-3.5 py-[9px] text-foreground [overflow-wrap:anywhere]" />
         </div>
         <HomeComposer
           chatId={id}
           files={files}
           working={working}
-          sending={sending}
           where={empty ? undefined : cur!.project ? name(cur!.project) : "No project"}
         />
         {empty && (

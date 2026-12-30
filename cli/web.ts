@@ -52,7 +52,7 @@ import * as auto from "./automations.ts";
 import * as localsend from "./localsend.ts";
 import * as hermes from "./hermes.ts";
 import { claudeSessions } from "./claude-sessions.ts";
-import { undoReply, listChats, readChat, sendChat, stopChat, deleteChat, okId as okChatId, busy as chatBusy, type Event as ChatEvent, type Upload as ChatUpload } from "./chat.ts";
+import { undoReply, listChats, readChat, runChat, queueChat, dropQueued, sendQueued, stopChat, deleteChat, okId as okChatId, busy as chatBusy, type Event as ChatEvent, type Upload as ChatUpload } from "./chat.ts";
 import * as lsp from "./lsp.ts";
 import * as ops from "./project-ops.ts";
 import * as pf from "./project-files.ts";
@@ -2830,7 +2830,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
 
       // Home's chat: chats live in ~/.kaizen/chats, each in a project of the board or in none.
       // A send answers with the turn as NDJSON.
-      if (path === "/chats" || path === "/chat" || path === "/chat/stop" || path === "/chat/delete" || path === "/chat/undo") {
+      if (path === "/chats" || path === "/chat" || path === "/chat/stop" || path === "/chat/delete" || path === "/chat/undo" || path === "/chat/queue") {
         const base = join(home, ".kaizen");
         if (req.method === "GET" && path === "/chats") return json({ chats: listChats(base) });
         if (req.method === "GET" && path === "/chat") {
@@ -2848,7 +2848,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
           try { form = await req.formData(); } catch { return bad("form data expected"); }   // the per-file and total caps below also cover a chunked body
           const files = form.getAll("files");
           if (files.length > 20 || files.some((f) => !(f instanceof File) || f.size > 100 * 1024 * 1024) || files.reduce((n, f) => n + (f instanceof File ? f.size : 0), 0) > 300 * 1024 * 1024) return bad("up to 20 files, 100 MB each and 300 MB total", 413);
-          body = { id: form.get("id"), text: form.get("text") ?? "", project: form.get("project"), simple: form.get("simple") === "1" };
+          body = { id: form.get("id"), text: form.get("text") ?? "", project: form.get("project"), simple: form.get("simple") === "1", queue: form.get("queue") === "1" };
           uploads = await Promise.all(files.map(async (f) => ({ name: (f as File).name, bytes: new Uint8Array(await (f as File).arrayBuffer()) })));
         } else try { body = await req.json(); } catch { return bad("json body expected"); }
         const id = body.id == null || body.id === "" ? null : body.id;
@@ -2860,9 +2860,16 @@ export async function web(repoDir: string, opts: Opts = {}) {
           changed();
           return why ? bad(why, 409) : json({ ok: true });
         }
+        // A waiting message taken back, or the held ones sent after all.
+        const queued = path === "/chat/queue";
+        if (queued && id === null) return bad("no such chat", 404);
+        if (queued && body.op === "remove") { const q = dropQueued(base, id!, String(body.item ?? "")); return q ? json(q) : bad("That message was already sent", 409); }
+        if (queued && body.op !== "send") return bad("unknown op");
         const text = String(body.text ?? "").trim(), simple = body.simple === true;
-        if (!text && !uploads.length) return bad("empty message");
+        if (!queued && !text && !uploads.length) return bad("empty message");
         if (text.length > 20000) return bad("message too long");
+        // Only for a page that says it can show a waiting message; any other gets "still working", as before.
+        if (!queued && body.queue === true && id !== null && chatBusy(base, id)) { const q = queueChat(base, id, text, uploads, simple); return "error" in q ? bad(q.error, 409) : json(q); }
         const board = {
           projects: states(true).filter((d) => d !== base).map((d) => ({ dir: d, label: basename(dirname(d)) })),
           create: async (name: string) => {
@@ -2894,21 +2901,17 @@ export async function web(repoDir: string, opts: Opts = {}) {
         let ctl!: ReadableStreamDefaultController;
         const stream = new ReadableStream({ start: (c) => { ctl = c; } });
         const enc = new TextEncoder();
-        let chatId = id, moved = false, continued = false;
         const emitChat = (e: ChatEvent) => {
-          if (e.t === "chat") chatId = e.id;
-          if (e.t === "project") moved = true;
-          if (e.t === "done" && moved && !continued && chatId) {
-            continued = true;
-            const why = sendChat(base, chatId, "Continue the user's pending request now that this chat is in the new project. Use the conversation context; finish the task without asking the user to repeat it. If they only asked to switch projects, stop after acknowledging the switch.", null, board, emitChat, true, [], simple);
-            if (!why) return;
-            emitChat({ t: "error", error: why });
-          }
           try { ctl.enqueue(enc.encode(JSON.stringify(e) + "\n")); if (e.t === "done") ctl.close(); } catch {}
           // A turn often starts a run or edits the board's files.
-          if (e.t === "done") changed();
+          if (e.t === "done" || e.t === "next") changed();
         };
-        const why = sendChat(base, id, text, typeof body.project === "string" ? body.project : null, board, emitChat, false, uploads, simple);
+        if (queued) {
+          const q = sendQueued(base, id!, board, emitChat);
+          if (q) return "error" in q ? bad(q.error, 409) : json(q);
+          return new Response(stream, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
+        }
+        const why = runChat(base, id, text, typeof body.project === "string" ? body.project : null, board, emitChat, uploads, simple);
         if (why) return bad(why, why === "no such chat" ? 404 : 409);
         return new Response(stream, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
       }

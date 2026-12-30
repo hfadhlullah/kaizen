@@ -36,8 +36,7 @@ export function Header() {
   const menu = useRoute((r) => r.menu),
     label = menu ? "Hide navigation menu" : "Show navigation menu",
     all = useServer((s) => s.all),
-    side = useHome((s) => s.side),
-    sending = useHome((s) => s.sending);
+    side = useHome((s) => s.side);
   return (
     <div className="hdr">
       <button
@@ -89,7 +88,7 @@ export function Header() {
       <button className="ib" id="hpop" title="Pop out chat" aria-label="Pop out chat" onClick={() => void popOut()}>
         <Icon id="i-popout" />
       </button>
-      <button className="btn pri" id="hnewtop" aria-label="New chat" disabled={sending} onClick={newChat}>
+      <button className="btn pri" id="hnewtop" aria-label="New chat" onClick={newChat}>
         <Icon id="i-plus" />
         <span>New chat</span>
       </button>

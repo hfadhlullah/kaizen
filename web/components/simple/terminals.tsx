@@ -3,8 +3,8 @@
 import type { ReactNode } from "react";
 import { BrowserPane, EditorPane, TerminalPane } from "@components/panes";
 import { IconButton } from "@components/shared";
-import { cn, toast } from "@lib/core";
-import { send, useHome } from "@lib/home";
+import { cn } from "@lib/core";
+import { send } from "@lib/home";
 import { keepUrl } from "@lib/run";
 import { load, readShells } from "@lib/server";
 import {
@@ -30,8 +30,6 @@ import { small, useNarrow } from "./parts.tsx";
 const deliverTo = (item?: string) => async (text: string) => {
   const i = itemOf(item);
   if (i?.task) return say(i, text);
-  const h = useHome.getState();
-  if (h.sending || h.remoteBusy) return (toast("kaizen is still answering. Send them when it is done."), false);
   void send(text);
   setSimple({ tab: "chat", look: null });
   return true;

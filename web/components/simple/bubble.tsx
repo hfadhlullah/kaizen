@@ -7,17 +7,12 @@ import { undoReply, type Msg } from "@lib/home";
 import { Button, Icon, Spinner } from "@web/ui";
 import { pill, small } from "./parts.tsx";
 
+const shape =
+  "w-fit max-w-[min(85%,560px)] rounded-[20px] px-4 py-2.5 text-[15px] leading-[1.5] [overflow-wrap:anywhere] max-[640px]:rounded-[22px] max-[640px]:text-[17px]";
+/** The look of what you wrote. */
+export const yours = cn(shape, "self-end whitespace-pre-wrap rounded-br-xs bg-primary text-primary-foreground");
 export const Bubble = ({ from, children }: { from: "you" | "kaizen"; children: ReactNode }) => (
-  <div
-    className={cn(
-      "w-fit max-w-[min(85%,560px)] rounded-[20px] px-4 py-2.5 text-[15px] leading-[1.5] [overflow-wrap:anywhere] max-[640px]:rounded-[22px] max-[640px]:text-[17px]",
-      from === "you"
-        ? "self-end whitespace-pre-wrap rounded-br-xs bg-primary text-primary-foreground"
-        : "self-start bg-muted",
-    )}
-  >
-    {children}
-  </div>
+  <div className={from === "you" ? yours : cn(shape, "self-start bg-muted")}>{children}</div>
 );
 /** Files kaizen changed right in the chat, and the way back. Only what the server kept a copy of is listed. */
 function Changed({ u }: { u: NonNullable<Msg["undo"]> }) {

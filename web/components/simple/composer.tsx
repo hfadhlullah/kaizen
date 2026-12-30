@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AttachButton, IconButton, MicButton } from "@components/shared";
 import { cn } from "@lib/core";
-import { addFiles, removeFile, send, stop, useHome } from "@lib/home";
+import { addFiles, removeFile, send, setHome, stop, useHome } from "@lib/home";
 import { askOf, readDetail, say, setSimple, useSimple, useView, type Item } from "@lib/simple";
 import { Icon } from "@web/ui";
 import { dropFiles, FileChips, onPasteFiles, useFiles } from "./files.tsx";
@@ -27,8 +27,7 @@ export function Composer({ project, item, className }: { project: string; item?:
     // `to` names a task by its key; the box of a task's own page always talks to that task.
     to = useView((s) => (item ? undefined : s.items.find((i) => i.key === picked))),
     about = item ?? to,
-    { files, sending, remoteBusy, cur, tick: _ } = useHome(),
-    mine = !!cur?.messages.at(-1)?.activity, // the reply on its way is this chat's
+    { files, sending, remoteBusy, back } = useHome(),
     busy = !about && (sending || remoteBusy),
     key = about?.key ?? project,
     [text, setText] = useState(() => saved(key)),
@@ -49,11 +48,18 @@ export function Composer({ project, item, className }: { project: string; item?:
     box.current?.focus();
     setSimple({ to: null });
   }, [picked, item?.key]);
+  // A waiting message taken back to edit goes in front of what is typed. The chat's own box takes it, never a task's.
+  useEffect(() => {
+    if (!back || about) return;
+    setHome({ back: null });
+    change([back.text, text].filter(Boolean).join("\n"));
+    box.current?.focus();
+  }, [back, !about]);
   const change = (v: string) => (setText(v), keep(key, v)),
     leave = () => setSimple({ to: null });
   const go = async () => {
     const v = text.trim();
-    if (going || busy || (!v && !held.length)) return;
+    if (going || (!v && !held.length)) return;
     change("");
     if (!about) return void send(v);
     setGoing(true);
@@ -75,9 +81,8 @@ export function Composer({ project, item, className }: { project: string; item?:
         : ask === "question"
           ? "Your answer"
           : "Message about this task"
-      : busy && !mine && !remoteBusy
-        ? "kaizen is answering in another chat"
-        : "Message kaizen";
+      : "Message kaizen",
+    empty = !text.trim() && (!!about || !files.length);
   return (
     <form
       onSubmit={(e) => (e.preventDefault(), void go())}
@@ -123,7 +128,7 @@ export function Composer({ project, item, className }: { project: string; item?:
           className="flex-none"
           buttonClass="size-9 rounded-full max-[640px]:size-11"
         />
-        {busy && (mine || remoteBusy) ? (
+        {busy && (
           <button
             type="button"
             aria-label="Stop"
@@ -132,11 +137,13 @@ export function Composer({ project, item, className }: { project: string; item?:
           >
             <Icon name="x" className="size-4" />
           </button>
-        ) : (
+        )}
+        {/* While it answers, Send stands beside Stop once there is something to send: that message waits its turn. */}
+        {(!busy || !empty) && (
           <button
             type="submit"
             aria-label="Send"
-            disabled={busy || going || (!text.trim() && (!!about || !files.length))}
+            disabled={going || empty}
             className="press grid size-9 flex-none place-items-center rounded-md bg-primary text-primary-foreground disabled:opacity-35 max-[640px]:size-11 max-[640px]:rounded-full"
           >
             <Icon name="send" className="size-4" />

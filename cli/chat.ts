@@ -19,7 +19,10 @@ export type Msg = { role: "user" | "agent"; text: string; files?: Attachment[]; 
 // The files this reply changed that can be put back: the id of the saved copy, their names, and whether it was used.
 export type Undo = { id: string; files: string[]; done?: boolean };
 export type ChatAgent = "codex" | "claude";
-export type Chat = { id: string; title: string; project?: string; agent?: ChatAgent; thread?: string; created: string; updated: string; messages: Msg[] };
+export type Chat = { id: string; title: string; project?: string; agent?: ChatAgent; thread?: string; created: string; updated: string; messages: Msg[]; queue?: Queued[] };
+// A message written while the chat still answered: it goes with the others when that turn ends. `held`: that turn was stopped or
+// failed (or the board closed), so it waits for the person to send or remove it.
+export type Queued = { id: string; text: string; files?: Attachment[]; at: string; simple?: boolean; held?: boolean };
 // What the page is streamed while a turn runs, one JSON object per line.
 export type Event =
   | { t: "chat"; id: string }
@@ -29,7 +32,9 @@ export type Event =
   | { t: "project"; dir: string | null }
   | { t: "run"; dir: string }
   | { t: "error"; error: string }
-  | { t: "done" };
+  // The waiting messages became a turn of their own: what was said, and what still waits.
+  | { t: "next"; said: Msg[]; queue: Queued[] }
+  | { t: "done"; failed?: boolean };
 // What the board knows, handed in by the server: its projects (state dirs), how it makes one,
 // the agents installed, and how it starts a kaizen run in a project.
 export type Board = {
@@ -153,13 +158,50 @@ export function deleteChat(base: string, id: string) {
 }
 
 // One turn at a time per chat; the page can leave and the turn still finishes and saves.
-const live = new Map<string, { kill: () => void }>();
+const live = new Map<string, { kill: () => void; chat: Chat }>();
 export const busy = (base: string, id: string) => live.has(base + "|" + id);
 
 export function stopChat(base: string, id: string) {
   const p = live.get(base + "|" + id);
   p?.kill();
   return !!p;
+}
+
+const uploadsBad = (uploads: Upload[]) =>
+  uploads.length > 20 || uploads.some((u) => !u.name || u.bytes.length > 100 * 1024 * 1024) || uploads.reduce((n, u) => n + u.bytes.length, 0) > 300 * 1024 * 1024
+    ? "up to 20 files, 100 MB each and 300 MB total" : null;
+// The running turn saves its own copy of the chat again and again, so while one runs that copy is the one to change.
+const current = (base: string, id: string) => live.get(base + "|" + id)?.chat ?? readChat(base, id);
+
+/** Keeps a message for when the running turn ends. Only while one runs: without one it is simply sent. */
+export function queueChat(base: string, id: string, text: string, uploads: Upload[] = [], simple = false): { queue: Queued[] } | { error: string } {
+  const chat = live.get(base + "|" + id)?.chat;
+  if (!chat) return { error: "this chat is not working" };
+  if ((chat.queue?.length ?? 0) >= 20) return { error: "20 messages are waiting already" };
+  const bad = uploadsBad(uploads);
+  if (bad) return { error: bad };
+  let files: Attachment[] = [];
+  try { if (uploads.length) files = saveUploads(base, id, uploads); }
+  catch (err: any) { return { error: `Could not save attachment: ${err?.message ?? err}` }; }
+  (chat.queue ??= []).push({ id: randomUUID(), text, ...(files.length ? { files } : {}), at: new Date().toISOString(), ...(simple ? { simple } : {}) });
+  save(base, chat);
+  return { queue: chat.queue };
+}
+/** Takes a waiting message back, with its files; null when it is not waiting (any more). */
+export function dropQueued(base: string, id: string, qid: string): { queue: Queued[] } | null {
+  const chat = current(base, id), q = chat?.queue?.find((x) => x.id === qid);
+  if (!chat || !q) return null;
+  chat.queue = chat.queue!.filter((x) => x !== q);
+  for (const f of q.files ?? []) rmSync(f.path, { force: true });
+  save(base, chat);
+  return { queue: chat.queue };
+}
+function holdQueue(base: string, id: string, held: boolean) {
+  const chat = current(base, id);
+  if (!chat?.queue?.length) return [];
+  for (const q of chat.queue) q.held = held || undefined;
+  save(base, chat);
+  return chat.queue;
 }
 
 const short = (s: string, n = 120) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
@@ -321,7 +363,8 @@ export function parseClaudeLine(line: string, tools: Map<string, Step>): (Event 
 }
 
 // project: where a new chat starts (a state dir the board knows), ignored for an existing chat.
-export function sendChat(base: string, id: string | null, text: string, project: string | null, board: Board, emit: (e: Event) => void, reuseReply = false, uploads: Upload[] = [], simple = false): string | null {
+export function sendChat(base: string, id: string | null, text: string, project: string | null, board: Board, emit: (e: Event) => void, reuseReply = false, uploads: Upload[] = [], simple = false, queued: Queued[] = []): string | null {
+  if (queued.length) text = queued.map((q) => q.text).filter(Boolean).join("\n\n");
   const now = new Date().toISOString();
   let c = id ? readChat(base, id) : null;
   if (id && !c) return "no such chat";
@@ -338,18 +381,26 @@ export function sendChat(base: string, id: string | null, text: string, project:
   if (live.has(key)) return "this chat is still working";
   const chat = c;
   if (reuseReply && chat.messages.at(-1)?.role !== "agent") return "no reply to continue";
-  if (uploads.length > 20 || uploads.some((u) => !u.name || u.bytes.length > 100 * 1024 * 1024) || uploads.reduce((n, u) => n + u.bytes.length, 0) > 300 * 1024 * 1024) return "up to 20 files, 100 MB each and 300 MB total";
+  const bad = uploadsBad(uploads);
+  if (bad) return bad;
   // A project that left the board since: the chat goes on without one.
   if (chat.project && !board.projects.some((p) => p.dir === chat.project)) chat.project = undefined;
-  let files: Attachment[] = [];
+  let files: Attachment[] = queued.flatMap((q) => q.files ?? []);
   try { if (uploads.length) files = saveUploads(base, chat.id, uploads); }
   catch (err: any) { return `Could not save attachment: ${err?.message ?? err}`; }
   // A run starts only after the agent offered the lite/full choice in an earlier reply and the user
   // answered it: a directive written in the same turn that read a file or issue cannot start one alone.
   const before = reuseReply ? chat.messages.slice(0, -1) : chat.messages;
   const offer = [...before].reverse().find((m) => m.role === "agent");
-  const offered = !!offer && /\blite\b/i.test(offer.text) && /\bfull\b/i.test(offer.text);
-  if (!reuseReply) chat.messages.push({ role: "user", text, ...(files.length ? { files } : {}), at: now });
+  // A message that waited was written before that reply was finished, so it answers no offer.
+  const offered = !queued.length && !!offer && /\blite\b/i.test(offer.text) && /\bfull\b/i.test(offer.text);
+  const said: Msg[] = queued.length ? queued.map((q) => ({ role: "user", text: q.text, ...(q.files?.length ? { files: q.files } : {}), at: q.at }))
+    : [{ role: "user", text, ...(files.length ? { files } : {}), at: now }];
+  if (!reuseReply) {
+    chat.messages.push(...said);
+    // What else waits was left by a turn that did not end well: it stays until the person says so.
+    if (chat.queue) chat.queue = chat.queue.filter((q) => !queued.some((x) => x.id === q.id)).map((q) => ({ ...q, held: true }));
+  }
   const reply: Msg = reuseReply ? chat.messages.at(-1)! : { role: "agent", text: "", steps: [], at: now };
   if (!reuseReply) chat.messages.push(reply);
   reply.activity = "Thinking…";
@@ -395,7 +446,8 @@ export function sendChat(base: string, id: string | null, text: string, project:
   let stopped = false;
   // Stop also lets go of stdout: a grandchild the agent started can hold the pipe open after it dies.
   const reader = (p.stdout as ReadableStream<Uint8Array>).getReader();
-  live.set(key, { kill: () => { stopped = true; p.kill(); reader.cancel().catch(() => {}); } });
+  live.set(key, { chat, kill: () => { stopped = true; p.kill(); reader.cancel().catch(() => {}); } });
+  if (queued.length) emit({ t: "next", said, queue: chat.queue ?? [] });
   emit({ t: "chat", id: chat.id });
 
   (async () => {
@@ -459,11 +511,52 @@ export function sendChat(base: string, id: string | null, text: string, project:
       delete reply.activity;
       keepUndo(base, chat.id, reply, kept);
       chat.updated = new Date().toISOString();
+      const failed = stopped || !!reply.error;
+      if (failed) for (const q of chat.queue ?? []) q.held = true;
       save(base, chat);
       live.delete(key);
-      emit({ t: "done" });
+      emit({ t: "done", ...(failed ? { failed } : {}) });
     }
   })();
+  return null;
+}
+
+const GO_ON = "Continue the user's pending request now that this chat is in the new project. Use the conversation context; finish the task without asking the user to repeat it. If they only asked to switch projects, stop after acknowledging the switch.";
+/** A message and all that follows from it: the rest of the request after a move to another project, then what was written
+ *  meanwhile, together as one turn. `done` comes once, at the very end. */
+export function runChat(base: string, id: string | null, text: string, project: string | null, board: Board, emit: (e: Event) => void, uploads: Upload[] = [], simple = false, queued: Queued[] = []): string | null {
+  let chatId = id, moved = false, continued = false;
+  const on = (e: Event) => {
+    if (e.t === "chat") chatId = e.id;
+    if (e.t === "project") moved = true;
+    if (e.t === "done" && !e.failed && chatId) {
+      let why: string | null = null;
+      if (moved && !continued) {
+        continued = true;
+        why = sendChat(base, chatId, GO_ON, null, board, on, true, [], simple);
+        if (!why) return;
+      } else {
+        const next = (readChat(base, chatId)?.queue ?? []).filter((q) => !q.held);
+        if (next.length) {
+          moved = continued = false;
+          simple = next.some((q) => q.simple);
+          why = sendChat(base, chatId, "", null, board, on, false, [], simple, next);
+          if (!why) return;
+        }
+      }
+      if (why) { holdQueue(base, chatId, true); emit({ t: "error", error: why }); }
+    }
+    emit(e);
+  };
+  return sendChat(base, id, text, project, board, on, false, uploads, simple, queued);
+}
+/** Sends what was held: at once, or after the turn that runs now (then `queue` is what waits). */
+export function sendQueued(base: string, id: string, board: Board, emit: (e: Event) => void): { queue: Queued[] } | { error: string } | null {
+  const queue = holdQueue(base, id, false);
+  if (!queue.length) return { error: "nothing is waiting" };
+  if (busy(base, id)) return { queue };
+  const why = runChat(base, id, "", null, board, emit, [], queue.some((q) => q.simple), queue);
+  if (why) { holdQueue(base, id, true); return { error: why }; }
   return null;
 }
 

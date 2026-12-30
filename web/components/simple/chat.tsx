@@ -1,10 +1,11 @@
 // The chat: what was said and the tasks it is about, in the order it happened. It never moves what you are reading.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { QueuedMessages } from "@components/shared";
 import { cn } from "@lib/core";
 import { send, useHome } from "@lib/home";
 import { askOf, timeline, useView, type Item } from "@lib/simple";
 import { Button, Icon, Skeleton } from "@web/ui";
-import { Said } from "./bubble.tsx";
+import { Said, yours } from "./bubble.tsx";
 import { TaskCard } from "./task-card.tsx";
 
 export const Loading = () => (
@@ -49,10 +50,10 @@ export function Chat({
     low = useRef(true),
     first = useRef(true),
     [more, setMore] = useState(false),
-    said = messages.length,
+    said = messages.length + (cur?.queue?.length ?? 0),
     // What stands at the end greets you; once you write, it is out of the way (the pill at the top lists the same tasks).
     talked = messages.some((m) => m.role === "user" && Date.parse(m.at ?? "") > LOADED),
-    mine = messages.at(-2)?.role === "user" && sending;
+    mine = (messages.at(-2)?.role === "user" && sending) || !!cur?.queue?.length;
   const bottom = (behavior: ScrollBehavior) => log.current?.scrollTo({ top: log.current.scrollHeight, behavior });
   useEffect(() => {
     first.current = true;
@@ -130,6 +131,7 @@ export function Chat({
               </div>
             );
           })}
+          <QueuedMessages bubble={yours} />
           {!talked && end}
         </div>
       </div>

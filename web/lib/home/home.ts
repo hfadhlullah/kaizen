@@ -10,11 +10,22 @@ export type Msg = {
   activity?: string;
   undo?: { id: string; files: string[]; done?: boolean }; // what this reply changed, while it can be put back
 };
+// A message written while the chat still answers: it goes when that answer is done. `held`: that answer was stopped or failed.
+// `going`: on its way to the board, not kept there yet.
+export type Queued = {
+  id: string;
+  text: string;
+  at: string;
+  files?: { name: string }[];
+  held?: boolean;
+  going?: boolean;
+};
 export type Chat = {
   id: string | null;
   title: string;
   project: string | null;
   messages: Msg[];
+  queue?: Queued[];
   busy?: boolean;
   updated?: string;
 };
@@ -25,6 +36,7 @@ export type StreamEvent =
   | { t: "status"; text: string }
   | { t: "step"; step: Step }
   | { t: "error"; error: string }
+  | { t: "next"; said: Msg[]; queue: Queued[] }
   | { t: "project"; dir: string };
 
 export const SUGGEST = [
@@ -54,6 +66,19 @@ export function readLine(line: string): StreamEvent | null {
   } catch {
     return null;
   }
+}
+// What the board keeps, and what is still on its way there.
+export const waiting = (cur: Chat | null, kept: Queued[] = []) => [
+  ...kept,
+  ...(cur?.queue ?? []).filter((q) => q.going),
+];
+// The waiting messages became a turn: they join the conversation, with a reply of their own.
+export function nextTurn(cur: Chat, e: { said: Msg[]; queue: Queued[] }): Msg {
+  const reply: Msg = { role: "agent", text: "", steps: [], activity: "Thinking…", at: new Date().toISOString() };
+  delete cur.messages.at(-1)?.activity;
+  cur.messages.push(...e.said, reply);
+  cur.queue = waiting(cur, e.queue);
+  return reply;
 }
 // One streamed event applied to the open chat and its reply; returns the project dir when the agent moved the chat.
 export function applyEvent(cur: Chat, reply: Msg, e: StreamEvent): { id?: string; project?: string } {

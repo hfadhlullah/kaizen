@@ -19,6 +19,8 @@ Chat runs on Codex or Claude Code, chosen per chat (`chatAgent` in `cli/chat.ts`
 
 In the [[Web board/Simple view]] the brief carries `SIMPLE_WAYS` in place of the offers and the "which way" question: a normal change is done at once, big work becomes a saved task. `Msg.undo` names a saved copy of the files a Claude reply edited; `POST /chat/undo` puts them back unless they changed since. `CLAUDE_ALLOW` and `CLAUDE_DENY` are the same in both views.
 
+**Messages while it answers.** A page that sends `queue: true` gets its message kept in the chat file (`Chat.queue`, at most 20) when a turn runs; any other page still gets "this chat is still working". `runChat` sends all of them together as one turn once the answer, and the rest of a request after a project move, is done; the open stream gets a `next` event, and it works with no page open. The running turn saves its own copy of the chat, so the queue is changed on that copy (`live`). After a stopped or failed answer, or a board that closed, they are `held`: `POST /chat/queue` `{id, op: "send"}` sends them, `{op: "remove", item}` takes one back. A message that waited never answers a `[[kaizen:run]]` offer, since it was written before it.
+
 ## Where it lives
 - `cli/chat.ts` — `chatAgent`, `CLAUDE_ALLOW` and `CLAUDE_DENY`, `parseClaudeLine`, the brief; `cli/chat.test.ts` tests them.
 - `cli/add-project.ts` — `OFFER` (the skill offers the brief carries) and the kaizen note written into a project's agent instruction file. Since 2026-12-05 that note says `kaizen send` with neither `--localsend` nor `--whatsapp` does not guess: the agent asks the person which one. `kaizen send` is on Chat's allowed commands, so the same rule reaches Chat through the project's instructions.

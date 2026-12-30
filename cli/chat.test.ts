@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodS
 import { join, delimiter } from "node:path";
 import { tmpdir } from "node:os";
 import { hostname, platform } from "node:os";
-import { sendChat, readChat, listChats, deleteChat, stopChat, parseLine, parseClaudeLine, undoReply, chatAgent, scopeRule, takeMoves, type Event, type Board, type Upload } from "./chat.ts";
+import { sendChat, runChat, queueChat, dropQueued, sendQueued, readChat, listChats, deleteChat, stopChat, parseLine, parseClaudeLine, undoReply, chatAgent, scopeRule, takeMoves, type Event, type Board, type Upload } from "./chat.ts";
 
 let root = "", base = "", bin = "", projA = "", projD = "", board: Board, created: string[] = [], runs: string[][] = [];
 const PATH = process.env.PATH;
@@ -485,4 +485,60 @@ test.if(posix)("a Claude reply's file changes can be undone once; a file changed
   writeFileSync(made, "mine now");
   expect(undoReply(base, t.id, t.undo.id, [join(root, "A")])).toContain("made.txt changed since");
   expect(readFileSync(a, "utf8")).toBe("three");
+});
+
+// A chat whose first turn runs until `go` exists; every later turn answers at once and keeps what it was told.
+const slowFirst = () => fake(`n=$(ls "${bin}" | grep -c '^told')\ncp "${bin}/stdin" "${bin}/told$n"\nif [ "$n" = 0 ]; then while [ ! -e "${bin}/go" ]; do sleep 0.02; done; fi\n${say("Answer.")}`);
+const told = (n: number) => readFileSync(join(bin, `told${n}`), "utf8").split("[end of context]").pop()!.trim();
+const start = (events: Event[], id: string | null = null) => {
+  let began!: (id: string) => void, ended!: () => void;
+  const up = new Promise<string>((r) => (began = r)), end = new Promise<void>((r) => (ended = r));
+  const why = runChat(base, id, "first", projA, board, (e) => { events.push(e); if (e.t === "chat") began(e.id); if (e.t === "done") ended(); });
+  if (why) throw new Error(why);
+  return { up, end };
+};
+test.if(posix)("messages written while it answers wait, then go together as one turn, in order and with their files", async () => {
+  slowFirst();
+  const events: Event[] = [], t = start(events), id = await t.up;
+  expect(queueChat(base, id, "second")).toMatchObject({ queue: [{ text: "second" }] });
+  queueChat(base, id, "third", [{ name: "a.txt", bytes: new TextEncoder().encode("hi") }]);
+  const gone = queueChat(base, id, "not this"), q = "queue" in gone ? gone.queue : [];
+  expect(dropQueued(base, id, q.at(-1)!.id)!.queue.map((x) => x.text)).toEqual(["second", "third"]);
+  // On disk at once: a closed page or a locked phone loses nothing.
+  expect(readChat(base, id)!.queue!.map((x) => x.text)).toEqual(["second", "third"]);
+  writeFileSync(join(bin, "go"), "");
+  await t.end;
+  const c = readChat(base, id)!;
+  expect(c.messages.map((m) => [m.role, m.text])).toEqual([["user", "first"], ["agent", "Answer."], ["user", "second"], ["user", "third"], ["agent", "Answer."]]);
+  expect(c.queue).toEqual([]);
+  expect(told(1)).toStartWith("second\n\nthird\n\nAttached files");
+  expect(existsSync(join(bin, "told2"))).toBe(false);
+  expect(events.filter((e) => e.t === "done")).toHaveLength(1);
+  expect(events.filter((e) => e.t === "next")).toMatchObject([{ said: [{ text: "second" }, { text: "third" }], queue: [] }]);
+  expect(queueChat(base, id, "late")).toEqual({ error: "this chat is not working" });
+});
+test.if(posix)("a stopped answer holds what waits; a new message leaves it held, and Send sends it", async () => {
+  slowFirst();
+  const t = start([]), id = await t.up;
+  queueChat(base, id, "waiting");
+  while (!existsSync(join(bin, "told0"))) await Bun.sleep(10);
+  stopChat(base, id);
+  await t.end;
+  expect(readChat(base, id)!.queue).toMatchObject([{ text: "waiting", held: true }]);
+  expect(existsSync(join(bin, "told1"))).toBe(false);
+  await start([], id).end;
+  expect(readChat(base, id)!.queue).toMatchObject([{ text: "waiting", held: true }]);
+  await new Promise<void>((res) => { expect(sendQueued(base, id, board, (e) => e.t === "done" && res())).toBeNull(); });
+  expect(told(2)).toBe("waiting");
+  expect(readChat(base, id)!.queue).toEqual([]);
+  expect(sendQueued(base, id, board, () => {})).toEqual({ error: "nothing is waiting" });
+});
+test.if(posix)("a waiting message is no answer to an offer that came after it: it starts no run", async () => {
+  slowFirst();
+  const t = start([]), id = await t.up;
+  fake(say("lite or full?\n[[kaizen:run A | lite | codex | build it]]"));
+  queueChat(base, id, "do it");
+  writeFileSync(join(bin, "go"), "");
+  await t.end;
+  expect(runs).toEqual([]);
 });

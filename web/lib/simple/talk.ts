@@ -1,6 +1,6 @@
 // Which chat a place has: Everything has one, and so has every project. This device remembers the last one it used for each;
 // the others are under Older chats. The chat itself is Home's store (lib/home).
-import { getHome, refreshChats, setHome, show, useHome, type Msg } from "@lib/home";
+import { dropShow, getHome, refreshChats, setHome, show, useHome, type Msg } from "@lib/home";
 import { needsYou, type Item } from "./model.ts";
 
 const KEY = "kz-simple-chat";
@@ -31,28 +31,34 @@ useHome.subscribe((s, p) => {
   if (s.chats !== p.chats) settle();
 });
 
+/** The chat a place opens: the one kept for it, else its newest. Never another project's, whatever was kept. */
+export function chatOf(chats: { id: string; project?: string | null }[], mine: string | undefined, project: string) {
+  if (mine === "new") return undefined;
+  const own = chats.filter((c) => (c.project ?? "") === project);
+  return (own.find((c) => c.id === mine) ?? own[0])?.id;
+}
+let opening = 0; // the newest opening: one that a later one overtook must not say which place is open
 export async function openPlace(project: string) {
+  const n = ++opening;
   here = null;
+  dropShow();
   setHome({ simple: true });
   await refreshChats();
-  const { chats, cur } = getHome(),
-    mine = read()[project],
-    id =
-      mine === "new"
-        ? undefined
-        : (chats.find((c) => c.id === mine) ?? chats.find((c) => (c.project ?? "") === project))?.id;
-  if (id && cur?.id !== id) await show(id);
+  if (n !== opening) return;
+  const id = chatOf(getHome().chats, read()[project], project);
+  if (id && getHome().cur?.id !== id) await show(id);
   else if (!id) setHome({ cur: null, files: [], remoteBusy: false, here: project || null });
-  here = project;
+  if (n === opening) here = project;
 }
 export async function openOld(id: string, project: string) {
+  const n = ++opening;
   here = null;
+  keep(project, id); // first: going to its project opens the chat kept for it
   await show(id);
-  keep(project, id);
-  here = project;
+  if (n === opening) here = project;
 }
 export function freshChat(project: string) {
-  if (getHome().sending) return;
+  dropShow();
   keep(project, null);
   setHome({ cur: null, files: [], remoteBusy: false, here: project || null });
 }

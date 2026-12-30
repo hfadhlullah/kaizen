@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { addFiles, removeFile, send, setHome, stop, useHome } from "@lib/home";
 import { pastedFiles } from "@lib/shared";
-import { cn } from "@lib/core";
 import { Icon } from "@web/ui";
 import { AttachButton, IconButton, MicButton } from "@components/shared";
 
@@ -21,13 +20,11 @@ export function HomeComposer({
   chatId,
   files,
   working,
-  sending,
   where,
 }: {
   chatId: string | null;
   files: File[];
   working: boolean;
-  sending: boolean;
   where?: string; // the project name shown on a chat that has messages
 }) {
   const key = "home:" + (chatId ?? "new");
@@ -61,8 +58,8 @@ export function HomeComposer({
   };
   const submit = () => {
     const v = text;
-    // A reply still running refuses a new message (send() ignores it): the text stays in the box until it can go.
-    if ((!v.trim() && !files.length) || working || sending) return;
+    // While a reply runs the message waits its turn (send() keeps it).
+    if (!v.trim() && !files.length) return;
     setText("");
     void send(v);
   };
@@ -74,10 +71,17 @@ export function HomeComposer({
     const s = suggest.text;
     box.current?.focus();
     if (s.endsWith(" ")) return change(s);
-    if (working || sending) return;
     setText("");
     void send(s);
   }, [suggest]);
+  // A waiting message taken back to edit goes in front of what is typed.
+  const back = useHome((s) => s.back);
+  useEffect(() => {
+    if (!back) return;
+    setHome({ back: null });
+    change([back.text, text].filter(Boolean).join("\n"));
+    box.current?.focus();
+  }, [back]);
   // A new chat asks for the box (newChat in the store); the focus asked before this mounted is not repeated.
   const ask = useHome((s) => s.focusAsk),
     asked = useRef(ask);
@@ -96,10 +100,7 @@ export function HomeComposer({
       style={{ viewTransitionName: "hbox" }}
       className="relative flex w-[calc(100%-40px)] max-w-[960px] items-end gap-1 rounded-[26px] border border-border bg-card p-2 shadow-md transition-[border-color,box-shadow] focus-within:border-primary focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_15%,transparent),var(--shadow-2)] max-[640px]:w-[calc(100%-32px)] max-[640px]:order-2 max-[640px]:p-1.5"
     >
-      <AttachButton
-        onFiles={addFiles}
-        className={cn("size-[34px] rounded-full max-[640px]:size-10", sending && "pointer-events-none opacity-50")}
-      />
+      <AttachButton onFiles={addFiles} className="size-[34px] rounded-full max-[640px]:size-10" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         {!!files.length && (
           <div className="flex flex-wrap gap-1.5">
@@ -158,7 +159,7 @@ export function HomeComposer({
           {where}
         </span>
       )}
-      {working ? (
+      {working && (
         <IconButton
           id="hstop"
           icon="x"
@@ -166,7 +167,8 @@ export function HomeComposer({
           className="size-[34px] rounded-full max-[640px]:size-10 bg-foreground text-background hover:bg-foreground hover:text-background"
           onClick={stop}
         />
-      ) : (
+      )}
+      {(!working || !!text.trim() || !!files.length) && (
         <IconButton
           icon="send"
           label="Send (Enter)"
