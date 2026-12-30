@@ -1,7 +1,7 @@
 // What a task shows to decide on (the plan's steps, what the result changed, a question) and the buttons that answer it.
 import { useState } from "react";
 import { MarkdownBlocks } from "@components/markdown";
-import { PlanAnswersForm, PlanText } from "@components/decision";
+import { PlanText } from "@components/decision";
 import { cn } from "@lib/core";
 import { planQuestions } from "@lib/decision";
 import { attach, parse, preview } from "@lib/markdown";
@@ -34,6 +34,7 @@ import {
 import { cleanRequest, isImage, sizeLabel, sortedResults, storedUrl, webUrl, type TaskResult } from "@lib/task";
 import { Button, Icon, Skeleton, Spinner } from "@web/ui";
 import { pill, small, tall, useNarrow } from "./parts.tsx";
+import { Questions } from "./questions.tsx";
 
 /** A long part, cut to a few lines until asked for all of it. */
 export function Long({
@@ -401,8 +402,11 @@ export function Answers({ i, d, wide, onRevise }: { i: Item; d: Detail; wide?: b
     label = ask === "explore" ? "Making a plan" : "Approved";
   if (form && questions?.length)
     return (
-      <PlanAnswersForm
+      <Questions
         questions={questions}
+        button={b}
+        // Under the browser (onRevise) it is a footer and scrolls by itself; elsewhere the page around it scrolls.
+        className={onRevise ? "max-h-[60vh] overflow-auto" : "flex-none"}
         onCancel={() => setForm(false)}
         onApprove={(answers) => (setForm(false), then(label, () => approve(i, answers)))}
       />

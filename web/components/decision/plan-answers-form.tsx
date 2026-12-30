@@ -3,8 +3,31 @@ import type { PlanQuestion } from "@lib/decision";
 import { Button, Input } from "@web/ui";
 import { FormFrame } from "@components/shared";
 
-// The plan's questions, answered with the approval: the recommended option preselected (else the first, for a single
-// choice), a note for what the options miss. Each answer reaches the agent as one line: `question — "label"; note`.
+// The answers to a plan's questions: the recommended option preselected (else the first, for a single choice), a note
+// for what the options miss. Each answer reaches the agent as one line: `question — "label"; note`.
+// Shared by the form below and Simple's own (components/simple/questions.tsx).
+export function usePlanAnswers(questions: PlanQuestion[]) {
+  const initial = (x: PlanQuestion) =>
+    x.options.flatMap((o, j) => (o.rec || (!x.multi && !j && !x.options.some((p) => p.rec)) ? [j] : []));
+  const [picked, setPicked] = useState(() => questions.map(initial)),
+    [notes, setNotes] = useState(() => questions.map(() => ""));
+  return {
+    picked,
+    notes,
+    toggle: (i: number, j: number, multi: boolean) =>
+      setPicked((p) =>
+        p.map((v, k) => (k !== i ? v : multi ? (v.includes(j) ? v.filter((x) => x !== j) : [...v, j]) : [j])),
+      ),
+    note: (i: number, text: string) => setNotes((n) => n.map((v, k) => (k === i ? text : v))),
+    lines: () =>
+      questions.map((x, i) => {
+        const names = picked[i]!.map((j) => `"${x.options[j]!.label}"`).join(", ") || "none of the options",
+          note = notes[i]!.trim();
+        return `${x.q} — ${names}${note ? "; " + note : ""}`;
+      }),
+  };
+}
+
 export function PlanAnswersForm({
   questions,
   busy,
@@ -16,22 +39,7 @@ export function PlanAnswersForm({
   onCancel: () => void;
   onApprove: (answers: string[]) => void;
 }) {
-  const initial = (x: PlanQuestion) =>
-    x.options.flatMap((o, j) => (o.rec || (!x.multi && !j && !x.options.some((p) => p.rec)) ? [j] : []));
-  const [picked, setPicked] = useState(() => questions.map(initial)),
-    [notes, setNotes] = useState(() => questions.map(() => ""));
-  const toggle = (i: number, j: number, multi: boolean) =>
-    setPicked((p) =>
-      p.map((v, k) => (k !== i ? v : multi ? (v.includes(j) ? v.filter((x) => x !== j) : [...v, j]) : [j])),
-    );
-  const approve = () =>
-    onApprove(
-      questions.map((x, i) => {
-        const names = picked[i]!.map((j) => `"${x.options[j]!.label}"`).join(", ") || "none of the options",
-          note = notes[i]!.trim();
-        return `${x.q} — ${names}${note ? "; " + note : ""}`;
-      }),
-    );
+  const { picked, notes, toggle, note, lines } = usePlanAnswers(questions);
   return (
     <div className="max-h-[60vh] min-w-0 flex-1 overflow-auto">
       <FormFrame inline label="Plan questions">
@@ -60,7 +68,7 @@ export function PlanAnswersForm({
               placeholder="Note (optional)"
               aria-label={`Note: ${x.q}`}
               value={notes[i]}
-              onChange={(e) => setNotes((n) => n.map((v, k) => (k === i ? e.target.value : v)))}
+              onChange={(e) => note(i, e.target.value)}
             />
           </fieldset>
         ))}
@@ -68,7 +76,7 @@ export function PlanAnswersForm({
           <Button variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button variant="primary" disabled={busy} onClick={approve}>
+          <Button variant="primary" disabled={busy} onClick={() => onApprove(lines())}>
             Approve with these answers
           </Button>
         </div>
