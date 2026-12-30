@@ -25,7 +25,7 @@ import * as store from "./skills-store.ts";
 import * as plugins from "./plugin-store.ts";
 import { gate } from "./store-gate.ts";
 import * as rea from "./rea.ts";
-import { accountEnv, accountForRun, agentUsable, CHILD_ENV, detectDefaultAgent, promptArgs, startArgs, resumeArgs, terminalSession, heartbeatMinutes, keepAwake, launchPreview, trustFolder, YOLO_FLAGS, bypassFlags } from "./state.ts";
+import { accountEnv, accountForRun, agentUsable, CHILD_ENV, detectDefaultAgent, promptArgs, startArgs, resumeArgs, terminalSession, heartbeatMinutes, keepAwake, launchPreview, autoTrust, trustFolder, YOLO_FLAGS, bypassFlags } from "./state.ts";
 import { agentLine, failStart, handoffModel, markRunning, readWorkers, requested, startWorker, sweep, workerStale } from "./workers.ts";
 import { childDied, childQuiet, markWoken, move, requestOpen, readHandoff, refused, started, wakeAction, wakeLine, type Handoff } from "./handoff.ts";
 import { processTable, storage, systemMemory, treeRss, type Root } from "./resources.ts";
@@ -740,7 +740,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
       for (const k of Object.keys(process.env)) if (CHILD_ENV.test(k)) delete process.env[k];
       if (l.agent === "claude") trustFolder(cwd, l.trust);
       try {
-        const pid = startPty(key, l.argv, cwd, undefined, changed, { env: { KAIZEN_RUN_ID: id, KAIZEN_TERM: key } });
+        const pid = startPty(key, l.argv, cwd, undefined, changed, { trust: l.agent === "claude" && autoTrust(cwd), env: { KAIZEN_RUN_ID: id, KAIZEN_TERM: key } });
         shells.set(key, { key, dir, title: `Build ${id}`, agent: l.agent, run: `run:${dir}:${id}`, ws: cwd, pid });
         unlinkTerm(dir, h.parent_terminal);
       } catch (err: any) { move(dir, id, ["running"], { status: "failed", reason: err?.message ?? String(err) }); }
@@ -770,7 +770,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         for (const k of Object.keys(process.env)) if (CHILD_ENV.test(k)) delete process.env[k];
         if (l.agent === "claude") trustFolder(l.cwd, l.trust);
         try {
-          const pid = startPty(key, l.argv, l.cwd, undefined, changed, { env: { ...l.env, KAIZEN_TERM: key } });
+          const pid = startPty(key, l.argv, l.cwd, undefined, changed, { trust: l.agent === "claude" && autoTrust(l.cwd), env: { ...l.env, KAIZEN_TERM: key } });
           shells.set(key, { key, dir, title: l.title, agent: l.agent, run: `run:${dir}:${id}`, ws: l.cwd, pid });
           markRunning(project, id, wid, key, l);
         } catch (err: any) { failStart(project, id, wid, err?.message ?? String(err)); }
@@ -1468,6 +1468,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         // Home terminals run in the user's home folder (~); HOME_WS stays their record (dir and ws), which the
         // Home window, restart resume and the phone match on.
         const pid = startPty(key, cmd, targetDir, undefined, changed, {
+          trust: agent === "claude" && autoTrust(targetDir),
           env: {
             KAIZEN_TERM: key,
             ...(process.platform === "win32" ? { AGY_CLI_DISABLE_AUTO_UPDATE: "1", CLAUDE_CODE_DISABLE_AUTO_UPDATER: "1", DISABLE_AUTO_UPDATER: "1" } : {}),
@@ -3628,7 +3629,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         const cwd = !x.agent && x.cwd && existsSync(x.cwd) ? x.cwd : base;
         // A new id for the conversation of an agent nobody had talked to yet, as at its first start.
         const begin = crypto.randomUUID(), fresh = !sid && known && !x.cmd.includes("--resume") ? startArgs(x.agent, begin) ?? [] : [];
-        const pid = startPty(key, [...x.cmd, ...(sid ? resumeArgs(x.agent, sid) : fresh)], cwd, undefined, changed, { env: { KAIZEN_TERM: key }, seed });
+        const pid = startPty(key, [...x.cmd, ...(sid ? resumeArgs(x.agent, sid) : fresh)], cwd, undefined, changed, { trust: x.agent === "claude" && autoTrust(cwd), env: { KAIZEN_TERM: key }, seed });
         shells.set(key, { key, dir: x.dir, title: x.title, agent: x.agent, run: x.run, ws: x.ws, pid });
         again.set(key, { cmd: x.cmd, at: Date.now(), cwd, sid: sid ?? (fresh.length ? begin : known), account: x.account, signIn: x.signIn, ...(x.base ? { base: x.base } : {}) });
         console.log(`  resumed ${x.title}${sid ? " (conversation)" : ""}`);

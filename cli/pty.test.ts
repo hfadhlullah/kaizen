@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, realpa
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeSessions, readSessions, sweepSessions } from "./state.ts";
-import { loginEnv, startPty, writePty, submitPty, attachPty, withoutQueries, replayOf, killPty, ptyState, exitPty, lastLine, workSign, frames } from "./pty.ts";
+import { loginEnv, startPty, writePty, submitPty, attachPty, withoutQueries, replayOf, killPty, ptyState, exitPty, lastLine, workSign, frames, trustKey } from "./pty.ts";
 import { conptyHost, innerCommand, resizeSeq } from "./conpty.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "kaizen-pty-")));
@@ -202,6 +202,33 @@ test("asking: Claude Code and Codex prompts count as a question, ordinary output
   expect(asking("Do you want to proceed?\r\n  esc interrupt")).toBe(false);
   expect(asking("Do you want to proceed?\r\n❯ 1. Yes\r\n  2. No\r\n\r\nEsc to cancel · Tab to amend")).toBe(true);
   expect(asking("✻ Thinking… (3s · esc to interrupt)\r\nDo you want to proceed?\r\n❯ 1. Yes")).toBe(true);
+});
+
+// Recorded from Claude Code 2.1.358: no numbers, "No, exit" first.
+const TRUST_NO = "\x1b[1mTrust this folder?\x1b[m\r\n\r\n \x1b[38;2;177;185;249m❯ \x1b[4GNo, exit\x1b[m\r\n   Yes, I trust this folder\r\n\r\n enter to confirm · \x1b[21Gesc to cancel";
+const TRUST_YES = "\x1b[4A   No, exit\r\n \x1b[38;2;177;185;249m❯ \x1b[4GYes, I trust this folder\x1b[m";
+test("trust screen: counts as a question, and the key for it is Down on No, Enter on Yes", async () => {
+  const { asking } = await import("./pty.ts");
+  expect(asking(TRUST_NO)).toBe(true);
+  expect(trustKey(TRUST_NO)).toBe("\x1b[B");
+  expect(trustKey(TRUST_NO + TRUST_YES)).toBe("\r");
+  expect(trustKey("Do you want to proceed?\r\n❯ 1. Yes\r\n  2. No, exit")).toBe(null);
+});
+
+test.skipIf(process.platform === "win32")("startPty trust: answers the trust screen with yes, once, and only when asked to", async () => {
+  const log = join(root, "trust.log"), script = join(root, "trust.ts");
+  writeFileSync(script, `import { appendFileSync } from "node:fs";
+process.stdin.setRawMode(true);
+process.stdin.on("data", (d) => { const k = JSON.stringify(d.toString()); appendFileSync(process.argv[2], k + "\\n"); if (k.endsWith('[B"')) process.stdout.write(${JSON.stringify(TRUST_YES)}); });
+process.stdout.write(${JSON.stringify(TRUST_NO)});`);
+  startPty("trust-yes", [process.execPath, script, log], root, undefined, undefined, { trust: true });
+  startPty("trust-ask", [process.execPath, script, log + "2"], root);
+  await Bun.sleep(3000);
+  expect(readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l))).toEqual(["\x1b[B", "\r"]);
+  expect(ptyState("trust-yes")!.asking).toBe(false);
+  expect(existsSync(log + "2")).toBe(false);
+  expect(ptyState("trust-ask")!.asking).toBe(true);
+  killPty("trust-yes"); killPty("trust-ask");
 });
 
 test("Windows ConPTY host: resize travels in-band, the agent command survives quotes and newlines", () => {

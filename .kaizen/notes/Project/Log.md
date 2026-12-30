@@ -416,3 +416,4 @@ updated: 2026-11-16
 - 2026-12-30 direct change — Web board/Annotator: the note box stays above the selection box
 - 2026-12-30 run 2026-12-30-simple-view — Web board/Simple view (new), Home chat agent, Server and routes, Browser and Preview, Side menu and footer, Phone layout: a second, simpler view of the same work; Full stays the default
 - 2026-12-30 run 2026-12-30-task-7d3d9a90-1 — Web board/Tasks, Home chat agent, Simple view: an approved plan always starts or says why, two boards leave each other's agents alone, a chat reply saves every task, a session names its project; Terminal on phone: the page stays above the keyboard, an open terminal has no bars, See the agent shows it
+- 2026-12-30 direct change — Web board/Terminals, Home workspace: Claude's trust question is answered yes in the Projects folder and in Home, and asked anywhere else

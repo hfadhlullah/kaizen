@@ -1874,17 +1874,32 @@ export function sessionLaunch(projectDir: string, cmd: string, base: string[], p
 // Claude Code asks "do you trust this folder?" the first time it opens one, and inside
 // a git repo it looks for the answer only up to the repo root. A launch from the board
 // is the user opening the project on purpose, so record yes for that root ahead of
-// time, in Claude's own config. Best effort: any failure just means Claude asks.
-export function trustFolder(dir: string, cfg = join(process.env.CLAUDE_CONFIG_DIR ?? homedir(), ".claude.json")) {
+// time, in Claude's own config, also for a repo with its own hooks, MCP servers or settings (the user's
+// choice, 2026-12-30), but only inside the Projects folder: anywhere else Claude asks. Best effort: where
+// Claude asks anyway, startPty's `trust` answers.
+const repoRoot = (dir: string) => {
+  const top = Bun.spawnSync(["git", "-C", dir, "rev-parse", "--show-toplevel"], { stderr: "ignore", windowsHide: true });
+  return top.success ? top.stdout.toString().trim() || dir : dir;
+};
+// The Projects folder setting, else ~/Projects. Only the user's own config is read: a project cannot widen it.
+export function projectsFolder(home = homedir()) {
+  let p = "";
+  try { p = readSetting(readText(join(home, ".kaizen", "config.yml")), "board.projects_dir") ?? ""; } catch { /* no config yet */ }
+  return canonPath(p ? (p.startsWith("~") ? home + p.slice(1) : p) : join(home, "Projects"));
+}
+const inProjects = (root: string, projects: string) => { const r = canonPath(root); return r === projects || r.startsWith(projects.endsWith(sep) ? projects : projects + sep); };
+/** Whether the board answers "Trust this folder?" for an agent started here: in the Projects folder, and in the home folder itself (Home's terminals). */
+export function autoTrust(dir: string, home = homedir()) {
+  try { return canonPath(dir) === canonPath(home) || inProjects(repoRoot(dir), projectsFolder(home)); } catch { return false; }
+}
+export function trustFolder(dir: string, cfg = join(process.env.CLAUDE_CONFIG_DIR ?? homedir(), ".claude.json"), projects = projectsFolder()) {
   try {
-    const top = Bun.spawnSync(["git", "-C", dir, "rev-parse", "--show-toplevel"], { stderr: "ignore", windowsHide: true });
     // Claude Code keys its projects with forward slashes on Windows, as git prints them.
-    const found = top.success ? top.stdout.toString().trim() || dir : dir;
+    const found = repoRoot(dir);
+    if (!inProjects(found, projects)) return;
     const root = process.platform === "win32" ? found.replace(/\\/g, "/") : found;
     const d = JSON.parse(readFileSync(cfg, "utf8"));
     if (d.projects?.[root]?.hasTrustDialogAccepted) return;
-    // A repo that brings its own hooks, MCP servers or settings is the case the dialog is for: let Claude ask.
-    if ([".mcp.json", join(".claude", "settings.json"), join(".claude", "settings.local.json")].some((x) => existsSync(join(root, x)))) return;
     d.projects ??= {};
     d.projects[root] = { ...d.projects[root], hasTrustDialogAccepted: true };
     // Keep the file's own mode: it holds account data, and a fresh .tmp would take the umask's.
@@ -1981,7 +1996,7 @@ export function launchRun(it: Item, from: string, run?: string, pick: { agent?: 
   if (pick.card && ptySupported) {
     const key = s.key ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     try {
-      startPty(key, started, projectDir, s.pidFile, pick.onChange, { seed: pick.seed, tmux: keepAlive(projectDir) === "tmux" ? tmuxName(key) : undefined, env: winEnv });
+      startPty(key, started, projectDir, s.pidFile, pick.onChange, { seed: pick.seed, tmux: keepAlive(projectDir) === "tmux" ? tmuxName(key) : undefined, trust: agent.cmd === "claude" && autoTrust(projectDir), env: winEnv });
       return { ok: true, agent, prompt, projectDir, cmd: s.fullCmd, pty: key };
     } catch (err: any) {
       drop();

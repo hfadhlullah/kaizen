@@ -56,7 +56,7 @@ const grab = (p: Pty, text: string, every: number) => {
 // A question the agent stopped on: Claude Code's and Codex's approval and choice prompts.
 // ponytail: screen-text heuristic, misses a prompt worded otherwise; read agent hooks if that bites.
 // `[❯›>]\s*1\.`: a menu's first option, with any number of spaces where colour codes were (Claude Code draws "❯ \x1b[..m1. Yes"). "Allow this" is Claude's read-outside-the-folder question.
-const ASK = /Would you like to|Do you want to|Allow this|[❯›>]\s*1\. |Type something|\(y\/n\)|\[y\/N\]|Press enter to/i;
+const ASK = /Trust this folder\?|Would you like to|Do you want to|Allow this|[❯›>]\s*1\. |Type something|\(y\/n\)|\[y\/N\]|Press enter to/i;
 // Escape sequences out; a cursor move becomes a space so words drawn apart stay apart.
 // The agent's working line (Claude Code's "✻ Thinking… (12s · ↓ 1.2k tokens)", Codex's
 // "Working (12s • esc to interrupt)", Gemini's "(esc to cancel, 12s)", opencode's "esc interrupt")
@@ -84,6 +84,16 @@ export const asking = (screen: string) => {
   const q = lastAt(new RegExp(ASK.source, "gi"), t);
   return q >= 0 && q > lastAt(WORK, t);
 };
+// Claude Code's "Trust this folder?" screen, which starts on "No, exit". The key that moves it towards yes: Down while the arrow is
+// on No, Enter once it is on Yes, null when the screen is not that one. Read again after each key, so Enter never lands on No.
+export const trustKey = (screen: string): "\x1b[B" | "\r" | null => {
+  const t = screen.replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, " ");
+  if (!/Trust this folder\?/i.test(t) || !/No, exit/.test(t)) return null;
+  const on = [...t.matchAll(/[❯›]\s*(?:\d\.\s*)?(No, exit|Yes, I trust)/g)].at(-1)?.[1];
+  return on ? (on === "No, exit" ? "\x1b[B" : "\r") : null;
+};
+// How long after its start an agent may still show that screen, and the wait between two keys.
+const TRUST_MS = 60_000, TRUST_KEY_MS = 500;
 // How long output stays still before the screen is read for a question.
 export const QUIET_MS = 700;
 // How often the screen is read for a question while output keeps arriving.
@@ -126,9 +136,11 @@ export const ptySupported = WIN || typeof (Bun as any).Terminal === "function";
 // that PID, the agent's own, so closeSessions can end it like any launched session.
 // onChange: called when the agent ends or starts or stops asking, so the board can redraw.
 // seed: what the card showed before the board restarted, replayed ahead of the new output.
+// trust: answer Claude Code's "Trust this folder?" with yes. Some folders cannot be trusted ahead of time (trustFolder): for the
+// home folder Claude keeps the answer for one session only.
 // tmux: run cmd inside a tmux session of that name on kaizen's own server (tmuxCmd), which
 // outlives the board; null where tmux cannot be used, and the agent runs plainly.
-export function startPty(key: string, cmd: string[], cwd: string, pidFile?: string, onChange?: () => void, opts: { seed?: string; tmux?: string; attach?: boolean; env?: Record<string, string> } = {}): number {
+export function startPty(key: string, cmd: string[], cwd: string, pidFile?: string, onChange?: () => void, opts: { seed?: string; tmux?: string; attach?: boolean; trust?: boolean; env?: Record<string, string> } = {}): number {
   const dec = new TextDecoder();
   const p: Pty = { proc: null as unknown as Bun.Subprocess, out: opts.seed ? [opts.seed] : [], size: opts.seed?.length ?? 0, listeners: new Set(), exit: null, asking: false, busy: false, askedSince: -1, askedAt: 0, askCheck: 0, total: 0, since: 0, onChange, last: "", lastAt: 0, typedAt: 0, born: Date.now() };
   // attach: the session already runs (kept from a board before this one); only a client is started.
@@ -137,6 +149,23 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
   // busy: a sign of work (workSign) in the last WORK_MS and no sign that it stopped since. Other output
   // (a status-line refresh, a repaint on resize or focus) is not work.
   const work = (v: boolean) => { if (p.busy !== v) { p.busy = v; onChange?.(); } };
+  // The trust screen, read from this start's own output, never the seed. Over at the first key the user types or sign that the agent is past it.
+  let trusting: Timer | undefined;
+  const trustAsked = () => p.total ? trustKey(p.out.join("").slice(-Math.min(p.total, 16384))) : null;
+  const trustDone = () => { clearInterval(trusting); trusting = undefined; };
+  if (opts.trust) {
+    let sent = 0;
+    trusting = setInterval(() => {
+      if (p.exit !== null || p.typedAt) return trustDone();
+      if (Date.now() - p.born > TRUST_MS) { trustDone(); return check(); }
+      const k = Date.now() - sent >= TRUST_KEY_MS ? trustAsked() : null;
+      if (!k) return;
+      sent = Date.now();
+      send(p, k);
+      if (k === "\r") { p.since = p.total; trustDone(); }
+    }, 200);
+    trusting.unref();
+  }
   // Is the agent waiting on the user? Read the screen's tail for a question. A question stays open while its screen keeps repainting
   // under it (Claude Code's status line animates every ~600 ms, so output is never quiet) and nothing was typed: it ends when a key is
   // typed (writePty clears it), the agent works again (WORK, in push) or exits.
@@ -145,7 +174,7 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
     grab(p, tail.slice(-4096), 0);
     // Only what came after the user's last keystroke: a question already answered may still be in the tail.
     const n = Math.min(8192, p.total - p.since);
-    const q = p.exit === null && n > 0 && asking(tail.slice(-n));
+    const q = p.exit === null && n > 0 && !(trusting && trustAsked()) && asking(tail.slice(-n));
     if (q && !p.asking) { p.askedSince = p.since; p.askedAt = Date.now(); }
     flag(q || (p.asking && p.exit === null && p.since === p.askedSince));
   };
@@ -158,6 +187,7 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
     for (const f of p.listeners) f(d);
     const sign = workSign(d);
     if (sign !== null) {
+      trustDone();
       clearTimeout(p.resting);
       work(sign && p.exit === null);
       if (sign) p.resting = setTimeout(() => work(false), WORK_MS);

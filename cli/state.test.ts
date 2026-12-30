@@ -4,7 +4,7 @@ import { test, expect, beforeAll, afterAll } from "bun:test";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, utimesSync, existsSync, readdirSync, realpathSync, symlinkSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
-import { issueUrl, systemInfo, scrubHome, REPO_URL, home as realHome, trustFolder } from "./state.ts";
+import { issueUrl, systemInfo, scrubHome, REPO_URL, home as realHome, autoTrust, projectsFolder, trustFolder } from "./state.ts";
 import * as stateModule from "./state.ts";
 import {
   readRuns, readInbox, writeInbox, replaceTask, moveTask, abandonRun, runToTask, allBacklog, backlog,
@@ -1297,19 +1297,38 @@ test("trustFolder: marks the repo root trusted in a temp config, keeps the rest,
   const repo = join(t, "repo"), sub = join(repo, "sub"), plain = join(t, "plain");
   mkdirSync(sub, { recursive: true }); mkdirSync(plain);
   Bun.spawnSync(["git", "init", "-q", repo]);
+  writeFileSync(join(repo, ".mcp.json"), "{}");   // a repo with its own Claude settings is trusted too
   const cfg = join(t, ".claude.json");
   const key = (p: string) => process.platform === "win32" ? p.replace(/\\/g, "/") : p;   // Claude Code's spelling
   writeFileSync(cfg, JSON.stringify({ keep: 1, projects: { [key(plain)]: { x: 2 } } }));
-  trustFolder(sub, cfg);
-  trustFolder(plain, cfg);
+  trustFolder(sub, cfg, realpathSync.native(t));
+  trustFolder(plain, cfg, realpathSync.native(t));
   const d = JSON.parse(readFileSync(cfg, "utf8"));
   expect(d.keep).toBe(1);
   expect(d.projects[key(realpathSync.native(repo))]).toEqual({ hasTrustDialogAccepted: true });
   expect(d.projects[key(plain)]).toEqual({ x: 2, hasTrustDialogAccepted: true });
   writeFileSync(cfg, "{bad");
-  trustFolder(plain, cfg);
+  trustFolder(plain, cfg, realpathSync.native(t));
   expect(readFileSync(cfg, "utf8")).toBe("{bad");
   rmSync(t, { recursive: true, force: true });
+});
+
+test("a folder outside the Projects folder is never trusted for the user; the home folder is only answered, not recorded", () => {
+  const home = realpathSync.native(mkdtempSync(join(tmpdir(), "kz-trust-home-")));
+  const mk = (...p: string[]) => { const d = join(home, ...p); mkdirSync(d, { recursive: true }); return d; };
+  const mine = mk("Projects", "shop"), far = mk("Downloads", "thing"), twin = mk("Projects-old", "x"), other = mk("work", "y");
+  expect([mine, home, far, twin, other].map((d) => autoTrust(d, home))).toEqual([true, true, false, false, false]);
+  // A link inside the folder that leads out of it is outside.
+  if (process.platform !== "win32") { symlinkSync(far, join(home, "Projects", "link")); expect(autoTrust(join(home, "Projects", "link"), home)).toBe(false); }
+  const cfg = join(home, ".claude.json");
+  writeFileSync(cfg, "{}");
+  for (const d of [far, home]) trustFolder(d, cfg, projectsFolder(home));
+  expect(readFileSync(cfg, "utf8")).toBe("{}");
+  // The setting moves it; a project's own config does not.
+  mkdirSync(join(home, ".kaizen")); writeFileSync(join(home, ".kaizen", "config.yml"), "board:\n  projects_dir: ~/work\n");
+  mkdirSync(join(far, ".kaizen")); writeFileSync(join(far, ".kaizen", "config.yml"), "board:\n  projects_dir: /\n");
+  expect([mine, other, far].map((d) => autoTrust(d, home))).toEqual([false, true, false]);
+  rmSync(home, { recursive: true, force: true });
 });
 
 test("moveTask carries notes and linked attachments, leaves the old inbox without it", () => {
