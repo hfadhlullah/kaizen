@@ -2,7 +2,7 @@
 description: The Browser tab's annotator: the proxy that adds the picker to a localhost page, the notes, and how they reach the agent
 tags: [project, web-board]
 sources: [cli/annotate.ts, cli/annotate-proxy.ts, web/annotate/annotate.ts, web/lib/annotate, web/components/annotate]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Annotator
 
@@ -32,6 +32,7 @@ In a workspace's Browser tab you can turn on Annotate, click an element, a piece
 ### Behaviour worth knowing
 - Close is the same as turning Annotate off: the address bar's Annotate button stays and brings it back, notes kept.
 - A saved note keeps its marked box outlined (`.b.mk`, dashed; solid while its number is hovered), not only its number.
+- The note box sits above everything else the script draws (`.c` has a `z-index`): each repaint adds the selection box after it, which would otherwise cover it.
 - The annotator takes keys, notes and markers only while its pane is in front (`live` in the session store).
 
 ## How it connects

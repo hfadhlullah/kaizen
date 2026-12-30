@@ -423,6 +423,18 @@ export async function openPr(project: string, id: string, title: string, body: s
   return pr ? { ok: true, pr } : { ok: false, why: "The pull request was made, but gh cannot find it yet. Look again in a moment." };
 }
 
+/** Takes the run's draft pull request out of draft, so it can be merged. */
+export async function readyPr(project: string, id: string, ash: AsyncRun = runAsync, hasGh = onGithub(project)): Promise<{ ok: true; pr: Pr } | { ok: false; why: string }> {
+  const dir = codeDir(project, id), branch = branchFor(project, id);
+  if (dir === project) return { ok: false, why: "This run has no branch of its own." };
+  if (!hasGh) return { ok: false, why: "Pull requests need the GitHub CLI (gh) and a GitHub remote." };
+  const r = await ash(["gh", "pr", "ready", branch], dir);
+  if (!r.ok) return { ok: false, why: `Still a draft: ${r.why}` };
+  const pr = parsePr(await ash(["gh", "pr", "view", branch, ...PR_JSON], dir));
+  prs.set(prKey(project, id), { at: Date.now(), pr });
+  return pr ? { ok: true, pr } : { ok: false, why: "It is ready, but gh cannot find it yet. Look again in a moment." };
+}
+
 /** Merges the run's pull request by rebase, as `kaizen land` does. The worktree stays. */
 export async function mergePr(project: string, id: string, sh: Run = run, ash: AsyncRun = runAsync, hasGh = onGithub(project)): Promise<{ ok: true } | { ok: false; why: string }> {
   if (!SLUG.test(id)) return { ok: false, why: `"${id}" is not a run id` };

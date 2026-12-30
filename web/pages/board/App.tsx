@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { TooltipProvider } from "@web/ui";
-import { useRouteClasses } from "@lib/router";
+import { useRoute, useRouteClasses } from "@lib/router";
 import { useBoard } from "@lib/board";
 import { useRunView } from "@lib/run";
 import { checkUpdate, loadWhatsNew } from "@lib/settings";
@@ -24,6 +24,8 @@ import { Portal } from "./portal.tsx";
 // terminal and the run workspace's panes are mounted by the panel and the workspace engines (lib/run/use-panel-run.ts, workspace.ts).
 export function App() {
   useRouteClasses();
+  // Settings has no title row of the shell's to hold the "Hey Kaizen" sign on a phone.
+  const settings = useRoute((r) => r.view === "settings");
   useKeys();
   useBoot();
   // The Board drawer is position:fixed; it stops above the footer, whose height varies.
@@ -64,7 +66,7 @@ export function App() {
         <ContextPanel />
       </div>
       <DictationLive />
-      <WakeSign />
+      {settings && <WakeSign className="fixed right-4 top-[calc(17px+env(safe-area-inset-top))] z-[60]" />}
       <KeyHelp />
       <Portal />
     </TooltipProvider>

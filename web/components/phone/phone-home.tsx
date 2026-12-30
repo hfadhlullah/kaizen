@@ -23,19 +23,11 @@ import { cardHref, DOT, projName, taskForCard, WORD } from "@lib/rail";
 import { useRailData } from "@lib/server";
 import { Button, Icon } from "@web/ui";
 import { ProjectMark, StateDot } from "@components/shared";
+import { Computer, DeviceRow } from "./device-row.tsx";
 import { UsageChips } from "./usage-chips.tsx";
 
 const press = "active:bg-muted focus-visible:outline-2 focus-visible:outline-primary";
 const card = "rounded-xl border border-border bg-card";
-const Chev = () => (
-  <svg
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-    className="size-4 flex-none fill-none stroke-muted-foreground stroke-2 [stroke-linecap:round] [stroke-linejoin:round]"
-  >
-    <path d="M9 6l6 6-6 6" />
-  </svg>
-);
 const Note = ({ children }: { children: ReactNode }) => (
   <p className="m-1 text-[12.5px] text-muted-foreground">{children}</p>
 );
@@ -155,67 +147,33 @@ function RunRow({ c, now }: { c: any; now: number }) {
   );
 }
 
-function Device({ d }: { d: { name: string; dns: string; os: string; online: boolean } }) {
-  return (
-    <a
-      href={d.dns ? "https://" + d.dns + "/" : "#"}
-      target="_blank"
-      rel="noopener"
-      aria-disabled={d.dns ? undefined : true}
-      onClick={(e) => !d.dns && e.preventDefault()}
-      className={cn("mb-2 flex items-center gap-3 px-3 py-2.5", card, !d.dns && "opacity-60")}
-    >
-      <span className="grid size-9 flex-none place-items-center rounded-full bg-muted text-muted-foreground">
-        <Icon sprite="r" name="desk" className="size-[18px] fill-none stroke-current stroke-[1.8]" />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <b className="truncate text-[14px] font-semibold">{d.name}</b>
-        <small className="flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
-          <i className={cn("size-[7px] flex-none rounded-full bg-muted-foreground", d.online && "bg-success")} />
-          {d.online ? "Connected" : "Disconnected"}
-          {d.os ? " · " + d.os : ""}
-        </small>
-      </span>
-      <Chev />
-    </a>
-  );
-}
-
 function Home() {
   const data = useRailData(),
-    { net, usage, allDevices } = usePhone(),
+    { net, boards, usage, allDevices } = usePhone(),
     now = Date.now(),
     st = homeStats(data),
-    devs = shownDevices(net.computers, allDevices);
+    devs = shownDevices(boards ?? [], allDevices);
   return (
     <>
       <AgentCards />
-      <Section title="Devices on your Tailnet">
-        <a
+      <Section title="Kaizen on your Tailnet">
+        <DeviceRow
+          name={net.self?.name || "This computer"}
+          online
           href="/?view=device"
           onClick={(e) => plain(e) && (e.preventDefault(), host.go("device", true))}
-          className={cn("mb-2 flex items-center gap-3 px-3 py-2.5", card)}
+          className={cn("mb-2", card)}
         >
-          <span className="grid size-9 flex-none place-items-center rounded-full bg-muted text-muted-foreground">
-            <Icon sprite="r" name="desk" className="size-[18px] fill-none stroke-current stroke-[1.8]" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <b className="truncate text-[14px] font-semibold">{net.self?.name || "This computer"}</b>
-            <small className="flex items-center gap-1.5 truncate text-[12px] text-muted-foreground">
-              <i className="size-[7px] flex-none rounded-full bg-success" />
-              Connected · {st.projects} project{st.projects === 1 ? "" : "s"} · {st.active} active
-              {!!st.waiting && (
-                <>
-                  {" · "}
-                  <em className="text-warning not-italic">{st.waiting} waiting</em>
-                </>
-              )}
-            </small>
-          </span>
-          <Chev />
-        </a>
+          Connected · {st.projects} project{st.projects === 1 ? "" : "s"} · {st.active} active
+          {!!st.waiting && (
+            <>
+              {" · "}
+              <em className="text-warning not-italic">{st.waiting} waiting</em>
+            </>
+          )}
+        </DeviceRow>
         {devs.list.map((d) => (
-          <Device key={d.dns || d.name} d={d} />
+          <Computer key={d.dns} d={d} blank className={cn("mb-2", card)} />
         ))}
         {devs.hidden > 0 && (
           <button
@@ -237,7 +195,8 @@ function Home() {
             </svg>
           </button>
         )}
-        {!net.tailscale && <Note>Tailscale is off on this computer: other devices do not show.</Note>}
+        {!net.tailscale && <Note>Tailscale is off on this computer: other computers do not show.</Note>}
+        {net.tailscale && !boards && <Note>Looking for your other computers…</Note>}
       </Section>
       <Section title="Tasks">
         <div className="flex flex-col">

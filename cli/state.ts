@@ -1245,14 +1245,15 @@ export function replaceTask(state: string, text: string, next: InboxLine | null,
 // link (attachments/...) are copied along, so the links resolve from the new state dir.
 // Written to the new project first and taken back out if the old one cannot be
 // written, like moveSource: a crash between the two leaves it listed twice, never lost.
-export function moveTask(from: string, to: string, text: string): string | null {
+// `line` names one of several with the same words by its stamp, and stamps the moved one when it has none.
+export function moveTask(from: string, to: string, text: string, line?: { was?: number; now: number }): string | null {
   if (from === to) return "already in that project";
   const src = readInbox(from);
-  const at = src.findIndex((l) => l.status === "open" && l.text === text);
+  const at = src.findIndex((l) => l.status === "open" && l.text === text && (!line || l.added === line.was));
   if (at < 0) return "no such task";
   const dest = readInbox(to);
   if (dest.some((l) => l.status === "open" && l.text === text)) return "that project already has this task";
-  const task = src[at]!;
+  const task = line ? { ...src[at]!, added: line.now } : src[at]!;
   for (const m of (task.notes ?? "").matchAll(/\]\((attachments\/[^)\/]+)\)/g)) {
     if (!existsSync(join(from, m[1]!)) || !statSync(join(from, m[1]!)).isFile()) continue;
     mkdirSync(join(to, "attachments"), { recursive: true });
@@ -1898,6 +1899,14 @@ export function trustFolder(dir: string, cfg = join(process.env.CLAUDE_CONFIG_DI
 // where a pseudo-terminal exists; onChange is told when that agent ends.
 export const CHILD_ENV = /^(CLAUDECODE|CLAUDE_PID|CLAUDE_CODE_(SESSION_ID|CHILD_SESSION|SESSION_ATTENDED|MESSAGING_SOCKET|MESSAGING_TOKEN))$/;
 
+// Yolo was turned off for this one task (task.json, set at its start), so its runs ask whatever the saved setting says.
+const taskAsks = (st: string, task?: string, run?: string): boolean => {
+  try {
+    const id = task ?? (run && JSON.parse(readText(join(st, "runs", run, "state.json"))).task_id);
+    return typeof id === "string" && /^[\w-]+$/.test(id) && JSON.parse(readText(join(st, "tasks", id, "task.json"))).asks === true;
+  } catch { return false; }
+};
+
 // skill: start that skill instead of /kaizen (the Video page starts kaizen-video), in cwd:
 // a work folder that may not be a project, so it is not remembered as one. A session record is
 // written only where that folder has a .kaizen (a project place does; the library usually not).
@@ -1935,7 +1944,9 @@ export function launchRun(it: Item, from: string, run?: string, pick: { agent?: 
   const idx = yoloRecs.length ? runIndex(st) : undefined;
   const wasYolo = yoloRecs.some((s) => ownerOf(st, s, idx) === run);
   // Settings' bypass takes the same road, so the session record and the card's mark follow.
-  const yolo = (wasYolo || (!!pick.yolo && agent.cmd === pick.agent) || prefersBypass(agent.cmd, prefs)) && !!YOLO_FLAGS[agent.cmd];
+  // Yolo turned off for one task wins over that setting: the task keeps it, so every run and stage of it asks.
+  const asks = taskAsks(st, pick.task?.id, run);
+  const yolo = !asks && (wasYolo || (!!pick.yolo && agent.cmd === pick.agent) || prefersBypass(agent.cmd, prefs)) && !!YOLO_FLAGS[agent.cmd];
   // Claude reads kaizen's skill files (spec.md and the others) from the folder its global link points at, outside every project, and
   // would stop on a read prompt for each run; with that folder added it does not. `--` ends the flags, because --add-dir takes a list
   // and would otherwise swallow the prompt that follows as one more folder.
@@ -2403,6 +2414,28 @@ function gitRows(dir: string, files: string[]): GitRow[] {
 }
 const pair = (n?: [number, number]) => ({ add: n?.[0] ?? 0, del: n?.[1] ?? 0 });
 
+// The changed lines of one of the run's own files, for a page that shows them: the diff's body against the last commit, cut
+// at DIFF_LINES. A new file is all added lines; a binary one has none. A path the run does not own is refused.
+const DIFF_LINES = 400;
+export function fileDiff(state: string, id: string, path: string): { lines: string[]; more: number } | string {
+  const s = runGit(state, id);
+  if (!s.repo) return noRemote(s);
+  const own = s.files.find((l) => statusPath(l) === path);
+  if (!own) return `Not this run's: ${path}`;
+  const dir = codeDir(dirname(state), id);
+  let lines: string[];
+  if (own.startsWith("??")) {
+    let t = "";
+    try { if (statSync(join(dir, path)).size <= 2_000_000) t = readText(join(dir, path)); } catch {}
+    lines = !t || t.includes("\0") ? [] : t.replace(/\n$/, "").split("\n").map((l) => "+" + l);
+  } else {
+    const r = git(dir, "--literal-pathspecs", "diff", "HEAD", "--", path);
+    const all = (r.ok ? r.out : git(dir, "--literal-pathspecs", "diff", "--cached", "--", path).out).split("\n"), at = all.findIndex((l) => l.startsWith("@@"));
+    lines = at < 0 ? [] : all.slice(at);
+  }
+  return { lines: lines.slice(0, DIFF_LINES), more: Math.max(0, lines.length - DIFF_LINES) };
+}
+
 // The branch's last commits, newest first; the first `ahead` are not on the remote yet.
 export function branchLog(dir: string, n: number, ahead = 0): LogLine[] {
   const r = git(dir, "log", `-n${n}`, "--format=%h%x1f%s%x1f%D");
@@ -2416,6 +2449,8 @@ export function branchLog(dir: string, n: number, ahead = 0): LogLine[] {
 // Stage, unstage or discard some of a run's own files. A path the run does not own is
 // refused whole, so nothing of another run's (or a hand edit) is touched from here.
 // Discard reverts the work tree side only, as Orca's does; an untracked file is deleted.
+// Deleted and staged (`git rm`): neither git's index nor the folder has it, so `git add` refuses its name. Nothing is left to add.
+const stagedGone = (line: string) => line.startsWith("D ");
 export function stageFiles(state: string, id: string, op: "stage" | "unstage" | "discard", paths: string[]): string | null {
   const s = runGit(state, id);
   if (!s.repo) return noRemote(s);
@@ -2424,7 +2459,10 @@ export function stageFiles(state: string, id: string, op: "stage" | "unstage" | 
   const stray = paths.filter((p) => !mine.has(p));
   if (stray.length) return `Not this run's: ${stray.join(", ")}`;
   const dir = codeDir(dirname(state), id), lit = "--literal-pathspecs";
-  if (op === "stage") return git(dir, lit, "add", "-A", "--", ...paths).ok ? null : "git add failed";
+  if (op === "stage") {
+    const add = paths.filter((p) => !stagedGone(mine.get(p)!));
+    return !add.length || git(dir, lit, "add", "-A", "--", ...add).ok ? null : "git add failed";
+  }
   if (op === "unstage") {
     // `reset` also works before the first commit, where `restore --staged` has no HEAD.
     const r = git(dir, lit, "reset", "-q", "--", ...paths);
@@ -2545,7 +2583,8 @@ export async function commitPush(state: string, id: string, message: string, sho
     // By path, both times: a file staged by hand for another run stays out of this commit.
     // Literal, so a file named `a*.txt` is that file and not a pattern.
     const paths = s.files.map(statusPath), lit = "--literal-pathspecs";
-    for (const args of [[lit, "add", "-A", "--", ...paths], [lit, "commit", "-m", message.trim(), "--", ...paths]]) {
+    const add = s.files.filter((l) => !stagedGone(l)).map(statusPath);
+    for (const args of [...(add.length ? [[lit, "add", "-A", "--", ...add]] : []), [lit, "commit", "-m", message.trim(), "--", ...paths]]) {
       const r = git(dir, ...args);
       if (!r.ok) return { ok: false, why: r.why };
     }

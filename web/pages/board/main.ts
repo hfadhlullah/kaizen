@@ -15,18 +15,29 @@ import { initViews } from "./views.ts";
 import { initContext } from "@lib/context";
 import { initHomeEngine, initHomeWs } from "@lib/home";
 import { initTerms } from "@lib/terminal";
+import { uiNow } from "@lib/simple";
+import { SimpleApp } from "../simple/app.tsx";
+import { hostSimple, startSimple } from "../simple/boot.ts";
 
 // Theme and menu state first (so nothing flashes the default), the host the pages call into, then the React tree into
 // <div id="root">, drawn at once because the engines below start from what it drew.
 bootShell();
 initHost();
-flushSync(() => createRoot(document.getElementById("root")!).render(createElement(App)));
-initOnState();
-initTerms();
-initHomeEngine();
-initHomeWs();
-initViews();
-startBoard();
-initLive();
-initContext();
+const root = createRoot(document.getElementById("root")!);
+// This device's view (lib/simple/view.ts): Simple draws its own page over the same stores and starts only what it uses.
+if (uiNow() === "simple") {
+  hostSimple();
+  flushSync(() => root.render(createElement(SimpleApp)));
+  startSimple();
+} else {
+  flushSync(() => root.render(createElement(App)));
+  initOnState();
+  initTerms();
+  initHomeEngine();
+  initHomeWs();
+  initViews();
+  startBoard();
+  initLive();
+  initContext();
+}
 startFooter();

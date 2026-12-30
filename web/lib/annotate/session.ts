@@ -41,6 +41,7 @@ export type AnnotatorOpts = {
   run: () => { dir: string; id: string } | null;
   onLocation: (u: string) => void;
   reload: () => void;
+  deliver?: () => ((text: string) => Promise<boolean>) | undefined; // who gets the notes as text, in place of the run's agent
 };
 export type Annotator = ReturnType<typeof createAnnotator>;
 
@@ -123,6 +124,16 @@ export function createAnnotator(o: AnnotatorOpts) {
     if (s.clear) clear();
   }
   async function send() {
+    const to = o.deliver?.();
+    if (to) {
+      const { notes: ns, settings: s } = get();
+      if (!ns.length) return;
+      const r = await post("/annotate/format", formatBody(ns, s));
+      if (!r?.ok || !(await to(r.text))) return;
+      toast(`Sent ${plural(ns.length, "note")}`);
+      if (s.clear) clear();
+      return;
+    }
     const run = o.run();
     if (!run) return void toast("Open this run's agent first: there is nothing to send to.");
     const { notes: ns, settings: s } = get();
@@ -231,6 +242,11 @@ export function createAnnotator(o: AnnotatorOpts) {
       }
       set({ px: { origin: r.origin, token: r.token, target: new URL(u).origin } });
       return r.url;
+    },
+    // This page is on another device: it reaches the proxy by its tailnet address, so that is who it hears.
+    from(origin: string) {
+      const { px } = get();
+      if (px) set({ px: { ...px, origin } });
     },
     closeProxy() {
       inject = false;

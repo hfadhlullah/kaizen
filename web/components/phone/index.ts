@@ -1,3 +1,4 @@
+export * from "./device-row.tsx";
 export * from "./haptic.tsx";
 export * from "./phone-card.tsx";
 export * from "./phone-home.tsx";

@@ -2,7 +2,7 @@
 description: Kaizen Bot: a chat front end with division agents over the board
 tags: [project, bot]
 sources: [bot, docs/bot-computer-discovery.md, docs/bot-computer-pilot-report.md]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Kaizen bot
 

@@ -1,5 +1,5 @@
 // Home: a chat with kaizen's main agent (cli/chat.ts). The rules the page and its store share, without the page.
-export type Step = { kind?: string; text: string; ok?: boolean };
+export type Step = { kind?: string; text: string; ok?: boolean; task?: { id: string; dir: string } };
 export type Msg = {
   role: "user" | "agent";
   text: string;
@@ -8,6 +8,7 @@ export type Msg = {
   steps?: Step[];
   error?: string;
   activity?: string;
+  undo?: { id: string; files: string[]; done?: boolean }; // what this reply changed, while it can be put back
 };
 export type Chat = {
   id: string | null;

@@ -2,7 +2,7 @@
 description: Who may call the board server: the Host check, local() for reads and strict() for every write, the names it answers to, per-request project, and how a route's error reaches the page
 tags: [project, web-board]
 sources: [cli/web.ts, cli/web-devports.test.ts, cli/desktop-env.test.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Server guards and hosts
 

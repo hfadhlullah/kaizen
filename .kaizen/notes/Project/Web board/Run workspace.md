@@ -2,7 +2,7 @@
 description: The run workspace: its address, tabs and split panes, the pane keys, the run panel with its document tabs and footer
 tags: [project, web-board]
 sources: [web/lib/run/workspace.ts, web/lib/run/ws-derive.ts, web/lib/run/ws-store.ts, web/lib/run/ws-draw.ts, web/lib/run/ws-actions.ts, web/lib/run/ws-tabs.ts, web/lib/run/use-run-lifecycle.ts, web/lib/run/layout.ts, web/lib/run/layout-store.ts, web/lib/run/run-view-store.ts, web/lib/run/grip.ts, web/lib/run/doc.ts, web/lib/run/panel-store.ts, web/lib/run/panel-actions.ts, web/lib/run/panel-derive.ts, web/lib/run/use-panel-run.ts, web/components/run, web/components/decision/decision-bar.tsx, web/lib/run/tab-move.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Run workspace
 

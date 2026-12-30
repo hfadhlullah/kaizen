@@ -28,7 +28,7 @@ export function IconButton({
           aria-label={active ? `${label} (on)` : label}
           className={cn(
             "relative grid shrink-0 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-            "max-[640px]:size-10",
+            "max-[640px]:size-10 max-[640px]:after:absolute max-[640px]:after:-inset-0.5", // 40px drawn, 44px to touch
             size === "sm" ? "size-(--btn-xs) [&_svg]:size-(--ico)" : "size-(--btn-s)",
             active && "text-foreground",
             className,

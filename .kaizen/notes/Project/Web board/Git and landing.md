@@ -2,7 +2,7 @@
 description: Source control tab: commit, push, PRs, which files are a run's, and landing
 tags: [project, web-board]
 sources: [cli/worktree.ts, cli/state.ts, web/components/git, web/lib/git]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Git and landing
 
@@ -12,6 +12,7 @@ Part of [[Web board]].
 How the board commits, pushes and opens pull requests for a run, which files count as a run's own, and how a run's branch is landed back on main.
 
 ## Where it lives
+- `readyPr` in `cli/worktree.ts` (`POST /pr`, `op: "ready"`) takes a draft pull request out of draft. `fileDiff` in `cli/state.ts` (`GET /run-diff`) gives one of the run's files as changed lines.
 - `web/components/git` — the tab (`git-tab.tsx`) and its pieces: `git-head`, `git-message`, `git-split`, `git-files`, `git-commits`, `git-counts`, `git-confirm`, `git-ask`, `git-icon`.
 - `web/lib/git` — `git.ts` (the rules, tested in `git.test.ts`), `git-actions.ts` (every request), `git-store.ts` (typed text and the open question, per run), `git-panel.ts` (when the tab shows).
 - `cli/state.ts` — `runGit`, `cardsGit`, `runFiles`, `aheadBy`, `stageFiles`, `commitStaged`, `suggestMessage`, `branchLog`, `fetchSoon`.

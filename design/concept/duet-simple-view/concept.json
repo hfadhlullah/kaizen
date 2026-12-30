@@ -1,0 +1,146 @@
+{
+  "name": "duet-simple-view",
+  "title": "Duet: the Simple view",
+  "kind": "app",
+  "scope": "feature",
+  "base": "app code",
+  "feature": "A second, simpler view of the board: one chat with live task cards and a Tasks panel beside it",
+  "lock": {
+    "kit": "kaizen's own (web/ui, Radix, Tailwind v4)",
+    "platform": "web and phone"
+  },
+  "status": "approved",
+  "approved_by": "the user, in chat",
+  "approved_at": "2026-12-30",
+  "theme": "web/ui/theme.css",
+  "screens": [
+    {
+      "id": "home",
+      "file": "src/_base/src/screens.tsx",
+      "shots": [
+        "screens/home-1280.png",
+        "screens/home-390.png"
+      ]
+    },
+    {
+      "id": "task",
+      "file": "src/_base/src/run.tsx",
+      "shots": [
+        "screens/task-1280.png",
+        "screens/task-390.png"
+      ]
+    },
+    {
+      "id": "plan",
+      "file": "src/_base/src/screens.tsx",
+      "shots": [
+        "screens/plan-1280.png",
+        "screens/plan-390.png"
+      ]
+    },
+    {
+      "id": "question",
+      "file": "src/_base/src/screens.tsx",
+      "shots": [
+        "screens/question-1280.png",
+        "screens/question-390.png"
+      ]
+    },
+    {
+      "id": "result",
+      "file": "src/_base/src/screens.tsx",
+      "shots": [
+        "screens/result-1280.png",
+        "screens/result-390.png"
+      ]
+    },
+    {
+      "id": "findings",
+      "file": "src/_base/src/run.tsx",
+      "shots": [
+        "screens/findings-1280.png",
+        "screens/findings-390.png"
+      ]
+    },
+    {
+      "id": "changes",
+      "file": "src/_base/src/run.tsx",
+      "shots": [
+        "screens/changes-1280.png",
+        "screens/changes-390.png"
+      ]
+    },
+    {
+      "id": "options",
+      "file": "src/_base/src/run.tsx",
+      "shots": [
+        "screens/options-1280.png",
+        "screens/options-390.png"
+      ]
+    },
+    {
+      "id": "project",
+      "file": "src/_base/src/screens.tsx",
+      "shots": [
+        "screens/project-1280.png",
+        "screens/project-390.png"
+      ]
+    },
+    {
+      "id": "split",
+      "file": "src/_base/src/panes.tsx",
+      "shots": [
+        "screens/split-1280.png",
+        "screens/split-390.png"
+      ]
+    },
+    {
+      "id": "terminal",
+      "file": "src/_base/src/panes.tsx",
+      "shots": [
+        "screens/terminal-1280.png",
+        "screens/terminal-390.png"
+      ]
+    },
+    {
+      "id": "menu",
+      "file": "src/_base/src/shell.tsx",
+      "shots": [
+        "screens/menu-1280.png",
+        "screens/menu-390.png"
+      ]
+    },
+    {
+      "id": "computers",
+      "file": "src/_base/src/extra.tsx",
+      "shots": [
+        "screens/computers-1280.png",
+        "screens/computers-390.png"
+      ]
+    },
+    {
+      "id": "search",
+      "file": "src/_base/src/find.tsx",
+      "shots": [
+        "screens/search-1280.png",
+        "screens/search-390.png"
+      ]
+    },
+    {
+      "id": "settings",
+      "file": "src/_base/src/settings.tsx",
+      "shots": [
+        "screens/settings-1280.png",
+        "screens/settings-390.png"
+      ]
+    },
+    {
+      "id": "empty",
+      "file": "src/_base/src/screens.tsx",
+      "shots": [
+        "screens/empty-1280.png",
+        "screens/empty-390.png"
+      ]
+    }
+  ]
+}

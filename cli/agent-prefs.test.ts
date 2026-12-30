@@ -101,10 +101,11 @@ test("launch: nothing set keeps the line; bypass and overrides reach it and the 
   writeFileSync(join(dir, "bin", "claude"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   if (process.platform === "win32") writeFileSync(join(dir, "bin", "claude.cmd"), "@exit /b 0\r\n");
   const script = `const { launchRun } = await import(${JSON.stringify(join(import.meta.dir, "state.ts"))});
-    const r = launchRun({ severity: null, where: null, text: "x", raw: "x" }, ${JSON.stringify(dir)}, undefined, { agent: "claude", cwd: ${JSON.stringify(dir)}, card: true });
+    const run = process.env.T_RUN;
+    const r = launchRun({ severity: null, where: null, text: "x", raw: "x" }, ${JSON.stringify(dir)}, run, { agent: "claude", yolo: false, cwd: ${JSON.stringify(dir)}, card: true });
     console.log(JSON.stringify(r)); process.exit(0);`;
   const sep = process.platform === "win32" ? ";" : ":";
-  const go = () => JSON.parse(Bun.spawnSync([process.execPath, "-e", script], { env: { ...process.env, PATH: `${join(dir, "bin")}${sep}${process.env.PATH}` }, windowsHide: true }).stdout.toString());
+  const go = (env = {}) => JSON.parse(Bun.spawnSync([process.execPath, "-e", script], { env: { ...process.env, ...env, PATH: `${join(dir, "bin")}${sep}${process.env.PATH}` }, windowsHide: true }).stdout.toString());
   const plain = go();
   if (!plain.ok) return; // no pseudo-terminal here
   expect(plain.cmd).not.toContain("--dangerously-skip-permissions");
@@ -117,6 +118,19 @@ test("launch: nothing set keeps the line; bypass and overrides reach it and the 
   expect(JSON.stringify(r)).not.toContain("secret");
   const recs = readdirSync(join(dir, ".kaizen", "sessions")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(dir, ".kaizen", "sessions", f), "utf8")));
   expect(recs.filter((x) => x.yolo).length).toBe(1);
+  // Yolo turned off for one task wins over the setting on every run of it; another task keeps the setting, also when the
+  // start form says `yolo: false`, which there means "not picked".
+  const off = "--dangerously-skip-permissions";
+  const of = (task: string, run: string, asks?: boolean) => {
+    mkdirSync(join(dir, ".kaizen", "tasks", task), { recursive: true });
+    mkdirSync(join(dir, ".kaizen", "runs", run), { recursive: true });
+    writeFileSync(join(dir, ".kaizen", "tasks", task, "task.json"), JSON.stringify({ id: task, asks }));
+    writeFileSync(join(dir, ".kaizen", "runs", run, "state.json"), JSON.stringify({ id: run, stage: "plan", task_id: task }));
+    return go({ T_RUN: run }).cmd;
+  };
+  expect(of("t1", "r1", true)).not.toContain(off);
+  expect(of("t1", "r2", true)).not.toContain(off);
+  expect(of("t2", "r3")).toContain(off);
 }, 15000);
 
 test("a blank value keeps a saved one; bypass flags are refused as arguments", () => {

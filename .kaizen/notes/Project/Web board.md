@@ -2,7 +2,7 @@
 description: `kaizen web`: the browser board — a hub; its topics are the sub-notes below
 tags: [project, web-board]
 sources: [web/README.md, web/pages, web/components, web/ui, web/lib, web/lib/rail/rail-boot.ts, web/ui/theme.css, web/lib/notebook/kit.ts, web/lib/notebook/kit-loader.ts, web/notebook/notebook.ts, web/pages/notebook-page.tsx, web/components/notebook, web/lib/notebook, cli/preflight.ts, cli/rea.test.ts, cli/annotate.test.ts, cli/annotate-proxy.test.ts, cli/web-annotate.test.ts, web/lib/annotate/rules.test.ts, desktop/src/preload.ts, desktop/src/updater.ts, web/lib/terminal/term-font.test.ts, web/term/term-paste.test.ts, cli/resources.test.ts, cli/computer.test.ts, cli/workers.ts, cli/accounts.test.ts, cli/skills.test.ts, cli/report.test.ts, cli/agent-prefs.test.ts, cli/onboarding.test.ts, cli/phone-setup.test.ts, web/lib/search/search-rows.test.ts, web/lib/run/ws-name.test.ts, cli/web.ts, cli/state.test.ts, cli/video.test.ts, web/html/board.html, design.md]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Web board
 
@@ -16,6 +16,7 @@ The board is kaizen in a browser: you see every project's tasks and runs as card
 ## Topics
 - [[Web board/Layout and look]] — Sizes, colour, theme, motion, the shared controls, the page shells and the desktop app's window rules of the board
 - [[Web board/Side menu and footer]] — The side menu's items and fold, the collapsed project dock, which page an address opens, and the footer bar
+- [[Web board/Simple view]] — The second view: one chat with live task cards, the Tasks panel, and how each device picks it
 - [[Web board/Phone layout]] — The board at phone width: the bottom tab bar, the phone header, the phone Home and Runs pages, the status button, haptics and the installed app's fit
 - [[Web board/Home, chat and phone]] — Home and its chat, first-run onboarding, phone setup and the phone Home
 - [[Web board/Home chat agent]] — which agent Home Chat runs on, Claude's permissions in Chat, the skill offers

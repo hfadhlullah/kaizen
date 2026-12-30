@@ -2,7 +2,7 @@
 description: Home and its chat, first-run onboarding, phone setup and the phone Home
 tags: [project, web-board]
 sources: [web/components/rail/rail-list.tsx, web/lib/project/add-project.ts, web/components/home/works-flow.tsx, cli/onboarding.ts, web/lib/home/onboarding.ts, web/components/home/onboarding-dialog.tsx, cli/phone-setup.ts, web/lib/phone/phone-setup.ts, web/components/phone/phone-card.tsx, web/components/phone/whatsapp-card.tsx, web/lib/phone/phone-home.ts, web/lib/phone/phone-store.ts, web/lib/phone/phone-actions.ts, web/lib/phone/sheet-swipe.ts, web/components/phone/phone-home.tsx, web/components/phone/usage-chips.tsx, web/components/phone/haptic.tsx, web/lib/phone/phone-sheet.ts, web/components/phone/phone-sheets.tsx, cli/chat.ts, web/lib/home/home-engine.ts, web/lib/home/home.ts, web/lib/home/home-store.ts, web/pages/home-page.tsx, web/lib/markdown/markdown.ts, cli/state.ts, web/sounds, web/html/popup.html, cli/chat-window.py, cli/install.ts, cli/settings.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Home, chat and phone
 

@@ -2,7 +2,7 @@
 description: The terminal settings browser and how config.yml keys are read
 tags: [project, cli]
 sources: [cli/config-values.ts, cli/settings.ts, cli/settings.test.ts, cli/state.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Settings and config
 

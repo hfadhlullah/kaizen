@@ -2,7 +2,7 @@
 description: What a kaizen run is, which files define it, and where its state lives
 tags: [project, workflow]
 sources: [cli/roadmap.ts, cli/workers.ts, skills/kaizen, skills/kaizen-help, skills/optional, agents, commands, docs/guide.md]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Workflow
 

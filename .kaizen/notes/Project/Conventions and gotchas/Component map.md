@@ -2,7 +2,7 @@
 description: Which ready-made piece to use for a button, menu, form, card or settings row
 tags: [project, conventions, web]
 sources: [web/components/shared, web/components/decision, web/ui/index.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Component map
 

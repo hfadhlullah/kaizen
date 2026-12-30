@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, realpa
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { notice } from "./state.ts";
-import { linkTerm, linkedWs, startWorktree, landWorktree, landRun, codeDir, projectFromWorktree, run, runAsync, workspaces, workspacesNow, addWorktree, wsOf, adoptWorkspace, branchState, branchFor, openPr, mergePr, removeWorktree, type Run, type AsyncRun } from "./worktree.ts";
+import { linkTerm, linkedWs, startWorktree, landWorktree, landRun, codeDir, projectFromWorktree, run, runAsync, workspaces, workspacesNow, addWorktree, wsOf, adoptWorkspace, branchState, branchFor, openPr, readyPr, mergePr, removeWorktree, type Run, type AsyncRun } from "./worktree.ts";
 
 const ID = "2026-10-17-demo";
 // CI runners have no git identity, and landWorktree's rebase writes commits.
@@ -208,6 +208,16 @@ test("G-06 openPr pushes, then creates the PR with title and body as separate ar
   expect(r).toEqual({ ok: true, pr: { number: 3, url: "u", state: "OPEN", draft: true } });
   expect(calls[0]).toEqual(["gh", "pr", "create", "--base", "main", "--head", `kaizen/${ID}`, "--title", "feat: a; rm -rf /", "--body", "Run x.\n$(id)", "--draft"]);
   expect(g(project, "ls-remote", "--heads", "origin", `kaizen/${ID}`)).toContain(ID); // pushed first
+});
+
+test("readyPr takes a draft out of draft, and says why when it cannot", async () => {
+  startWorktree(project, ID);
+  const { ash, calls } = fakeGh((cmd) => cmd[2] === "view"
+    ? { ok: true, out: JSON.stringify({ number: 3, url: "u", state: "OPEN", isDraft: false }), why: "" }
+    : { ok: true, out: "", why: "" });
+  expect(await readyPr(project, ID, ash, true)).toMatchObject({ ok: true, pr: { number: 3 } });
+  expect(calls[0]).toEqual(["gh", "pr", "ready", `kaizen/${ID}`]);
+  expect((await readyPr(project, ID, fakeGh(() => ({ ok: false, out: "", why: "nope" })).ash, true))).toEqual({ ok: false, why: "Still a draft: nope" });
 });
 
 test("G-06 openPr refuses a dirty worktree, no gh, an empty title, and a run without a branch", async () => {

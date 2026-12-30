@@ -1,5 +1,5 @@
 import { test, expect, afterAll } from "bun:test";
-import { openProxy, closeAllProxies, inject, rewriteLocation } from "./annotate-proxy.ts";
+import { openProxy, closeAllProxies, openToTailnet, inject, rewriteLocation } from "./annotate-proxy.ts";
 
 const target = Bun.serve<undefined>({
   hostname: "127.0.0.1", port: 0,
@@ -70,4 +70,18 @@ test("websockets are relayed", async () => {
 test("inject works without a head", () => {
   expect(inject("<html><body>x</body></html>", "T")).toMatch(/^<html><script src="\/__kz\/annotate.js\?t=T"><\/script><body>/);
   expect(inject("plain", "T").startsWith("<script")).toBe(true);
+});
+
+test("a tailnet name gets in only after the board opened the port to it, and closing takes the mapping away", async () => {
+  const other = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response("ok") });
+  const p = openProxy(new URL(`http://127.0.0.1:${other.port}`)), ask = (host: string) => fetch(p.origin + "/", { headers: { host } }).then((r) => r.status);
+  const name = `pc.example.ts.net:${p.port}`;
+  expect(await ask(name)).toBe(403);
+  let off = 0;
+  openToTailnet(p.port, name, () => off++);
+  expect(await ask(name)).toBe(200);
+  expect(await ask(`evil.example:${p.port}`)).toBe(403);
+  p.close();
+  expect(off).toBe(1);
+  other.stop(true);
 });

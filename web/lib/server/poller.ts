@@ -160,7 +160,7 @@ export async function readSources(force = false) {
 // Whether the list was read (false: offline, what shows is kept, and a caller judging by it should not).
 export async function readShells(): Promise<boolean> {
   try {
-    setServer({ shells: await (await fetch("/shells")).json() });
+    setServer({ shells: await (await fetch("/shells")).json(), shellsRead: true });
     return true;
   } catch {
     return false;
@@ -185,6 +185,9 @@ let boot: string | null = null,
   pendingReload = false;
 // Home's chat holds a stream the person is reading: a reload waits until they leave it.
 const reloadWhenAway = () => (homeShows() ? (pendingReload = true) : location.reload());
+let onRestart = reloadWhenAway;
+/** The Simple view has no pages of the router's to leave: it says itself when a restarted board may reload it. */
+export const setOnRestart = (f: () => void) => void (onRestart = f);
 function listen() {
   const es = new EventSource("/events");
   es.onmessage = (ev) => {
@@ -193,7 +196,7 @@ function listen() {
       setServer((s) => ({ changed: s.changed + 1 }));
     } else if (ev.data.startsWith("hello ")) {
       const b = ev.data.slice(6);
-      if (boot && b !== boot) reloadWhenAway();
+      if (boot && b !== boot) onRestart();
       boot = b;
     }
   };

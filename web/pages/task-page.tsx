@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useRoute } from "@lib/router";
-import { ActionMenu, ConfirmDialog, EmptyState, IconButton } from "@components/shared";
+import { ActionMenu, ConfirmDialog, EmptyState, IconButton, WakeSign } from "@components/shared";
 import {
   ChangesView,
   Composer,
@@ -206,6 +206,7 @@ function DesktopLoaded({ page, t }: { page: TaskPageData; t: TaskView }) {
             <p className="truncate text-xs text-muted-foreground">{projectLabel(t, page.projects)}</p>
             <h1 className="truncate text-[18px] font-semibold leading-snug">{m.title}</h1>
           </div>
+          <WakeSign />
           {!showDrawer && controls}
           {m.start && (
             <Button

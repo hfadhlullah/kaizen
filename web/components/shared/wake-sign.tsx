@@ -3,8 +3,9 @@ import { cn } from "@lib/core";
 import { Icon } from "@web/ui";
 
 // The sign that the microphone is open for "Hey Kaizen". In the footer it says what is wrong when it cannot listen, and opens
-// its setting; on a phone it is a mark at the top of the screen that nothing can be pressed by.
-export function WakeSign({ onOpen }: { onOpen?: () => void }) {
+// its setting; on a phone it is a mark beside the page's title
+// (`className` places it where a page has no title row).
+export function WakeSign({ onOpen, className }: { onOpen?: () => void; className?: string }) {
   const { on, st, why } = useWake();
   if (!on || (st === "off" && !why)) return null;
   const live = st === "listening",
@@ -20,7 +21,10 @@ export function WakeSign({ onOpen }: { onOpen?: () => void }) {
         <Icon name="mic" className="size-[15px]" />
         <span
           aria-hidden="true"
-          className={cn("size-[7px] rounded-full", live ? "bg-success" : st === "error" ? "bg-danger" : "bg-warning")}
+          className={cn(
+            "size-[7px] rounded-full",
+            live ? "bg-success" : st === "error" ? "bg-danger" : "bg-warning in-data-[ui=simple]:bg-foreground",
+          )}
         />
       </>
     );
@@ -29,7 +33,10 @@ export function WakeSign({ onOpen }: { onOpen?: () => void }) {
       <span
         role="status"
         aria-label={title}
-        className="pointer-events-none fixed left-1/2 top-[calc(2px+env(safe-area-inset-top))] z-[60] hidden -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-card px-2 py-0.5 text-muted-foreground max-[640px]:inline-flex [&_svg]:size-3"
+        className={cn(
+          "pointer-events-none hidden flex-none items-center gap-1 text-muted-foreground max-[640px]:inline-flex",
+          className,
+        )}
       >
         {face}
       </span>

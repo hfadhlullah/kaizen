@@ -2,7 +2,7 @@
 description: Sizes, colour, theme, motion, the shared controls, the page shells and the desktop app's window rules of the board
 tags: [project, web-board]
 sources: [web/lib/shell, web/boot/boot.ts, web/lib/core/motion.ts, web/ui/legacy, web/ui/theme.css, web/html/board.html, web/html/notes.html, web/html/popup.html, web/popup/popup.ts, web/components/context, web/lib/context, cli/ui-audit.ts, cli/ui-audit.allow.json]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Layout and look
 

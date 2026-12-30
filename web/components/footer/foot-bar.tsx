@@ -5,12 +5,13 @@ import { host, cn } from "@lib/core";
 import { loadUsage, terminalsTitle, useFooter } from "@lib/footer";
 import { useLiveTerminals } from "@lib/server";
 import { Icon } from "@web/ui";
+import { KaizenSwitch } from "./kaizen-switch.tsx";
 
 const quiet =
   "flex items-center gap-1.5 rounded-sm px-[7px] py-[3px] text-muted-foreground hover:bg-muted hover:text-foreground";
 
 // The board's footer (the page keeps the bar itself, `.foot`): Claude and Codex usage with a refresh, then the resource
-// monitor, the live terminal count (a link to the Terminal page) and whether a phone is on the tailnet.
+// monitor, the live terminal count (a link to the Terminal page), the switch to another computer's kaizen and whether a phone is on the tailnet.
 export function FootBar() {
   const usage = useFooter((s) => s.usage),
     phone = useFooter((s) => s.phone),
@@ -52,6 +53,7 @@ export function FootBar() {
           <span>{terms}</span>
         </a>
       )}
+      <KaizenSwitch className={quiet} />
       {phone && (
         <span className="flex items-center gap-1.5" title={phone.tip}>
           <Icon name="phone" className="size-[15px]" />

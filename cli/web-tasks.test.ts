@@ -510,3 +510,14 @@ test('mark done closes the line without a run, and opens again',()=>{
  expect(f.read()).toContain(`- open: Zqdid it by hand <!-- added:${at(8)} -->\n  a note`);expect(f.row('Zqdid it').attention.category).toBe('not-started');
  const run=f.act('start',{id:t.id,revision:t.revision});expect(allowedActions(f.state,run,f.hooks)).toMatchObject({done:false,reopen:false});
 });
+test('a task saved for later starts nothing, can be reworded until it starts, and starts as picked',()=>{
+ const f=fixture();const picks:any[]=[];const hooks={...f.hooks,launch:(s:string,run:string,text:string,task:any,pick?:any)=>{picks.push(pick);return f.hooks.launch(s,run,text,task);}};
+ let t=taskAction(f.state,{op:'create',goal:'Tidy the header',start:false,operationId:'later'},hooks).task;expect(t.asks).toBeUndefined();
+ expect([t.status,t.runIds.length,picks.length]).toEqual(['draft',0,0]);
+ t=taskAction(f.state,{op:'edit',id:t.id,revision:t.revision,goal:'Tidy the footer\nand its links',operationId:'words'},hooks).task;
+ expect([t.title,t.goal]).toEqual(['Tidy the footer','Tidy the footer\nand its links']);
+ t=taskAction(f.state,{op:'start',id:t.id,revision:t.revision,pick:{kind:'lite',yolo:false,asks:true},operationId:'go'},hooks).task;
+ expect(picks).toEqual([{kind:'lite',yolo:false,asks:true}]);
+ expect(readTask(f.state,t.id)!.asks).toBe(true);
+ expect(()=>taskAction(f.state,{op:'edit',id:t.id,revision:t.revision,goal:'Other',operationId:'late'},hooks)).toThrow('already started');
+});

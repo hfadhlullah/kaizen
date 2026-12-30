@@ -2,7 +2,7 @@
 description: Where front-end code goes — layers, feature folders, imports, the kit's rules and what the structure test fails on
 tags: [project, conventions, web]
 sources: [web/checks/structure.test.ts, web/README.md, web/ui, web/pages]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # React layers
 

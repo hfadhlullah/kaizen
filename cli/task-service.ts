@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import * as T from './tasks.ts';
 import * as R from './task-results.ts';
 import { read as scalar } from './config-values.ts';
-import { detectDefaultAgent, home, readInbox, writeInbox, abandonRun, setArchived, readArchive, readRuns, readText, requestIndex, requestOf, requestTitle, RUNNING_WITHIN_MS, type InboxLine, type Run, saveAttachment, acceptance, acceptedAt, gateOf, recordAcceptance, finishRun } from './state.ts';
+import { moveTask, detectDefaultAgent, home, readInbox, writeInbox, abandonRun, setArchived, readArchive, readRuns, readText, requestIndex, requestOf, requestTitle, RUNNING_WITHIN_MS, type InboxLine, type Run, saveAttachment, acceptance, acceptedAt, gateOf, recordAcceptance, finishRun } from './state.ts';
 
 type Hooks = { launch: (state:string, run:string, text:string, task:T.Task, pick?:any) => {ok:boolean; pty?:string; why?:string}; alive:(pty:string)=>boolean; stop:(pty:string)=>boolean; find?:(state:string,run:string)=>string|undefined;
   // Sends the run's own Approve (review or open findings) to its agent, as the run panel does.
@@ -126,6 +126,15 @@ function setLine(state:string,task:T.Task,from:string[],to:string|null) {
   if(to)lines[at]={...lines[at]!,status:to};else lines.splice(at,1);
   writeInbox(state,lines);
 }
+// A task nobody started, to another project: its line and that line's files go along, and nothing starts.
+export function moveDraft(state:string,task:T.Task,to:string):T.Task {
+  if(!T.notStarted(task))throw new T.TaskError('This task already started, so it stays in its project.');
+  const ref=T.inboxRef(task);if(!ref)return T.transferDraft(state,task.id,to,dirname(to));
+  const added=ref.added??Date.now(),why=moveTask(state,to,ref.text,{was:ref.added,now:added});
+  if(why)throw new T.TaskError(why==='no such task'?'This task is no longer in the list. Refresh.':'That project already has a task with these words.');
+  const line=readInbox(to).find(l=>l.added===added&&l.text===ref.text)!,goal=requestOf(line.text,line.notes,to);
+  return T.transferDraft(state,task.id,to,dirname(to),{goal,inbox:{text:line.text,added},events:task.events.map(e=>e.type==='goal'?{...e,text:goal}:e)});
+}
 const readTextSafe=(f:string)=>{try{return readText(f);}catch{return null;}};
 export function reconcile(state:string,task:T.Task,hooks?:Hooks):T.Task {
   let reason='';
@@ -172,6 +181,7 @@ export function dispatchReady(state:string,id:string,hooks:Hooks,initial=false,p
   task=T.mutateTask(state,id,{revision:task.revision,opId:`dispatch:${task.revision}`},t=>{
     const batch=T.dispatchInputs(t);ids=batch.map(i=>i.id);
     if(!initial&&!batch.length)return;
+    if(pick?.asks===true)t.asks=true; // Yolo turned off for this task: launchRun reads it for every run of it
     const launch=T.beginLaunch(t,ids);launch.run=run;
     t.activeRun=run;if(!t.runIds.includes(run))t.runIds.push(run);
   });
@@ -199,7 +209,8 @@ export function taskAction(state:string,body:any,hooks:Hooks):{state:string;task
     const goal=String(body.goal??'').trim();if(goal.length>50000)throw new T.TaskError('Goal is too long',400);
     let task=T.createTask(state,{goal,project:state===join(home,'.kaizen')?null:dirname(state)},operationId);
     if(body.files?.length&&!task.files.length){const files=body.files.map((f:any)=>{if(typeof f.name!=='string'||typeof f.data!=='string'||f.data.length>100_000_000)throw new T.TaskError('Invalid attachment',400);const path=saveAttachment(state,null,f.name,Buffer.from(f.data.replace(/^data:[^,]*,/,''),'base64'));return {name:f.name,path:join(state,path)};});task=T.mutateTask(state,task.id,{revision:task.revision,opId:operationId+':files'},t=>{t.files=files;});}
-    if(task.project&&task.runIds.length===0)task=dispatchReady(state,task.id,hooks,true);
+    // `start: false` saves it for later (Simple's "Make task"); `pick` is how it runs, as for a start.
+    if(body.start!==false&&task.project&&task.runIds.length===0)task=dispatchReady(state,task.id,hooks,true,body.pick&&typeof body.pick==='object'?body.pick:undefined);
     return {state,task};
   }
   if(op==='adopt'){
@@ -244,6 +255,20 @@ export function taskAction(state:string,body:any,hooks:Hooks):{state:string;task
     // The line's notes may have been written after the task was saved: the run gets what the line says now.
     const ref=T.inboxRef(t),line=ref&&!t.runIds.length?readInbox(state).find(l=>lineId(l)===lineId(ref)&&l.status==='open'):undefined;
     if(line){t.inbox=ref!;t.goal=requestOf(line.text,line.notes,state);}});return {state,task:dispatchReady(state,task.id,hooks,true,body.pick&&typeof body.pick==='object'?body.pick:undefined)};}
+  if(op==='edit'){
+    // Other words for work that has not started. A task that came from an inbox line keeps that line: the run reads it.
+    const goal=String(body.goal??'').trim();if(!goal)throw new T.TaskError('Empty task',400);if(goal.length>50000)throw new T.TaskError('Goal is too long',400);
+    if(!T.notStarted(task))throw new T.TaskError('This task already started. Send a message instead.');
+    task=T.mutateTask(state,task.id,mutation,t=>{
+      const ref=T.inboxRef(t),lines=ref?readInbox(state):[],line=ref&&lines.find(l=>lineId(l)===lineId(ref)&&l.status==='open');
+      // `notes`, when sent, are the task's words under its title; without them they stay as they are.
+      if(line){line.added??=Date.now();line.text=goal.split('\n')[0]!.trim();if(typeof body.notes==='string')line.notes=body.notes.trim().replaceAll(`](${join(state,'attachments')}/`,'](attachments/')||undefined;writeInbox(state,lines);t.inbox={text:line.text,added:line.added};t.goal=requestOf(line.text,line.notes,state);}
+      else t.goal=typeof body.notes==='string'?requestOf(goal,body.notes):goal;
+      t.title=goal.split('\n')[0]!.trim().slice(0,160);
+      const first=t.events.find(e=>e.type==='goal');if(first)first.text=t.goal;
+    });
+    return {state,task};
+  }
   if(op==='prompt'){
     // The agent waits on a permission prompt: the user's answer goes into its terminal, so nobody has to open it.
     const key=agentKey(state,task,hooks);

@@ -85,3 +85,24 @@ export function phonePeers(json: string): { running: boolean; phones: { name: st
     return { running: s?.BackendState === "Running", phones, computers, self: s?.Self ? comp(s.Self, true) : null };
   } catch { return { running: false, phones: [], computers: [], self: null }; }
 }
+
+// Of the computers on the tailnet, those whose address answers with a kaizen board (its page title, the same in every
+// version). One that is offline, serves something else or refuses this computer is left out.
+export async function kaizenBoards(list: Computer[], get: (url: string, init: RequestInit) => Promise<Response> = fetch, ms = 4000): Promise<Computer[]> {
+  const is = await Promise.all(list.map(async (c) => {
+    if (!c.online || !c.dns) return false;
+    try {
+      const r = await get(`https://${c.dns}/`, { redirect: "manual", signal: AbortSignal.timeout(ms) });
+      if (!r.ok || !r.body) return false;
+      // The title is at the top: never read a whole page, or an endless one.
+      let head = "";
+      const dec = new TextDecoder();
+      for await (const part of r.body as unknown as AsyncIterable<Uint8Array>) {
+        head += dec.decode(part, { stream: true });
+        if (head.includes("</title>") || head.length > 65_536) break;
+      }
+      return head.includes("<title>kaizen</title>");
+    } catch { return false; }
+  }));
+  return list.filter((_, i) => is[i]);
+}

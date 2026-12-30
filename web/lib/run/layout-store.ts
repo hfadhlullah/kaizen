@@ -114,7 +114,19 @@ export function replaceAll(all: Record<string, Saved>) {
 }
 
 export const setTarget = (target: Target) => set({ target });
-export const setDragging = (dragging: string | null) => set({ dragging });
+// The browser sends no `dragend` when the dragged tab was redrawn or taken away meanwhile, and the drop zones over the page's
+// right edge would stay there, unseen, taking every click. A mouse that moves or presses means no drag is going on.
+const OVER = ["pointermove", "pointerdown", "dragend"] as const,
+  ended = () => setDragging(null);
+export const setDragging = (dragging: string | null) => {
+  set({ dragging });
+  if (typeof window === "undefined") return;
+  for (const t of OVER) removeEventListener(t, ended, true);
+  if (dragging)
+    setTimeout(() => {
+      if (useLayout.getState().dragging) for (const t of OVER) addEventListener(t, ended, true);
+    });
+};
 export const requestBrowse = (k: string, url: string) => set({ browse: { k, url } });
 export const clearBrowse = () => set({ browse: null });
 export const refreshPreview = () => set((s) => ({ previewTick: s.previewTick + 1 }));

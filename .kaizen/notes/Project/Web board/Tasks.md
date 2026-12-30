@@ -2,7 +2,7 @@
 description: The Tasks page, the task forms, inbox stamps and when a task retires
 tags: [project, web-board]
 sources: [web/pages/tasks-page.tsx, web/pages/task-page.tsx, web/components/task, web/lib/task, cli/tasks.ts, cli/task-results.ts, cli/task-service.ts, cli/state.ts, cli/web-tasks.test.ts, cli/tasks.test.ts, cli/task-results.test.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Tasks
 

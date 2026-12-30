@@ -2,12 +2,13 @@
 // of its own and adds one <script> to its HTML, so the board can annotate any page with no setup
 // in the app. Why a separate port: the framed page's scripts then run on another origin than the
 // board and cannot reach its APIs or terminals. Loopback only, in both directions: the proxy listens
-// on 127.0.0.1, and it only ever fetches from a loopback target.
+// on 127.0.0.1, and it only ever fetches from a loopback target. A phone reaches it through `tailscale serve`, which
+// keeps the tailnet name in Host: that one name is let in too, once the board has opened the port to it.
 import { readFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 
-export type Proxy = { origin: string; port: number; target: string; token: string; touched: number; close(): void };
+export type Proxy = { origin: string; port: number; target: string; token: string; touched: number; far?: string; unserve?: () => void; close(): void };
 
 const LOOP = ["localhost", "127.0.0.1", "[::1]"];
 export const isLoopbackHost = (h: string) => LOOP.includes(h.toLowerCase());
@@ -51,7 +52,7 @@ export function openProxy(target: URL, script: () => string | Buffer | null = ()
     async fetch(req, srv) {
       // Host first: a name rebound to 127.0.0.1 by an attacker's DNS still arrives with its own Host.
       const host = (req.headers.get("host") ?? "").toLowerCase();
-      if (host !== `127.0.0.1:${srv.port}` && host !== `localhost:${srv.port}`) return new Response("forbidden", { status: 403 });
+      if (host !== `127.0.0.1:${srv.port}` && host !== `localhost:${srv.port}` && (!px.far || host !== px.far)) return new Response("forbidden", { status: 403 });
       px.touched = Date.now();
       const url = new URL(req.url);
       if (url.pathname === "/__kz/annotate.js") {
@@ -80,7 +81,7 @@ export function openProxy(target: URL, script: () => string | Buffer | null = ()
       headers.set("accept-encoding", "identity");
       if (headers.has("origin")) headers.set("origin", target.origin);
       const ref = headers.get("referer");
-      if (ref) headers.set("referer", ref.replace(url.origin, target.origin));
+      if (ref) headers.set("referer", ref.replace(host === px.far ? `https://${host}` : url.origin, target.origin));
       const body = req.method === "GET" || req.method === "HEAD" ? undefined : await req.arrayBuffer();
 
       let r: Response | null = null;
@@ -129,10 +130,14 @@ export function openProxy(target: URL, script: () => string | Buffer | null = ()
   (timer as any).unref?.();
   const px: Proxy = {
     origin: `http://127.0.0.1:${server.port}`, port: server.port ?? 0, target: target.origin, token, touched: Date.now(),
-    close() { clearInterval(timer); proxies.delete(target.origin); server.stop(true); },
+    close() { clearInterval(timer); proxies.delete(target.origin); px.unserve?.(); server.stop(true); },
   };
   proxies.set(target.origin, px);
   return px;
 }
 
 export const closeAllProxies = () => { for (const p of [...proxies.values()]) p.close(); };
+export function openToTailnet(port: number, host: string, unserve: () => void) {
+  const px = [...proxies.values()].find((p) => p.port === port);
+  if (px) (px.far = host.toLowerCase(), px.unserve = unserve);
+}

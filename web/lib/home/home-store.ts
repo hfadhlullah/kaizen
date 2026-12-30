@@ -17,6 +17,7 @@ type Home = {
   tick: number; // bumped to draw the open chat again after a change made in place
   focusAsk: number; // bumped to ask the message box for focus (a new chat)
   suggest: { text: string } | null; // a suggestion pressed: the box takes it (composer clears it)
+  simple: boolean; // the Simple view's chat: a normal change is done at once instead of asking which way
 };
 // The chat list: open or closed, kept per browser. A phone opens it as a drawer, closed at first.
 const sideAtStart = () => {
@@ -37,6 +38,7 @@ export const useHome = create<Home>()(() => ({
   tick: 0,
   focusAsk: 0,
   suggest: null,
+  simple: false,
 }));
 export const getHome = useHome.getState;
 export const setHome = useHome.setState;
@@ -162,11 +164,12 @@ export async function send(text: string) {
             form.set("id", cur.id || "");
             form.set("text", text);
             form.set("project", cur.project || "");
+            if (s0.simple) form.set("simple", "1");
             files.forEach((f) => form.append("files", f));
             return form;
           })(),
         })
-      : await json("/chat", { id: cur.id, text, project: cur.project });
+      : await json("/chat", { id: cur.id, text, project: cur.project, ...(s0.simple ? { simple: true } : {}) });
     if (!r.ok) {
       reply.error = (await r.json()).error || "Could not send";
       setHome((s) => ({ files: [...files, ...s.files] }));
@@ -202,7 +205,10 @@ export async function send(text: string) {
     } catch {}
     setHome({ sending: false });
     delete reply.activity;
-    if (accepted && cur.id) {
+    // Another chat was opened while this one answered: it stays open.
+    const left = getHome().cur?.id !== cur.id;
+    if (left) touch();
+    else if (accepted && cur.id) {
       try {
         await show(cur.id);
       } catch {
@@ -212,6 +218,15 @@ export async function send(text: string) {
     } else (setHome({ remoteBusy: false }), touch());
     await refreshChats();
   }
+}
+
+// Puts back the files a reply changed (POST /chat/undo): all of them, or none when one was changed again since.
+export async function undoReply(undo: string) {
+  const id = getHome().cur?.id;
+  if (!id) return;
+  const r = await json("/chat/undo", { id, undo }).catch(() => null);
+  if (!r?.ok) toast((await r?.json().catch(() => null))?.error || "Could not undo that");
+  await show(id);
 }
 
 // The Home view opens: every chat, and the open one kept.

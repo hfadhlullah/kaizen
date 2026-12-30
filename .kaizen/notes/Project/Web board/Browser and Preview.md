@@ -2,7 +2,7 @@
 description: The workspace's Browser and Preview tabs: when they open by themselves, Run app, `kaizen preview`, framing rules, the desktop webview
 tags: [project, web-board]
 sources: [web/components/panes/browser-pane.tsx, web/components/panes/preview-pane.tsx, web/lib/run/browser.ts, web/lib/run/preview.ts, desktop/src/browser-pane.ts, desktop/src/pane-preload.ts, cli/preview.ts, cli/preview.test.ts, cli/ports.ts, cli/ports.test.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Browser and Preview
 
@@ -35,6 +35,7 @@ Two tabs of a workspace show the app being built. Browser is a small web browser
 ### Framing
 - `GET /frameable?url=` answers one boolean: whether X-Frame-Options or CSP frame-ancestors allow framing. Loopback URLs are never followed through a redirect; a public URL must pass `publicHost()` and its redirects are followed by hand, up to 5 hops, each checked the same way; 4 s timeout; unknown counts as frameable. On a refusal the Browser tab shows its card with Open in new tab and Open in app window.
 - `POST /open-url` (`strict()`): only a loopback http(s) URL, opened as a Chromium `--app=` window with its own profile under `~/.kaizen/app-window`.
+- On a phone, Annotate opens the page through the annotator proxy and serves that port with `/expose`, so comments work there too (`openToTailnet` in `cli/annotate-proxy.ts` lets in only the board's own tailnet name).
 - `POST /expose` (`strict()`): serves a loopback port to the tailnet with `tailscale serve` so a phone can open it; never funnel.
 - The iframe is sandboxed and carries `allow="display-capture; microphone; camera; clipboard-read; clipboard-write; fullscreen"`.
 - A request for an address (`requestBrowse`) is skipped only on the pane's first effect when the tab was just made on it; a later request for the same address loads it again.

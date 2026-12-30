@@ -6,7 +6,8 @@ import { toast as sonner } from "sonner";
 let last: string | number | undefined;
 function show(message: string, options: Parameters<typeof sonner>[1]) {
   if (last !== undefined) sonner.dismiss(last);
-  last = sonner(message, options);
+  const id = (last = sonner(message, options));
+  return () => void sonner.dismiss(id);
 }
 // The board's one toast, for engines and components alike. With `report`, the toast carries
 // a link to a prefilled GitHub bug form (/issue) and stays long enough to click it.
@@ -22,10 +23,11 @@ export function toast(message: string, report?: Record<string, string>) {
   });
 }
 // A toast with one more thing to do ("Snoozed until Sat · Undo"): pressing it runs `onUndo` and closes the toast.
+// Returns what closes it early: an Undo whose time is over must not stay on the screen.
 export const toastUndo = (message: string, onUndo: () => void) => toastAction(message, "Undo", onUndo);
 // The same with any label ("Opened localhost:5173 · Stop server").
 export function toastAction(message: string, label: string, onClick: () => void) {
-  show(message, { duration: 8000, action: { label, onClick } });
+  return show(message, { duration: 8000, action: { label, onClick } });
 }
 // A notice that stays until acted on or dismissed, beside the board's one toast rather than in its place (its own id).
 export function toastNotice(

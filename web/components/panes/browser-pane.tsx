@@ -74,7 +74,19 @@ const swap = (f: HTMLElement, u: string) => {
     (f as HTMLIFrameElement).src = u; // a <webview> (desktop app)
   }
 };
-export function BrowserPane({ wsk, live = true, shown = true }: { wsk: string; live?: boolean; shown?: boolean }) {
+// `deliver`: where the annotator's notes go as text (the Simple view: the page's task, or the chat); without it they go to the
+// open run's agent.
+export function BrowserPane({
+  wsk,
+  live = true,
+  shown = true,
+  deliver,
+}: {
+  wsk: string;
+  live?: boolean;
+  shown?: boolean;
+  deliver?: (text: string) => Promise<boolean>;
+}) {
   const [nav, dispatch] = useReducer(step, wsk, (k) => start(startUrl(k))),
     [draft, setDraft] = useState(nav.url),
     [frameOn, setFrameOn] = useState(true),
@@ -91,6 +103,7 @@ export function BrowserPane({ wsk, live = true, shown = true }: { wsk: string; l
         // In the Home window the workspace beside it is another one, and so is its run.
         run: () => (useRunView.getState().wsk === wsk ? run.act.currentRun() : null),
         reload: () => dispatch({ t: "reload" }),
+        deliver: () => to.current,
         // The framed page navigated on its own: show its address, do not load it again.
         onLocation: (u) => dispatch({ t: "landed", u }),
       }),
@@ -100,7 +113,9 @@ export function BrowserPane({ wsk, live = true, shown = true }: { wsk: string; l
     // What the frame should show (set by hand) and whether it is blanked while its workspace is not shown.
     want = useRef(""),
     blank = useRef(false),
-    fresh = useRef(true);
+    fresh = useRef(true),
+    to = useRef(deliver);
+  to.current = deliver;
   cur.current = nav.url;
   const setSrc = (f: HTMLElement, u: string) => {
     want.current = u;
@@ -171,11 +186,15 @@ export function BrowserPane({ wsk, live = true, shown = true }: { wsk: string; l
       // The board serves that port to the tailnet and the frame opens its tailnet address.
       setFrameOn(false);
       setNote({ text: "Opening this page for this device…" });
-      expose(u)
+      // With Annotate on it is the annotator's proxy that is served there, and the page talks from that address.
+      ann
+        .open(u)
+        .then((via) => (here() ? expose(via ?? u) : null))
         .then((j) => {
-          if (!here()) return;
+          if (!j || !here()) return;
           if (!j.ok) return void setNote({ text: `${FAR} (${j.error})` });
           setNote(j.hint ? { text: j.hint } : null);
+          ann.from(new URL(j.url!).origin);
           setFrameOn(true);
           setSrc(f, j.url!);
           setExt(j.url!);
@@ -234,7 +253,6 @@ export function BrowserPane({ wsk, live = true, shown = true }: { wsk: string; l
         <button
           type="button"
           className={cn("rwin", annOn && "on")}
-          hidden={!loopback}
           title="Pick elements on this page and send notes to the agent (localhost pages)"
           onClick={ann.toggle}
         >
@@ -243,7 +261,7 @@ export function BrowserPane({ wsk, live = true, shown = true }: { wsk: string; l
         </button>
         <a className="rwin" target="_blank" rel="noopener" href={ext ?? nav.url} title="Open in a new browser tab">
           <Icon name="popout" className={small} />
-          <span>New tab</span>
+          <span className="max-[640px]:[[data-ui=simple]_&]:hidden">New tab</span>
         </a>
       </form>
       <div className="annrow kz-keep">

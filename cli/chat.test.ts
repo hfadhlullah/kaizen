@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodS
 import { join, delimiter } from "node:path";
 import { tmpdir } from "node:os";
 import { hostname, platform } from "node:os";
-import { sendChat, readChat, listChats, deleteChat, stopChat, parseLine, parseClaudeLine, chatAgent, scopeRule, takeMoves, type Event, type Board, type Upload } from "./chat.ts";
+import { sendChat, readChat, listChats, deleteChat, stopChat, parseLine, parseClaudeLine, undoReply, chatAgent, scopeRule, takeMoves, type Event, type Board, type Upload } from "./chat.ts";
 
 let root = "", base = "", bin = "", projA = "", projD = "", board: Board, created: string[] = [], runs: string[][] = [];
 const PATH = process.env.PATH;
@@ -432,4 +432,45 @@ test.if(posix)("the brief carries the offer rule for every kaizen skill, and sti
   for (const skill of ["`kaizen`", "kaizen-explore", "kaizen-concept", "kaizen-video", "kaizen-deck", "kaizen-book", "kaizen-game", "icebox"]) expect(stdin).toContain(skill);
   expect(stdin).toContain("Start it only on a yes");
   expect(stdin).toContain("first ask which way, as numbered options");   // the run offer is unchanged
+});
+
+// One turn as the Simple view sends it.
+const simpleTurn = (text: string, project: string) => new Promise<string>((res) => {
+  let id = "";
+  const why = sendChat(base, null, text, project, board, (e) => { if (e.t === "chat") id = e.id; if (e.t === "done") res(id); }, false, [], true);
+  if (why) throw new Error(why);
+});
+test.if(posix)("a Simple chat gets its own rules and never the lite/full question; its task step carries the task", async () => {
+  board.task = () => ({ ok: true, id: "T-9" });
+  fakeClaude(claudeSay(`Saved it.\n[[kaizen:task ${join(root, "A")} | add a dark mode]]`)); only("claude"); pathBin();
+  const id = await simpleTurn("add a dark mode", projA), told = readFileSync(join(bin, "cstdin"), "utf8");
+  expect(told).toContain("How to take what the user says here");
+  expect(told).not.toContain("first ask which way");
+  expect(runs).toEqual([]);
+  expect(readChat(base, id)!.messages[1]!.steps!.at(-1)!.task).toEqual({ id: "T-9", dir: projA });
+});
+
+test.if(posix)("a Claude reply's file changes can be undone once; a file changed since stops it, and nothing is half undone", async () => {
+  const a = join(root, "A", "a.txt"), made = join(root, "A", "made.txt");
+  const result = (path: string, original: string | null, type = "update") => JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: "x" }] }, tool_use_result: { type, filePath: path, originalFile: original } });
+  const go = async () => {
+    writeFileSync(a, "one");
+    rmSync(made, { force: true });
+    // Two edits of one file: Undo goes back to before the first.
+    fakeClaude(`printf two > "${a}"\ncat <<'J'\n${result(a, "one")}\nJ\nprintf three > "${a}"; printf hi > "${made}"\ncat <<'J'\n${result(a, "two")}\n${result(made, null, "create")}\nJ\n${claudeSay("Done.")}`);
+    only("claude"); pathBin();
+    const id = await simpleTurn("change it", projA);
+    return { id, undo: readChat(base, id)!.messages[1]!.undo! };
+  };
+  let t = await go();
+  expect(t.undo.files).toEqual(["a.txt", "made.txt"]);
+  expect(undoReply(base, t.id, t.undo.id, [projD])).toContain("outside");
+  expect(undoReply(base, t.id, t.undo.id, [join(root, "A")])).toBeNull();
+  expect(readFileSync(a, "utf8")).toBe("one");
+  expect(existsSync(made)).toBe(false);
+  expect(undoReply(base, t.id, t.undo.id, [join(root, "A")])).toBe("Already undone");
+  t = await go();
+  writeFileSync(made, "mine now");
+  expect(undoReply(base, t.id, t.undo.id, [join(root, "A")])).toContain("made.txt changed since");
+  expect(readFileSync(a, "utf8")).toBe("three");
 });

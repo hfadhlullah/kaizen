@@ -4,7 +4,7 @@ import { test, expect } from "bun:test";
 import { mkdtempSync, mkdirSync, writeFileSync, realpathSync, utimesSync, rmSync, readFileSync, symlinkSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { codexUsage, claudeUsage, phonePeers } from "./usage.ts";
+import { codexUsage, claudeUsage, kaizenBoards, phonePeers } from "./usage.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "kaizen-usage-")));
 const rl = (p: number, s: number) => JSON.stringify({ type: "event_msg", payload: { type: "token_count", rate_limits: { primary: { used_percent: p, window_minutes: 300, resets_at: 1800000000 }, secondary: { used_percent: s, window_minutes: 10080, resets_at: 1800500000 } } } });
@@ -48,6 +48,20 @@ test("phonePeers: your own phones, named from the DNS name when iOS says localho
     b: { OS: "android", HostName: "Galaxy Z Flip7", UserID: 2, Online: true },
   } });
   expect(phonePeers(s).phones).toEqual([{ name: "iPhone 11", os: "iOS", online: true }]);
+});
+
+test("kaizenBoards: only computers that answer with a kaizen board, in their order", async () => {
+  const c = (name: string, online = true, dns = name + ".ts.net") => ({ name, dns, os: "linux", online });
+  const asked: string[] = [];
+  const get = async (url: string) => {
+    asked.push(url);
+    if (url.includes("down")) throw new Error("refused");
+    if (url.includes("no-entry")) return new Response("forbidden", { status: 403 });
+    return new Response(url.includes("nas") ? "<title>NAS</title>" : "<!doctype html><title>kaizen</title>");
+  };
+  const list = [c("nas"), c("b"), c("off", false), c("down"), c("no-entry"), c("nameless", true, ""), c("a")];
+  expect((await kaizenBoards(list, get)).map((x) => x.name)).toEqual(["b", "a"]);
+  expect(asked).not.toContain("https://off.ts.net/");
 });
 
 test("phonePeers: online, offline, no phone, not running", () => {
@@ -335,5 +349,6 @@ test.skipIf(process.platform === "win32")("/shell: foreign origin, unknown proje
     const p = await fetch(at + "/phone");
     expect(p.status).toBe(200);
     expect(await p.json()).toEqual({ tailscale: false });
+    expect(await (await fetch(at + "/boards")).json()).toEqual([]);
   } finally { proc.kill(); }
 }, 30_000);

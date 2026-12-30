@@ -9,7 +9,7 @@ import { lookup as dnsLookup } from "node:dns/promises";
 import {
   home, type Item, type Card, knownProjects, remember, reorderProjects, canonPath, locate, label, tilde, searchRoots, findProjects,
   readInbox, writeInbox, replaceTask, moveTask, abandonRun, runToTask, launchRun, parseItem, agentChoices, onPath, projectOf, KNOWN_AGENTS, plainModel, short, setArchived, writeNotes,
-  appendNote, saveAttachment, pidOnPort, readText, cmdExe, sysExe, powershellExe, runGit, readCommit, commitPush, commitStaged, stageFiles, suggestMessage, notice, LOGO,
+  appendNote, saveAttachment, pidOnPort, readText, cmdExe, sysExe, powershellExe, runGit, readCommit, commitPush, commitStaged, stageFiles, fileDiff, suggestMessage, notice, LOGO,
   reviewFindings, pickFindings, backlogItem, startedBacklog, closeBacklog, markBacklogDone, fixPrompt, approvalPrompt, canApproveAwaiting, gateOf, recordAcceptance, healRuns, finishRun, nativePath, closeSessions, sweepSessions, issueUrl,
   pruneRuns, pruneSessions, readSessions, ownerOf, runIndex, resumePrompt, runAgent, firstSession, webHosts,
 } from "./state.ts";
@@ -32,7 +32,7 @@ import { processTable, storage, systemMemory, treeRss, type Root } from "./resou
 import { attachPty, frames, writePty, submitPty, resizePty, exitPty, killPty, panePid, ptyState, ptyKeys, adoptLoginEnv, startPty, ptySupported, detachPty, ptyTail, ptyTmux, tmuxAlive, cutOff, REOPENED, RESUMED } from "./pty.ts";
 import { conflictPort, holders, inProjects, isKaizenProcess, listeners, stopPort } from "./ports.ts";
 import { snapshot, snapWorker } from "./state-snap.ts";
-import { claudeUsage, claudeUsageAt, codexUsage, codexUsageAt, phonePeers, type Usage } from "./usage.ts";
+import { claudeUsage, claudeUsageAt, codexUsage, codexUsageAt, kaizenBoards, phonePeers, type Computer, type Usage } from "./usage.ts";
 import { readSources, addSource, removeSource, moveSource, setCategory, setWriteback, setPaused, readIcebox, applySort, setLinkMedia, redditPost, iceDir, promote, dismiss, restore, capture, editItem, setKind, setTags, setBoard, saveBoard, removeBoard, snooze, unsnooze, readBoards, kindOf, isSnoozed, markDone, markReplied, gatherSource, freshImages, gatherAll, gatherDirs, due, socialUrl, socialOf } from "./sources.ts";
 import { projectLogo, LOGO_TYPES } from "./logo.ts";
 import * as chatgpt from "./chatgpt.ts";
@@ -42,7 +42,7 @@ import { readActivity } from "./activity.ts";
 import * as google from "./google.ts";
 import { writeBacks } from "./writeback.ts";
 import { postLink, sendReply } from "./browser.ts";
-import { openProxy, closeAllProxies } from "./annotate-proxy.ts";
+import { openProxy, closeAllProxies, openToTailnet } from "./annotate-proxy.ts";
 import { parseNotes, line as annLine, markdown as annMarkdown, saveCrops, LEVELS, type Level } from "./annotate.ts";
 import { tailnetName } from "./setup.ts";
 import { connectPhone, loginUrl, readPhone } from "./phone-setup.ts";
@@ -51,11 +51,12 @@ import * as video from "./video.ts";
 import * as auto from "./automations.ts";
 import * as localsend from "./localsend.ts";
 import * as hermes from "./hermes.ts";
-import { listChats, readChat, sendChat, stopChat, deleteChat, okId as okChatId, busy as chatBusy, type Event as ChatEvent, type Upload as ChatUpload } from "./chat.ts";
+import { claudeSessions } from "./claude-sessions.ts";
+import { undoReply, listChats, readChat, sendChat, stopChat, deleteChat, okId as okChatId, busy as chatBusy, type Event as ChatEvent, type Upload as ChatUpload } from "./chat.ts";
 import * as lsp from "./lsp.ts";
 import * as ops from "./project-ops.ts";
 import * as pf from "./project-files.ts";
-import { workspaces, workspacesNow, forgetWorkspaces, workspacesAge, addWorktree, linkedWs, unlinkTerm, codeDir, runAsync, run, branchState, openPr, mergePr, removeWorktree } from "./worktree.ts";
+import { workspaces, workspacesNow, forgetWorkspaces, workspacesAge, addWorktree, linkedWs, unlinkTerm, codeDir, runAsync, run, branchState, openPr, readyPr, mergePr, removeWorktree } from "./worktree.ts";
 import * as tasks from "./tasks.ts";
 import * as taskService from "./task-service.ts";
 import { artifactResponse as taskArtifactResponse } from "./task-results.ts";
@@ -140,9 +141,11 @@ delete process.env.KAIZEN_DESKTOP_BUNDLED;
 // the installed version is still the one this board runs.
 const AT_START = new Map([PAGE, BOARD_JS, NOTES_PAGE, NOTES_JS, TERM_JS, TERM_CSS, EDITOR_JS, VIDEO_PAGE, VIDEO_JS, ANNOTATE_JS, UI_CSS, POPUP_PAGE, POPUP_JS, BOOT_JS, ...Object.values(STYLES)].map((f) => [f, existsSync(f) ? readText(f) : null]));
 // `bun run dev` (cli/dev.ts) sets KAIZEN_DEV: every page file is read from disk on each request, and pages get a small
-// script that reloads them when the dev script has rebuilt the bundles (GET /__dev/stream, POST /__dev/reload).
+// script that reloads them when the dev script has rebuilt the bundles (GET /__dev/stream, POST /__dev/reload). The stream
+// says which build is current, so a page whose connection had dropped reloads as soon as it is back.
+let devBuild = `${Date.now()}`;
 const DEV = process.env.KAIZEN_DEV === "1";
-const DEV_TAG = `<script>new EventSource("/__dev/stream").onmessage=(e)=>{if(e.data==="reload")location.reload()}</script>`;
+const DEV_TAG = `<script>{let n;new EventSource("/__dev/stream").onmessage=(e)=>{if(n!==undefined&&e.data!==n)location.reload();n=e.data}}</script>`;
 const served = (f: string) => {
   const body = DEV ? (existsSync(f) ? readText(f) : null) : installed() === VERSION && existsSync(f) ? readText(f) : AT_START.get(f) ?? null;
   return DEV && body !== null && f.endsWith(".html") ? body.replace("</head>", DEV_TAG + "</head>") : body;
@@ -524,6 +527,17 @@ export async function web(repoDir: string, opts: Opts = {}) {
   };
   let usageCache: Usage[] = [];
   let usageAt = 0;
+  let boardsFound: Promise<Computer[]> = Promise.resolve([]);
+  let boardsAt = 0;
+  // Async: a hung tailscale must not stall every terminal socket on this event loop. Null when it is not installed.
+  const tailnetStatus = async () => {
+    try {
+      const p = Bun.spawn(["tailscale", "status", "--json"], { stdout: "pipe", stderr: "ignore", timeout: 5000, windowsHide: true });
+      const out = await new Response(p.stdout).text();
+      await p.exited;
+      return out;
+    } catch { return null; }
+  };
   const acctUsage = new Map<string, { at: number; usage: Usage | null }>();
   const acctLogin = new Map<string, { at: number; login: Login }>();
   let pending: ReturnType<typeof setTimeout> | null = null;
@@ -1593,6 +1607,16 @@ export async function web(repoDir: string, opts: Opts = {}) {
         for (const k of shells.keys()) if (!ptyState(k)?.alive) shells.delete(k);
         return json([...shells.values()].filter((s) => !dir || s.dir === dir).map(shown));
       }
+      // Claude Code open outside kaizen, for the Simple view (claude-sessions.ts). Titles and folders of the person's own work:
+      // only this board's pages may read them.
+      if (req.method === "GET" && path === "/claude-sessions") {
+        if (!sameOrigin(req)) return bad("cross-origin request refused", 403);
+        const table = await processTable(), up = new Map((table ?? []).map((p) => [p.pid, p.ppid]));
+        const mine = new Set<number>([process.pid]);
+        for (const k of ptyKeys()) { const st = ptyState(k), tmux = st?.alive ? ptyTmux(k) : null; if (st?.alive) mine.add((tmux ? panePid(tmux) : null) ?? st.pid); }
+        const own = (pid: number) => { for (let at: number | undefined = pid, n = 0; at && at > 1 && n < 40; at = up.get(at), n++) if (mine.has(at)) return true; return false; };
+        return json(claudeSessions(own));
+      }
       // The footer's resource monitor. Storage answers at once from the last scan; see storage().
       if (req.method === "GET" && path === "/resources") {
         const table = await processTable(), sessions = states(true).flatMap((st) => readSessions(st).map((s) => ({ ...s, st })));
@@ -1716,6 +1740,8 @@ export async function web(repoDir: string, opts: Opts = {}) {
           const r = await fetch(`${u.protocol}//${target}:${port}/`, { headers: { host: `${name}:${port}` }, redirect: "manual", signal: AbortSignal.timeout(3000) });
           if (r.status === 403 && /allowedHosts|not allowed/i.test(await r.text())) hint = "The dev server refuses this address. Add  allowedHosts: [\".ts.net\"]  under server in vite.config, or stop it and tap Preview: kaizen starts it allowed.";
         } catch {}
+        // The annotator's own port, opened for a phone: its proxy takes that name too, and the mapping goes when it closes.
+        openToTailnet(port, `${name}:${port}`, () => void run(["tailscale", "serve", `--https=${port}`, "off"]));
         return json({ ok: true, url: `https://${name}:${port}${u.pathname}${u.search}${u.hash}`, hint });
       }
       // Whether a page may be framed: X-Frame-Options or a CSP frame-ancestors that is not
@@ -1829,15 +1855,20 @@ export async function web(repoDir: string, opts: Opts = {}) {
         return bad("op: connect or disconnect");
       }
       if (req.method === "GET" && path === "/phone") {
-        // Async: a hung tailscale must not stall every terminal socket on this event loop.
-        let out = "";
-        try {
-          const p = Bun.spawn(["tailscale", "status", "--json"], { stdout: "pipe", stderr: "ignore", timeout: 5000, windowsHide: true });
-          out = await new Response(p.stdout).text();
-          await p.exited;
-        } catch { return json({ tailscale: false }); }
+        const out = await tailnetStatus();
+        if (out === null) return json({ tailscale: false });
         const r = phonePeers(out);
         return json({ tailscale: r.running, phones: r.phones.length, online: r.phones.some((x) => x.online), devices: r.phones.filter((x) => x.online), self: r.self, computers: r.computers });
+      }
+
+      // The other computers on the tailnet that serve a kaizen board: the footer's switch and a phone's Home. Asked at most
+      // once a minute, and once for everyone asking at the same time.
+      if (req.method === "GET" && path === "/boards") {
+        if (Date.now() - boardsAt > 60_000) {
+          boardsAt = Date.now();
+          boardsFound = tailnetStatus().then((out) => kaizenBoards(phonePeers(out ?? "").computers));
+        }
+        return json(await boardsFound);
       }
 
       // Every note of one project, text included: search, tags and backlinks are the page's.
@@ -2134,6 +2165,14 @@ export async function web(repoDir: string, opts: Opts = {}) {
           // The run's own branch and pull request, for the Git tab; null when it has no worktree.
           branch: dir === join(home, ".kaizen") ? null : branchState(dirname(dir), id, changed),
         });
+      }
+
+      // One changed file of a run, line by line (the Simple view's Changes).
+      if (req.method === "GET" && path === "/run-diff") {
+        const dir = qdir() ?? state, id = url.searchParams.get("id") ?? "";
+        if (!dir || !states(true).includes(dir) || dir === join(home, ".kaizen") || !/^(?!\.+$)[\w.-]+$/.test(id)) return bad("no such run", 404);
+        const r = fileDiff(dir, id, url.searchParams.get("path") ?? "");
+        return typeof r === "string" ? bad(r, 409) : json(r);
       }
 
       if (req.method === "GET" && path === "/sources") {
@@ -2761,11 +2800,12 @@ export async function web(repoDir: string, opts: Opts = {}) {
 
       if (DEV && path === "/__dev/stream" && req.method === "GET") {
         let c: ReadableStreamDefaultController;
-        return new Response(new ReadableStream({ start(x) { c = x; devClients.add(x); x.enqueue("data: hello\n\n"); }, cancel() { devClients.delete(c); } }),
+        return new Response(new ReadableStream({ start(x) { c = x; devClients.add(x); x.enqueue(`data: ${devBuild}\n\n`); }, cancel() { devClients.delete(c); } }),
           { headers: { "content-type": "text/event-stream", "cache-control": "no-store", "connection": "keep-alive" } });
       }
       if (DEV && path === "/__dev/reload" && req.method === "POST" && local(req)) {
-        for (const c of devClients) { try { c.enqueue("data: reload\n\n"); } catch { devClients.delete(c); } }
+        devBuild = `${Date.now()}`;
+        for (const c of devClients) { try { c.enqueue(`data: ${devBuild}\n\n`); } catch { devClients.delete(c); } }
         return json({ ok: true, clients: devClients.size });
       }
 
@@ -2785,7 +2825,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
 
       // Home's chat: chats live in ~/.kaizen/chats, each in a project of the board or in none.
       // A send answers with the turn as NDJSON.
-      if (path === "/chats" || path === "/chat" || path === "/chat/stop" || path === "/chat/delete") {
+      if (path === "/chats" || path === "/chat" || path === "/chat/stop" || path === "/chat/delete" || path === "/chat/undo") {
         const base = join(home, ".kaizen");
         if (req.method === "GET" && path === "/chats") return json({ chats: listChats(base) });
         if (req.method === "GET" && path === "/chat") {
@@ -2803,14 +2843,19 @@ export async function web(repoDir: string, opts: Opts = {}) {
           try { form = await req.formData(); } catch { return bad("form data expected"); }   // the per-file and total caps below also cover a chunked body
           const files = form.getAll("files");
           if (files.length > 20 || files.some((f) => !(f instanceof File) || f.size > 100 * 1024 * 1024) || files.reduce((n, f) => n + (f instanceof File ? f.size : 0), 0) > 300 * 1024 * 1024) return bad("up to 20 files, 100 MB each and 300 MB total", 413);
-          body = { id: form.get("id"), text: form.get("text") ?? "", project: form.get("project") };
+          body = { id: form.get("id"), text: form.get("text") ?? "", project: form.get("project"), simple: form.get("simple") === "1" };
           uploads = await Promise.all(files.map(async (f) => ({ name: (f as File).name, bytes: new Uint8Array(await (f as File).arrayBuffer()) })));
         } else try { body = await req.json(); } catch { return bad("json body expected"); }
         const id = body.id == null || body.id === "" ? null : body.id;
         if (id !== null && !okChatId(id)) return bad("bad chat id");
         if (path === "/chat/stop") return stopChat(base, id ?? "") ? json({ ok: true }) : bad("not working", 409);
         if (path === "/chat/delete") { const why = deleteChat(base, id ?? ""); return why ? bad(why, 409) : json({ ok: true }); }
-        const text = String(body.text ?? "").trim();
+        if (path === "/chat/undo") {
+          const why = undoReply(base, id ?? "", String(body.undo ?? ""), [...states(true).filter((d) => d !== base).map((d) => dirname(d)), join(base, "chats", "scratch")]);
+          changed();
+          return why ? bad(why, 409) : json({ ok: true });
+        }
+        const text = String(body.text ?? "").trim(), simple = body.simple === true;
         if (!text && !uploads.length) return bad("empty message");
         if (text.length > 20000) return bad("message too long");
         const board = {
@@ -2823,7 +2868,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
           defaultAgent: detectDefaultAgent(repoDir).cmd,
           // A draft task: saved on the Tasks list, no agent started (the task page starts it).
           task: (d: string, goal: string) => {
-            try { tasks.createTask(d, { goal, project: dirname(d) }, `chat:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`); changed(); return { ok: true as const }; }
+            try { const t = tasks.createTask(d, { goal, project: dirname(d) }, `chat:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`); changed(); return { ok: true as const, id: t.id }; }
             catch (e) { return { error: (e as Error).message }; }
           },
           taskAdd: (d: string, taskId: string, text: string) => {
@@ -2850,7 +2895,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
           if (e.t === "project") moved = true;
           if (e.t === "done" && moved && !continued && chatId) {
             continued = true;
-            const why = sendChat(base, chatId, "Continue the user's pending request now that this chat is in the new project. Use the conversation context; finish the task without asking the user to repeat it. If they only asked to switch projects, stop after acknowledging the switch.", null, board, emitChat, true);
+            const why = sendChat(base, chatId, "Continue the user's pending request now that this chat is in the new project. Use the conversation context; finish the task without asking the user to repeat it. If they only asked to switch projects, stop after acknowledging the switch.", null, board, emitChat, true, [], simple);
             if (!why) return;
             emitChat({ t: "error", error: why });
           }
@@ -2858,7 +2903,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
           // A turn often starts a run or edits the board's files.
           if (e.t === "done") changed();
         };
-        const why = sendChat(base, id, text, typeof body.project === "string" ? body.project : null, board, emitChat, false, uploads);
+        const why = sendChat(base, id, text, typeof body.project === "string" ? body.project : null, board, emitChat, false, uploads, simple);
         if (why) return bad(why, why === "no such chat" ? 404 : 409);
         return new Response(stream, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
       }
@@ -2981,6 +3026,17 @@ export async function web(repoDir: string, opts: Opts = {}) {
               const task = tasks.transferDraft(found.state, found.task.id, destination, dirname(destination));
               const result = taskService.taskAction(destination, { op: "start", id: task.id, revision: task.revision, operationId: String(body.operationId) + ":start" }, taskHooks);
               changed(); return json({ ok: true, task: taskService.taskView(result.state, result.task, taskHooks) });
+            }
+            // Another project for a task nobody started: its line in the inbox goes along, and nothing starts.
+            if (body.op === "move") {
+              const found = tasks.resolveTask(dir, String(body.id ?? ""));
+              if (!found || !states(true).includes(found.state)) return bad("unknown task", 404);
+              if (found.task.revision !== Number(body.revision)) return bad("This task changed. Refresh and try again.", 409);
+              const to = typeof body.projectDir === "string" ? canonState(body.projectDir) : "";
+              if (!to || !states(true).includes(to) || to === join(home, ".kaizen")) return bad("Choose a named project", 400);
+              if (to === found.state) return bad("It is already in that project.", 409);
+              const task = taskService.moveDraft(found.state, found.task, to);
+              changed(); return json({ ok: true, task: taskService.taskView(to, task, taskHooks) });
             }
             if (!["create", "adopt"].includes(body.op)) {
               const found = tasks.resolveTask(dir, String(body.id ?? ""));
@@ -3354,6 +3410,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
           try {
             r = body.op === "create" ? await openPr(project, id, String(body.title ?? ""), String(body.body ?? ""), body.draft === true)
             : body.op === "merge" ? await mergePr(project, id)
+            : body.op === "ready" ? await readyPr(project, id)
             : body.op === "remove" ? await removeWorktree(project, id)
             : { ok: false as const, why: "unknown op" };
           } finally { prBusy.delete(lock); }

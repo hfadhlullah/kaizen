@@ -6,7 +6,7 @@ import { age, need } from "@lib/core";
 import { agentStatus, dueWord, gitDue, stateOf, taskForCard, type Agent, type RailData, type Status } from "@lib/rail";
 
 export type Computer = { name: string; dns: string; os: string; online: boolean };
-export type Net = { self: Computer | null; computers: Computer[]; tailscale: boolean };
+export type Net = { self: Computer | null; tailscale: boolean };
 export type Usage = { agent: string; error?: string; five?: Win; week?: Win };
 type Win = { pct: number; resetsAt?: number };
 
@@ -74,7 +74,7 @@ export function homeStats(d: RailData) {
 // The twelve runs that moved last.
 export const recentRuns = (cards: any[]) =>
   [...phoneRuns(cards)].sort((a, b) => (b.moved ?? 0) - (a.moved ?? 0)).slice(0, 12);
-// Two devices show, this computer first; the rest wait behind Show more.
+// Two computers show, this one first; the rest wait behind Show more.
 export const shownDevices = (computers: Computer[], all: boolean) => ({
   list: computers.slice(0, all ? undefined : 1),
   hidden: computers.length - 1,

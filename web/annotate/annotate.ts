@@ -124,7 +124,7 @@ import { AREA_MAX, CROP_BUDGET, CROP_CHARS, areaBigEnough, areaLabel, buildNote,
     .l{position:fixed;pointer-events:none;background:var(--c);color:#fff;padding:1px 6px;border-radius:3px;white-space:nowrap;max-width:60vw;overflow:hidden;text-overflow:ellipsis}
     .m{position:fixed;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--c);color:#fff;font-weight:600;border:2px solid #fff;display:grid;place-items:center;pointer-events:auto;cursor:pointer;box-shadow:0 1px 4px #0006}
     .m.g{background:#34c759}
-    .c{position:fixed;width:320px;background:#1c1c1e;color:#f2f2f7;border:1px solid #2c2c2e;border-radius:14px;padding:12px;pointer-events:auto;box-shadow:0 12px 36px #000a}
+    .c{position:fixed;z-index:1;width:320px;background:#1c1c1e;color:#f2f2f7;border:1px solid #2c2c2e;border-radius:14px;padding:12px;pointer-events:auto;box-shadow:0 12px 36px #000a}
     .c code{display:block;font:12px/1.4 system-ui,sans-serif;color:#98989f;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .c textarea{display:block;width:100%;height:68px;resize:none;background:#262628;color:inherit;border:1px solid #3a3a3c;border-radius:9px;padding:8px 10px;outline:0}
     .c textarea:focus{border-color:#5a5a5e}
@@ -316,7 +316,28 @@ import { AREA_MAX, CROP_BUDGET, CROP_CHARS, areaBigEnough, areaLabel, buildNote,
     return out;
   }
 
+  function endArea() {
+    const r = rectOf(drag); drag = null;
+    if (areaBigEnough(r)) { const els = areaItems(r); openComposer({ kind: "area", els: els.length ? els : [document.body], rect: r, label: areaLabel(r, els.length) }); } else paint();
+  }
+  function pickText() {
+    const sel = getSelection();
+    if (!sel || sel.isCollapsed || !sel.toString().trim()) return;
+    const rg = sel.getRangeAt(0), n = rg.commonAncestorContainer, anchor = n.nodeType === 1 ? n : n.parentElement;
+    if (!anchor || anchor === host) return;
+    const text = sel.toString().trim().replace(/\s+/g, " ");
+    openComposer({ kind: "text", els: [anchor], rect: rg.getBoundingClientRect(), label: `"${text.slice(0, 60)}"`, selected: text.slice(0, 600) });
+  }
+
   const stop = (e) => { e.stopPropagation(); e.stopImmediatePropagation(); };
+  // A finger draws an area the way a mouse does (it would scroll the page), and text it selected is taken once its handles rest.
+  const touch = (e) => { const p = e.changedTouches[0]; return [p.clientX, p.clientY]; };
+  addEventListener("touchstart", (e) => { if (!cfg.on || cfg.mode !== "area" || draft || inHost(e) || e.touches.length > 1) return; e.preventDefault(); const [x, y] = touch(e); drag = { x0: x, y0: y, x1: x, y1: y }; stop(e); }, { capture: true, passive: false });
+  addEventListener("touchmove", (e) => { if (!drag) return; e.preventDefault(); [drag.x1, drag.y1] = touch(e); paint(); }, { capture: true, passive: false });
+  addEventListener("touchend", (e) => { if (!drag) return; e.preventDefault(); endArea(); }, { capture: true, passive: false });
+  addEventListener("touchcancel", () => { if (drag) { drag = null; paint(); } }, true);
+  let resting = 0;
+  document.addEventListener("selectionchange", () => { clearTimeout(resting); if (cfg.on && cfg.mode === "text" && !draft && matchMedia("(pointer: coarse)").matches) resting = setTimeout(pickText, 900); });
   addEventListener("mousemove", (e) => {
     if (!cfg.on || draft || inHost(e)) return;
     if (drag) { drag.x1 = e.clientX; drag.y1 = e.clientY; paint(); return; }
@@ -328,20 +349,8 @@ import { AREA_MAX, CROP_BUDGET, CROP_CHARS, areaBigEnough, areaLabel, buildNote,
       if (draft) { if (ev === "click") e.preventDefault(); stop(e); return; }
       if (cfg.block && cfg.mode !== "text") stop(e);
       if (ev === "mousedown" && cfg.mode === "area" && e.button === 0) { e.preventDefault(); drag = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY }; stop(e); }
-      if (ev === "mouseup" && drag) {
-        const r = rectOf(drag); drag = null;
-        if (areaBigEnough(r)) { const els = areaItems(r); openComposer({ kind: "area", els: els.length ? els : [document.body], rect: r, label: areaLabel(r, els.length) }); } else paint();
-      }
-      if (ev === "mouseup" && cfg.mode === "text") {
-        setTimeout(() => {
-          const sel = getSelection();
-          if (!sel || sel.isCollapsed || !sel.toString().trim()) return;
-          const rg = sel.getRangeAt(0), n = rg.commonAncestorContainer, anchor = n.nodeType === 1 ? n : n.parentElement;
-          if (!anchor || anchor === host) return;
-          const text = sel.toString().trim().replace(/\s+/g, " ");
-          openComposer({ kind: "text", els: [anchor], rect: rg.getBoundingClientRect(), label: `"${text.slice(0, 60)}"`, selected: text.slice(0, 600) });
-        }, 0);
-      }
+      if (ev === "mouseup" && drag) endArea();
+      if (ev === "mouseup" && cfg.mode === "text") setTimeout(pickText, 0);
       if (ev === "click") {
         if (cfg.block) e.preventDefault(); // text mode too: selecting must not follow a link
         const t = target(e.clientX, e.clientY);

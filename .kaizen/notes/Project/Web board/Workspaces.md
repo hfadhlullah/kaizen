@@ -2,7 +2,7 @@
 description: Projects list as workspaces, workspace cards, the workspace centre, terminals following their run
 tags: [project, web-board]
 sources: [web/lib/run/workspace.ts, web/lib/run/ws-derive.ts, web/lib/run/ws-store.ts, web/lib/run/ws-draw.ts, web/lib/run/ws-actions.ts, web/lib/run/kept.ts, web/lib/run/use-run-lifecycle.ts, web/lib/run/ws-tabs.ts, web/lib/rail, web/components/rail/rail-list.tsx, web/components/rail/rail-search.tsx, web/components/rail/agent-chips.tsx, web/components/rail/source-marks.tsx, cli/worktree.ts, cli/pty.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Workspaces
 

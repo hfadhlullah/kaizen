@@ -2,7 +2,7 @@
 description: Settings → Agents, Models and AI Accounts: per-user agent preferences, the model lists read from each tool, and extra logins per tool
 tags: [project, web-board]
 sources: [cli/agent-prefs.ts, cli/keep-awake.ts, cli/accounts.ts, cli/models.ts, cli/models.test.ts, cli/state.ts, web/components/settings/agent-rows.tsx, web/components/settings/account-rows.tsx, web/lib/settings/use-model-choices.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Settings agents and accounts
 

@@ -10,7 +10,7 @@ import {
   readRuns, readInbox, writeInbox, replaceTask, moveTask, abandonRun, runToTask, allBacklog, backlog,
   requestTitle, statusOf, columnOf, parseItem, startedRuns, boardCards, parentOf, addCard, readArchive, setArchived,
   requestOf, agentFlags, plainModel, readNotes, writeNotes, manualCommand, parseNotes, formatNote, appendNote, saveAttachment,
-  gitStatus, reviewFindings, pickFindings, fixPrompt, approvalPrompt, sessionLaunch, closeSessions, sweepSessions, readSessions, ownerOf, gitStatus, runGit, cardsGit, commitPush, commitStaged, stageFiles, suggestMessage, readCommit, findTerminal, nativePath, pruneRuns, pruneSessions, unrechecked, notice, notifier, notifyArgs, winToastArgs, LOGO, type Card,
+  gitStatus, reviewFindings, pickFindings, fixPrompt, approvalPrompt, sessionLaunch, closeSessions, sweepSessions, readSessions, ownerOf, gitStatus, runGit, cardsGit, commitPush, commitStaged, stageFiles, fileDiff, suggestMessage, readCommit, findTerminal, nativePath, pruneRuns, pruneSessions, unrechecked, notice, notifier, notifyArgs, winToastArgs, LOGO, type Card,
 } from "./state.ts";
 
 let state: string;
@@ -598,6 +598,9 @@ test("commitPush: commits the run's files only, pushes, and records it; the mess
   writeFileSync(join(proj, "b*.txt"), "b");
   writeFileSync(join(proj, "bb.txt"), "b");
   expect(files()).toEqual(["?? b*.txt"]);
+  // Its changed lines, one file at a time; a file of nobody's or another run's is refused.
+  expect(fileDiff(st, "r1", "b*.txt")).toEqual({ lines: ["+b"], more: 0 });
+  expect(fileDiff(st, "r1", "bb.txt")).toBe("Not this run's: bb.txt");
   const f = await commitPush(st, "r1", "chore: second", files()) as { ok: false; why: string };
   expect(f.ok).toBe(false);
   expect(f.why).toContain("not pushed");
@@ -1688,4 +1691,27 @@ test("pruneSessions drops only old records nothing can use, with their files", (
   expect(readdirSync(sessions).filter((f) => f.endsWith(".json")).sort()).toEqual(["done.json", "flight.json", ...(process.platform === "win32" ? [] : ["live.json"]), "unreadable.json", "young.json"]);
   expect(readdirSync(sessions)).not.toContain("abandoned.run");
   rmSync(dirname(st), { recursive: true, force: true });
+});
+
+test("a run whose file was removed with git rm can still be staged, committed and pushed", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kaizen-rm-")), bare = join(root, "o.git"), proj = join(root, "p"), st = join(proj, ".kaizen");
+  const sh = (...a: string[]) => Bun.spawnSync(["git", "-C", proj, ...a]).stdout.toString();
+  Bun.spawnSync(["git", "init", "-q", "--bare", bare]);
+  Bun.spawnSync(["git", "init", "-q", proj]);
+  for (const kv of [["user.name", "t"], ["user.email", "t@t"], ["commit.gpgsign", "false"], ["core.hooksPath", "/dev/null"]]) sh("config", ...kv as [string, string]);
+  sh("remote", "add", "origin", bare);
+  writeFileSync(join(proj, ".gitignore"), ".kaizen/\n");
+  for (const f of ["gone.txt", "a.txt"]) writeFileSync(join(proj, f), "one\n");
+  sh("add", ".");
+  Bun.spawnSync(["git", "-C", proj, "commit", "-qm", "init"], { env: { ...process.env, GIT_COMMITTER_DATE: "2000-01-01T00:00:00Z", GIT_AUTHOR_DATE: "2000-01-01T00:00:00Z" } });
+  mkdirSync(join(st, "runs", "r1"), { recursive: true });
+  writeFileSync(join(st, "runs", "r1", "state.json"), JSON.stringify({ id: "r1", stage: "done", awaiting: null }));
+  writeFileSync(join(st, "runs", "r1", "03-impl.md"), "- `a.txt`\n- `gone.txt`\n");
+  sh("rm", "-q", "gone.txt");
+  expect(stageFiles(st, "r1", "stage", ["gone.txt"])).toBeNull();
+  writeFileSync(join(proj, "a.txt"), "two\n");
+  expect(stageFiles(st, "r1", "stage", ["a.txt", "gone.txt"])).toBeNull();
+  expect(await commitPush(st, "r1", "fix: drop a file", (runGit(st, "r1") as any).files)).toMatchObject({ ok: true });
+  expect(sh("show", "--name-status", "--format=", "HEAD").trim().split("\n").sort()).toEqual(["D\tgone.txt", "M\ta.txt"]);
+  rmSync(root, { recursive: true, force: true });
 });

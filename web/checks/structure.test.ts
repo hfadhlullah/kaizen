@@ -99,17 +99,29 @@ const uses = (src: string) => (src.match(HAND_BUILT)?.length ?? 0) + (src.match(
 // and one outside the list that grows the signature fails until it is added on purpose. The files in EXEMPT are the ones
 // among them that build DOM by hand.
 const BY_DESIGN: Record<string, [string, RegExp]> = {
-  "term/term.ts": ["xterm engine: its toolbar, find box, reconnect strip and the phone key bar are hand-built (see EXEMPT); kept whole because its soft-keyboard behaviour (pointerdown + preventDefault) cannot be tested without a phone", /new Terminal\(|xterm/i],
+  "term/term.ts": [
+    "xterm engine: its toolbar, find box, reconnect strip and the phone key bar are hand-built (see EXEMPT); kept whole because its soft-keyboard behaviour (pointerdown + preventDefault) cannot be tested without a phone",
+    /new Terminal\(|xterm/i,
+  ],
   "annotate/annotate.ts": ["script injected into the previewed page, where no React exists", /addEventListener/],
-  "editor/editor.ts": ["CodeMirror engine of the Editor pane (its own bundle, dist/editor.js, no React): the view, the languages and the merge view", /EditorView/],
+  "editor/editor.ts": [
+    "CodeMirror engine of the Editor pane (its own bundle, dist/editor.js, no React): the view, the languages and the merge view",
+    /EditorView/,
+  ],
   "lib/notebook/engine.ts": ["CodeMirror editor engine", /EditorView/],
   "lib/notebook/engine-widgets.ts": ["CodeMirror widget DOM", /WidgetType/],
   "lib/notebook/engine-complete.ts": ["CodeMirror autocomplete source", /autocomplete|CompletionContext/i],
   "lib/notebook/engine-preview.ts": ["CodeMirror live-preview decorations", /Decoration|EditorView/],
-  "lib/notebook/deal.ts": ["the card-deal effect animates a node the editor engine owns", /getAnimations|animate\(|querySelector/],
+  "lib/notebook/deal.ts": [
+    "the card-deal effect animates a node the editor engine owns",
+    /getAnimations|animate\(|querySelector/,
+  ],
   "lib/notes/rich.ts": ["contenteditable note editor", /contenteditable|contentEditable/i],
   "lib/dictation/engine.ts": ["microphone, Whisper worker and recording session", /getUserMedia|Worker/],
-  "lib/dictation/wake.ts": ["\"Hey Kaizen\": keeps the microphone open and finds the mic button on screen to hand it to", /kz-talk/],
+  "lib/dictation/wake.ts": [
+    '"Hey Kaizen": keeps the microphone open and finds the mic button on screen to hand it to',
+    /kz-talk/,
+  ],
   "lib/task/zoom.ts": ["pinch and wheel zoom gesture", /wheel|touch|pointer/],
   "lib/phone/sheet-swipe.ts": ["phone sheet swipe gesture", /touch|pointer/],
   "lib/phone/space-drag.ts": ["hold-Space-and-slide cursor gesture on the phone key bars", /pointer/],
@@ -125,24 +137,47 @@ const isTestFile = (rel: string) => /\.test\.tsx?$/.test(rel);
 const modulesOf = (files: Record<string, string>) =>
   Object.keys(files)
     .map((f) => norm(relative(web, f)))
-    .filter((rel) => /^(?:lib|pages)\//.test(rel) && rel.endsWith(".ts") && !rel.endsWith("/index.ts") && !isTestFile(rel) && !(rel in BY_DESIGN));
+    .filter(
+      (rel) =>
+        /^(?:lib|pages)\//.test(rel) &&
+        rel.endsWith(".ts") &&
+        !rel.endsWith("/index.ts") &&
+        !isTestFile(rel) &&
+        !(rel in BY_DESIGN),
+    );
 const EXEMPT: Record<string, [number, string]> = {
   "term/term.ts": [
     33,
     "xterm's own bundle (term.js, no React): find box, icon buttons (search, paste, mic), reconnect strip, and the phone key bar with its Attach key, whose pointerdown + preventDefault keeps the soft keyboard open",
   ],
-  "editor/editor.ts": [1, "the minimap needs a div the editor draws into its own view; there is no React inside CodeMirror"],
-  "editor/find-panel.ts": [1, "the find bar is drawn into CodeMirror's own panel slot; there is no React inside CodeMirror"],
-  "editor/lsp.ts": [2, "cleans the Markdown a language server sends for hover text (the DOM parser in, the HTML out) before the editor shows it"],
-  "lib/notes/rich.ts": [2, "the note editor's contenteditable engine: sets its markdown as HTML and owns its editable div"],
-  "annotate/annotate.ts": [12, "the annotator's page script, injected into the previewed page, where no React or board CSS exists"],
+  "editor/editor.ts": [
+    1,
+    "the minimap needs a div the editor draws into its own view; there is no React inside CodeMirror",
+  ],
+  "editor/find-panel.ts": [
+    1,
+    "the find bar is drawn into CodeMirror's own panel slot; there is no React inside CodeMirror",
+  ],
+  "editor/lsp.ts": [
+    2,
+    "cleans the Markdown a language server sends for hover text (the DOM parser in, the HTML out) before the editor shows it",
+  ],
+  "lib/notes/rich.ts": [
+    2,
+    "the note editor's contenteditable engine: sets its markdown as HTML and owns its editable div",
+  ],
+  "annotate/annotate.ts": [
+    12,
+    "the annotator's page script, injected into the previewed page, where no React or board CSS exists",
+  ],
   "lib/notebook/engine-widgets.ts": [15, "CodeMirror widget DOM: the editor engine asks for elements, not React"],
   "lib/notebook/deal.ts": [1, "the card-deal effect's shade element, added to an engine-owned node"],
 };
 const drawnBy = (files: Record<string, string>) =>
   Object.entries(files).flatMap(([f, src]) => {
     const rel = norm(relative(web, f));
-    if (rel in EXEMPT) return uses(src) > EXEMPT[rel]![0] ? [`${rel} has more hand-built DOM than its exception allows`] : [];
+    if (rel in EXEMPT)
+      return uses(src) > EXEMPT[rel]![0] ? [`${rel} has more hand-built DOM than its exception allows`] : [];
     return uses(src) ? [`${rel} builds a popup, an element or HTML by hand`] : [];
   });
 const SKIP = new Set(["video", "dist", "html", "sounds", "checks"]);
@@ -159,7 +194,9 @@ test("the files kept imperative by design are named, still there, and still show
   }
   // A worker, a microphone, an editor or a terminal engine outside the named files is a new imperative engine: name it on purpose.
   const OWNS = /\bnew Worker\(|getUserMedia\(|new EditorView\(|new Terminal\(/;
-  const loose = Object.entries(files).filter(([f, src]) => !(f in BY_DESIGN) && !isTestFile(f) && OWNS.test(src.replace(/\/\/.*$/gm, "")));
+  const loose = Object.entries(files).filter(
+    ([f, src]) => !(f in BY_DESIGN) && !isTestFile(f) && OWNS.test(src.replace(/\/\/.*$/gm, "")),
+  );
   expect(loose.map(([f]) => f)).toEqual([]);
   expect(OWNS.test("const w = new Worker(u)")).toBe(true);
 });
@@ -204,22 +241,43 @@ const LOOKUP = /\b(?:getElementById|querySelector(?:All)?)\s*(?:<[^>()]*>)?\(|\$
 const DOC_LOOKUP = /\bdocument\.(?:getElementById|querySelector(?:All)?)\s*(?:<[^>()]*>)?\(/g;
 const ENGINE_LOOKUPS: Record<string, [number, string]> = {
   "pages/board/main.ts": [1, "the page's one mount point, #root"],
-  "lib/board/nav.ts": [3, "j/k/arrows walk the cards by DOM order inside the Board's own root (a ref held in the store), the order the person sees"],
+  "lib/board/nav.ts": [
+    3,
+    "j/k/arrows walk the cards by DOM order inside the Board's own root (a ref held in the store), the order the person sees",
+  ],
   "lib/rail/rail-boot.ts": [1, "a MutationObserver reads the node it is handed to see whether a status icon was added"],
-  "lib/core/layers.ts": [1, "whether a menu or dialog is open: asks the portal root (#kz-portal, held as the layer's one node) for an open Radix layer"],
-  "lib/run/panel-store.ts": [1, "whether a note is being typed in: asks the panel body (a ref the panel hands over) for its .notes box before a redraw would wipe it"],
+  "lib/core/layers.ts": [
+    1,
+    "whether a menu or dialog is open: asks the portal root (#kz-portal, held as the layer's one node) for an open Radix layer",
+  ],
+  "lib/run/panel-store.ts": [
+    1,
+    "whether a note is being typed in: asks the panel body (a ref the panel hands over) for its .notes box before a redraw would wipe it",
+  ],
 };
 const DOC_LOOKUPS: Record<string, [number, string]> = {
   "pages/board/main.ts": [1, "the mount point, #root"],
   "notebook/notebook.ts": [1, "the mount point, #root"],
   "popup/popup.ts": [1, "the mount point, #root"],
   "annotate/annotate.ts": [3, "the annotator's page script, injected into the previewed page: no React there"],
-  "lib/shell/stored-look.ts": [1, "the viewport meta in <head>, set before React draws (boot.js and the standalone fit)"],
+  "lib/shell/stored-look.ts": [
+    1,
+    "the viewport meta in <head>, set before React draws (boot.js and the standalone fit)",
+  ],
   "lib/notebook/deal.ts": [2, "the card-deal effect animates the Notes page's .main, a node the engine owns"],
-  "components/context/context-panel.tsx": [2, "the dialog form of the pane makes the rest of the app inert: the side menu and the page's other children"],
+  "components/context/context-panel.tsx": [
+    2,
+    "the dialog form of the pane makes the rest of the app inert: the side menu and the page's other children",
+  ],
   "pages/tasks-page.tsx": [1, "scroll the row the keyboard moved to into view, by its data attribute"],
-  "lib/icebox/use-ice-keys.ts": [2, "an open popup keeps the keys; scroll the row under the cursor into view, by its data attribute"],
-  "lib/dictation/wake.ts": [1, "\"Hey Kaizen\" presses a mic button on screen that can send, by its data attribute: the terminal's is drawn by term.js, outside React"],
+  "lib/icebox/use-ice-keys.ts": [
+    2,
+    "an open popup keeps the keys; scroll the row under the cursor into view, by its data attribute",
+  ],
+  "lib/dictation/wake.ts": [
+    1,
+    '"Hey Kaizen" presses a mic button on screen that can send, by its data attribute: the terminal\'s is drawn by term.js, outside React',
+  ],
   "lib/icebox/icebox-view.ts": [1, "focus a row's title after it opens, by its data attribute"],
   "lib/icebox/icebox-actions.ts": [1, "focus the current row's title after an action, by its data attribute"],
 };
@@ -237,7 +295,10 @@ test("nothing looks an element up by id or selector except the named places; the
   expect(lookups(files, DOC_LOOKUP, DOC_LOOKUPS)).toEqual([]);
   expect(lookups(files, LOOKUP, ENGINE_LOOKUPS, modulesOf(files))).toEqual([]);
   // every entry is still in use, its count exact, a reason given
-  for (const [table, re] of [[DOC_LOOKUPS, DOC_LOOKUP], [ENGINE_LOOKUPS, LOOKUP]] as const)
+  for (const [table, re] of [
+    [DOC_LOOKUPS, DOC_LOOKUP],
+    [ENGINE_LOOKUPS, LOOKUP],
+  ] as const)
     for (const [f, [n, why]] of Object.entries(table)) {
       expect(why.length).toBeGreaterThan(20);
       const src = files[join(web, f)];
@@ -284,7 +345,10 @@ test("nothing looks an element up by id or selector except the named places; the
 // lib/search, lib/rail) and the page's own glue in pages/board/ (main, views, keys, live, host-bridge). There are no
 // named exceptions: nothing imports a web/board file, and a new top-level folder for old plumbing fails this test.
 const onlyForwards = (src: string) => {
-  const code = src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "").trim();
+  const code = src
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\/\/.*$/gm, "")
+    .trim();
   return code.length > 0 && /^(?:(?:import|export)\s[^;]*?\bfrom\s+["'][^"']+["'];?\s*)+$/.test(code);
 };
 test("web/board is gone: no folder, no import of it, and no engine file that only forwards", () => {
@@ -297,7 +361,8 @@ test("web/board is gone: no folder, no import of it, and no engine file that onl
       .map((spec) => `${norm(relative(web, f))} imports ${spec}`),
   );
   expect(stray).toEqual([]);
-  for (const f of modulesOf(Object.fromEntries(allSources().map((x) => [x, ""])))) expect([f, onlyForwards(readFileSync(join(web, f), "utf8"))]).toEqual([f, false]);
+  for (const f of modulesOf(Object.fromEntries(allSources().map((x) => [x, ""]))))
+    expect([f, onlyForwards(readFileSync(join(web, f), "utf8"))]).toEqual([f, false]);
   // the check sees a one-line forward, a multi-line one and one beside an import, and leaves real code alone
   expect(onlyForwards('export { a } from "./a.ts";')).toBe(true);
   expect(onlyForwards('// x\nexport {\n  a,\n  b,\n} from "./a.ts";\nexport * from "./b.ts"')).toBe(true);
@@ -311,7 +376,11 @@ test("web/board is gone: no folder, no import of it, and no engine file that onl
 // inline script) that puts the stored theme, colour and menu fold on <html> before the first paint, so a slow bundle never
 // shows the wrong theme (R55).
 test("board.html, notes.html and popup.html are small shells with no inline style, script or markup", () => {
-  for (const [f, css, js] of [["board", "board.css", "board.js"], ["notes", "notebook.css", "notebook.js"], ["popup", "popup.css", "popup.js"]]) {
+  for (const [f, css, js] of [
+    ["board", "board.css", "board.js"],
+    ["notes", "notebook.css", "notebook.js"],
+    ["popup", "popup.css", "popup.js"],
+  ]) {
     const html = readFileSync(join(web, `html/${f}.html`), "utf8");
     expect(html.split("\n").length).toBeLessThan(25);
     expect(html.length).toBeLessThan(1500);
@@ -319,7 +388,7 @@ test("board.html, notes.html and popup.html are small shells with no inline styl
     expect(html).toContain(`<link rel="stylesheet" href="/${css}">`);
     const boot = ['<script src="/boot.js">'];
     expect(html.match(/<script\b[^>]*>/g)).toEqual([...boot, `<script src="/${js}">`]);
-    if (boot.length) expect(html.indexOf("/boot.js")).toBeLessThan(html.indexOf("<link rel=\"stylesheet\""));
+    if (boot.length) expect(html.indexOf("/boot.js")).toBeLessThan(html.indexOf('<link rel="stylesheet"'));
     expect(html).not.toMatch(/<style\b|\sstyle=|<svg\b|<nav\b|<button\b|onclick=/);
     for (const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)) expect(m[1]).toBe("");
   }
@@ -347,10 +416,19 @@ const polls = (s: string) =>
   /new EventSource/.test(s) ||
   /dispatchEvent\(new Event\("kz-(state|view|rail|shells|cards|all-cards|task-attention|changed)"\)\)/.test(s);
 test("the poll and page-class rules catch the forms a gesture or an engine could use", () => {
-  for (const bad of ['fetch("/state")', "fetch(`/shells?x=${y}`)", 'fetch( "/shells" )', "new EventSource('/events')"]) expect([bad, polls(bad)]).toEqual([bad, true]);
-  for (const ok of ['fetch("/shells?dir=" + d)', 'fetch("/state-x")', 'fetch("/settings")']) expect([ok, polls(ok)]).toEqual([ok, false]);
-  for (const bad of ['document.documentElement.classList.add("paged")', 'document.body.className += " ice"', 'document.body.className = "x"', 'body.classList.toggle("runv", on)']) expect([bad, setsPageClass(bad)]).toEqual([bad, true]);
-  for (const ok of ['document.documentElement.classList.toggle("dark", on)', 'if (document.body.className === "x") {}']) expect([ok, setsPageClass(ok)]).toEqual([ok, false]);
+  for (const bad of ['fetch("/state")', "fetch(`/shells?x=${y}`)", 'fetch( "/shells" )', "new EventSource('/events')"])
+    expect([bad, polls(bad)]).toEqual([bad, true]);
+  for (const ok of ['fetch("/shells?dir=" + d)', 'fetch("/state-x")', 'fetch("/settings")'])
+    expect([ok, polls(ok)]).toEqual([ok, false]);
+  for (const bad of [
+    'document.documentElement.classList.add("paged")',
+    'document.body.className += " ice"',
+    'document.body.className = "x"',
+    'body.classList.toggle("runv", on)',
+  ])
+    expect([bad, setsPageClass(bad)]).toEqual([bad, true]);
+  for (const ok of ['document.documentElement.classList.toggle("dark", on)', 'if (document.body.className === "x") {}'])
+    expect([ok, setsPageClass(ok)]).toEqual([ok, false]);
 });
 
 // The server's data and the page that shows are not any module's to decide: lib/server is the one poller (fetch, dedupe,
@@ -358,7 +436,11 @@ test("the poll and page-class rules catch the forms a gesture or an engine could
 // through the App). The other modules read them and react; none fetches what the poller reads or sets a page class.
 test("no module polls the server or shows pages: lib/server and lib/router do", () => {
   const src = (n: string) => readFileSync(join(web, n), "utf8");
-  const owners = (n: string) => n.startsWith("lib/server/") || n.startsWith("lib/router/") || n === "lib/core/api.ts" /* the poller's request helpers */ || n === "lib/notebook/vault-session.ts" /* the Notebook page: its one read of /state, no board poller there */;
+  const owners = (n: string) =>
+    n.startsWith("lib/server/") ||
+    n.startsWith("lib/router/") ||
+    n === "lib/core/api.ts" /* the poller's request helpers */ ||
+    n === "lib/notebook/vault-session.ts"; /* the Notebook page: its one read of /state, no board poller there */
   // The imperative-by-design files in lib/ and pages/ are held to the same two rules: a gesture must not poll or set a page class.
   const mods = [
     ...modulesOf(Object.fromEntries(allSources().map((x) => [x, ""]))),
@@ -372,8 +454,10 @@ test("no module polls the server or shows pages: lib/server and lib/router do", 
     // No panel or page is written as classes: the stores draw them. (What a module may look up is the lookups test.)
   }
   // the poller is lib/server's and the router lib/router's; the Board App is the page picker
-  for (const f of ["poller.ts", "poll-rules.ts", "server-store.ts"]) expect(existsSync(join(web, "lib/server", f))).toBe(true);
-  for (const f of ["route-store.ts", "route-rules.ts", "use-route-classes.ts"]) expect(existsSync(join(web, "lib/router", f))).toBe(true);
+  for (const f of ["poller.ts", "poll-rules.ts", "server-store.ts"])
+    expect(existsSync(join(web, "lib/server", f))).toBe(true);
+  for (const f of ["route-store.ts", "route-rules.ts", "use-route-classes.ts"])
+    expect(existsSync(join(web, "lib/router", f))).toBe(true);
   expect(readFileSync(join(web, "pages/board/App.tsx"), "utf8")).toContain("useRouteClasses()");
   expect(readFileSync(join(web, "lib/router/use-route-classes.ts"), "utf8")).toContain("bodyClasses(");
   // no router library
@@ -392,13 +476,17 @@ test("shared side-menu code only opens React hosts the page has; no page wipes a
   const rd = (p: string) => readFileSync(join(web, p), "utf8");
   const ws = rd("lib/rail/rail-boot.ts");
   expect(ws.match(/\bopenAdd\(/g)?.length).toBe(3); // the board branch, the kit's, and the ?add= arrival
-  expect(ws).toMatch(/function addProject[\s\S]*?if \(onBoard\) return openAdd[\s\S]*?kitFor\(\)\.then\(\s*\(k\) => k\.openAdd\(o\),\s*\(\) => leave\(/);
+  expect(ws).toMatch(
+    /function addProject[\s\S]*?if \(onBoard\) return openAdd[\s\S]*?kitFor\(\)\.then\(\s*\(k\) => k\.openAdd\(o\),\s*\(\) => leave\(/,
+  );
   // The list and the popups are gone from the old code and have a mount on each page that has them.
   expect(ws).not.toMatch(/drawList|drawPop|pfpop|wsMenu|rankDrag|innerHTML = drawn/);
   expect(existsSync(join(web, "board/resources.ts"))).toBe(false);
   expect(ws).toMatch(/!onBoard && kitHere\(\)\) void kitFor\(\)\.catch/);
   // The side menu (components/shell/rail.tsx) draws the list and the filter on both pages.
-  expect(rd("components/shell/rail.tsx")).toMatch(/<span id="pfilter-host"[^>]*>\s*<RailFilter \/>[\s\S]*<RailList \/>/);
+  expect(rd("components/shell/rail.tsx")).toMatch(
+    /<span id="pfilter-host"[^>]*>\s*<RailFilter \/>[\s\S]*<RailList \/>/,
+  );
   // The footer's resource button is part of the footer bar now.
   expect(rd("components/footer/foot-bar.tsx")).toMatch(/<ResourcesButton \/>/);
   expect(rd("html/video.html")).toContain('<span id="pfilter-host" style="display:contents"></span>');
@@ -435,7 +523,9 @@ test("the Home window and the phone pages are drawn by React, not by board/ modu
   const ws = readFileSync(join(web, "lib/home/home-events.ts"), "utf8");
   expect(ws).not.toMatch(/innerHTML|insertAdjacentHTML|createElement|\$\(["']hws/);
   const css = readFileSync(join(web, "ui/legacy/board.css"), "utf8");
-  expect(css).not.toMatch(/\.hws\{|\.hwsh|\.hwstab|\.hwsb\b|\.hwsbtn|\.pag\{|\.pdev\b|\.prow\b|\.pslide|\.pmore|\.psec2|\.pusage|#phome h3/);
+  expect(css).not.toMatch(
+    /\.hws\{|\.hwsh|\.hwstab|\.hwsb\b|\.hwsbtn|\.pag\{|\.pdev\b|\.prow\b|\.pslide|\.pmore|\.psec2|\.pusage|#phome h3/,
+  );
   // The Home window's terminal is the run view's TerminalPane, not a second way to mount xterm.
   expect(readFileSync(join(web, "components/home/home-window.tsx"), "utf8")).toMatch(/<TerminalPane/);
 });
@@ -473,7 +563,9 @@ test("the Project context pane is drawn by React, not by board/context.ts", () =
   // the open button (ContextOpen) is React, but the Board header does not mount it: the user removed it, so the pane has no
   // way in until a new place for the button is chosen
   expect(readFileSync(join(web, "pages/board/header.tsx"), "utf8")).not.toContain("ContextOpen");
-  expect(readFileSync(join(web, "ui/legacy/board.css"), "utf8")).not.toContain("#context,#ctx-open{display:none!important}");
+  expect(readFileSync(join(web, "ui/legacy/board.css"), "utf8")).not.toContain(
+    "#context,#ctx-open{display:none!important}",
+  );
   expect(src).not.toMatch(/ctx-open/);
   expect(readFileSync(join(web, "components/context/context-panel.tsx"), "utf8")).toContain('id="ctx-open"');
   // and nothing is read while the pane is closed
@@ -485,7 +577,9 @@ test("the Project context pane is drawn by React, not by board/context.ts", () =
 // pure) and hands it the text. It builds no markup. md() stays for the note editor (rich.ts); the panel's progress renderer is gone.
 test("the panel's document tabs are drawn by React, not by the panel's hook", () => {
   for (const f of ["lib/run/use-panel-run.ts", "lib/run/panel-derive.ts", "lib/run/panel-actions.ts"])
-    expect(readFileSync(join(web, f), "utf8")).not.toMatch(/innerHTML|insertAdjacentHTML|createElement|html`|raw\(|md\(|progress\(/);
+    expect(readFileSync(join(web, f), "utf8")).not.toMatch(
+      /innerHTML|insertAdjacentHTML|createElement|html`|raw\(|md\(|progress\(/,
+    );
   expect(readFileSync(join(web, "lib/notes/md-html.ts"), "utf8")).not.toMatch(/export function progress\b/);
   expect(readFileSync(join(web, "components/run/doc-body.tsx"), "utf8")).not.toMatch(/innerHTML/);
 });
@@ -501,11 +595,14 @@ test("the notes chat and dictation are drawn by React, not by board/ modules or 
   expect(rd("lib/run/use-panel-run.ts")).toMatch(/setNotes\(/);
   expect(rd("lib/core/host.ts")).not.toMatch(/\bmic\(|stopDictation/);
   const css = rd("ui/legacy/board.css");
-  expect(css).not.toMatch(/\.vu\{|\.ib\.mic|\.row \.mic|\.msg\{|\.chat\{|\.desc\{|\.notes textarea|\.notes \.tools|\.notes \.att|\.notes \.row/);
+  expect(css).not.toMatch(
+    /\.vu\{|\.ib\.mic|\.row \.mic|\.msg\{|\.chat\{|\.desc\{|\.notes textarea|\.notes \.tools|\.notes \.att|\.notes \.row/,
+  );
   expect(css).toMatch(/\.notes \.rich\{/); // the editor engine's own element (board/rich.ts) keeps its rules
   expect(css).toMatch(/\.dictating\{/);
   // the engine runs only in the board's bundle: nothing the notebook or Video bundles import reaches it
-  for (const f of ["notebook/notebook.ts", "video/video.ts", "lib/notebook/kit.ts"]) expect(rd(f)).not.toMatch(/dictation|lib\/notes|components\/notes/);
+  for (const f of ["notebook/notebook.ts", "video/video.ts", "lib/notebook/kit.ts"])
+    expect(rd(f)).not.toMatch(/dictation|lib\/notes|components\/notes/);
   // ...nor does the engine ride along in the kit bundle (it imports the shared barrel, which holds MicButton): its worker source is a
   // function so the bundler drops it where no microphone button is mounted.
   for (const f of ["notebook.js", "video.js"]) expect(rd(`dist/${f}`)).not.toContain("automatic-speech-recognition");
@@ -519,17 +616,25 @@ test("the Notes page is drawn by React, with one editor component and no lazy ki
   const entry = rd("notebook/notebook.ts");
   expect(entry.split("\n").length).toBeLessThan(40);
   expect(entry).not.toMatch(/innerHTML|\.createElement\(|getElementById\("(?!root)/);
-  expect(entry).toMatch(/createRoot\(document\.getElementById\("root"\)!\)\.render\(createElement\(App, \{ embed \}\)\)/);
+  expect(entry).toMatch(
+    /createRoot\(document\.getElementById\("root"\)!\)\.render\(createElement\(App, \{ embed \}\)\)/,
+  );
   expect(existsSync(join(web, "dist/notebook-kit.js"))).toBe(false);
   const html = rd("html/notes.html");
   expect(html).toContain('<div id="root"></div>');
-  expect(html).not.toMatch(/id="(?:pane|tree|tags|editor|meta|toast|proj|q)"|class="(?:app|hdr|wrap|side)"|select\.sel\{/);
+  expect(html).not.toMatch(
+    /id="(?:pane|tree|tags|editor|meta|toast|proj|q)"|class="(?:app|hdr|wrap|side)"|select\.sel\{/,
+  );
   expect(rd("lib/notebook/kit-loader.ts")).not.toMatch(/createElement|\.src =|\.href =/);
   // the engine view is made once, by the one component that owns it (and by nothing else in components or pages)
   const files = Object.fromEntries(
-    ["components", "pages"].flatMap((l) => walk(join(web, l))).map((f) => [relative(web, f).split(/[\\/]/).join("/"), readFileSync(f, "utf8")]),
+    ["components", "pages"]
+      .flatMap((l) => walk(join(web, l)))
+      .map((f) => [relative(web, f).split(/[\\/]/).join("/"), readFileSync(f, "utf8")]),
   );
-  expect(Object.keys(files).filter((f) => /\bcreateEditor\(/.test(files[f]!))).toEqual(["components/notebook/editor-pane.tsx"]);
+  expect(Object.keys(files).filter((f) => /\bcreateEditor\(/.test(files[f]!))).toEqual([
+    "components/notebook/editor-pane.tsx",
+  ]);
   expect(files["components/notebook/editor-pane.tsx"]).toMatch(/useLayoutEffect\([\s\S]*?\}, \[\]\)/);
   expect(files["components/notebook/note-body.tsx"]).toMatch(/<EditorPane key=\{doc\} \/>/);
   // every way out of the page writes the open note first
@@ -551,7 +656,9 @@ test("the annotator is React plus one bundled page script, with no old board mod
   expect(rd("lib/run/workspace.ts")).not.toMatch(/annotat/i);
   expect(rd("ui/legacy/board.css")).not.toMatch(/\.annbar|\.annlist|\.annn|\.annset|\.annempty/);
   const root = dirname(web);
-  expect(readFileSync(join(root, "cli/web.ts"), "utf8")).toMatch(/ANNOTATE_JS = join\(dirname\(import\.meta\.dir\), "web", "dist", "annotate\.js"\)/);
+  expect(readFileSync(join(root, "cli/web.ts"), "utf8")).toMatch(
+    /ANNOTATE_JS = join\(dirname\(import\.meta\.dir\), "web", "dist", "annotate\.js"\)/,
+  );
   expect(readFileSync(join(root, "cli/annotate-proxy.ts"), "utf8")).toMatch(/"web", "dist", "annotate\.js"/);
   // the page script takes only the pure rules, never the board's store or React
   expect(specifiers(rd("annotate/annotate.ts"))).toEqual(["@lib/annotate/page.ts"]);
@@ -670,4 +777,15 @@ test("package.json ships tsconfig.json, where the path aliases are", () => {
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   expect(pkg.files).toContain("tsconfig.json");
   expect(readFileSync(join(root, "tsconfig.json"), "utf8")).toContain('"@lib/*"');
+});
+
+// An unclosed @media once held every Simple rule: they applied on a wide screen only, and nothing on a phone moved.
+test("the Simple view's movements are in the built stylesheet for every width", () => {
+  const css = readFileSync(join(web, "dist", "board.css"), "utf8").replace(/"(?:[^"\\]|\\.)*"/g, '""');
+  for (const rule of ["] .press{transition", "] .push{animation", "] .slide{transition", "] .in-up{animation"]) {
+    const at = css.indexOf(`[data-ui=simple${rule}`);
+    expect(at).toBeGreaterThan(0);
+    const before = css.slice(0, at);
+    expect(before.split("{").length - before.split("}").length).toBe(0);
+  }
 });

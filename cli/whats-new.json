@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.95.0",
+    "highlights": [
+      {
+        "title": "A simple view",
+        "text": "One chat for everything, with your tasks beside it: approve, change and answer right there. Press Simple at the bottom of the side menu, or at the top of Home on a phone. Full is still here and still the default, and each device remembers its own choice."
+      },
+      {
+        "title": "Switch to kaizen on another computer",
+        "text": "Click this computer's name at the bottom right, and pick another one on your tailnet. Only computers that run kaizen are listed, there and on your phone's Home."
+      }
+    ],
+    "fixes": [
+      "Annotate: the comment box is no longer covered by the area you selected.",
+      "The right edge of the page takes clicks again after a tab was dragged.",
+      "A run that stopped is no longer shown as running.",
+      "On a phone the Hey Kaizen sign sits beside the page's title."
+    ]
+  },
+  {
     "version": "1.94.8",
     "highlights": [
       {

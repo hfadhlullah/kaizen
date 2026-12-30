@@ -193,8 +193,8 @@ body.homev #hnewtop svg,body.phomev #newtop svg{display:block;width:18px;height:
 /* the run workspace: a page header with the run's title, the Runs tab lit; a lone pane drops its own header */
 html body.runv .app{grid-template-rows:auto minmax(0,1fr)}html body.runv .hdr{display:flex!important;grid-area:1/1}html body.runv .hdr>:not(h1):not(#phone-menu){display:none!important}html body.runv #runv{grid-area:2/1}
 html body.runv #rtabs{padding:3px 10px}@media(max-width:640px){html body.runv #rtabs{padding:0 10px}}html body.runv .app{margin:0!important}
-body.phomev .hdr>:not(h1):not(#newtop),body.phomev #board{display:none!important}
-body.phomev:not(.pdevv) #newtop{display:none!important}
+body.phomev .hdr>:not(h1):not(#newtop):not(#uiswitch),body.phomev #board{display:none!important}
+body.phomev:not(.pdevv) #newtop{display:none!important}body.phomev:not(.pdevv) #uiswitch{display:block!important;flex:none;margin:-8px 0}
 body.phomev #phome{display:block;flex:1;min-height:0;overflow:auto;padding:4px 16px 24px;animation:fi .2s}
 }
 
@@ -754,4 +754,44 @@ html.grabbing,html.grabbing *{cursor:grabbing!important}
 [data-rail=min] .rail .rbot>a.it:first-child{margin-left:0}
 /* The Home window docked on the right (components/home/home-window.tsx): the page ends where it starts. What is fixed to the
    window's right edge moves with it, and the desktop app's window controls sit over the Home window, not the page. */
-@media(min-width:641px){html.hdock body{padding-right:calc(var(--home-dock) + 8px)}html.hdock #panel.open:not(.docked),html.hdock #context.on{right:calc(var(--home-dock) + 8px)}html.desk.hdock [aria-label="Home workspace"]>header{padding-right:calc(6px + max(0px,calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw))))}html.desk.hdock{--wco:0px}html.hdock body:not(.runv) .app .hdr{height:auto;flex-wrap:wrap;padding-block:9px;row-gap:8px}}
+@media(min-width:641px){html.hdock body{padding-right:calc(var(--home-dock) + 8px)}html.hdock #panel.open:not(.docked),html.hdock #context.on{right:calc(var(--home-dock) + 8px)}html.desk.hdock [aria-label="Home workspace"]>header{padding-right:calc(6px + max(0px,calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw))))}html.desk.hdock{--wco:0px}html.hdock body:not(.runv) .app .hdr{height:auto;flex-wrap:wrap;padding-block:9px;row-gap:8px}
+[data-ui=simple] .press{position:relative}
+}
+/* The Simple view (pages/simple): its own page in this stylesheet's place, so body's grid and the safe-area strips go, and
+   three small movements come in. No new colour or size. Outside the layer, or a Button's own transition would win; the
+   motion setting above still turns all of it off (it is !important). */
+html[data-ui=simple]{--ease-out:cubic-bezier(.23,1,.32,1);--ios:cubic-bezier(.32,.72,0,1)}
+html[data-ui=simple] body{display:block;padding:0}
+html[data-ui=simple] :is(body::before,body::after){content:none}
+[data-ui=simple] .press{transition:transform .12s var(--ease-out),background-color .12s,border-color .12s}
+[data-ui=simple] .press:active{transform:scale(.97)}
+/* the same room around a terminal's text as in the run workspace */
+[data-ui=simple] .term{padding:8px 4px 4px 10px}
+/* the area that takes the click does not shrink with the button: a press on its rim still lets go inside it */
+[data-ui=simple] .press:active::after{content:"";position:absolute;inset:-6px}
+/* the highlight is drawn inside what it marks: outside, a list that scrolls cuts it off. White buttons keep it outside. */
+[data-ui=simple] :focus-visible:not(.bg-primary){outline-offset:-2px}
+[data-ui=simple] [data-tab]>button:first-child:focus-visible{outline:0}
+[data-ui=simple] [data-tab]:has(>button:first-child:focus-visible){outline:2px solid var(--accent);outline-offset:-2px}
+/* a phone's lists have no scrollbar of their own; a narrow window looks the same */
+@media(max-width:640px){[data-ui=simple] .overflow-y-auto{scrollbar-width:none}}
+[data-ui=simple] .chrome{user-select:none;-webkit-user-select:none}
+[data-ui=simple] .slide{transition:transform .38s var(--ios),border-radius .38s var(--ios)}
+[data-ui=simple] .push{animation:kz-push .38s var(--ios)}
+[data-ui=simple] .in-up{animation:kz-in-up .3s var(--ease-out)}
+@keyframes kz-push{from{transform:translateX(100%)}}
+@keyframes kz-in-up{from{opacity:0;transform:translateY(10px)}}
+[data-ui=simple] .in-right{animation:kz-in-right .34s var(--ease-out)}
+[data-ui=simple] .push>.in-right{animation:none}
+[data-ui=simple] .glide{transition:width .3s var(--ios)}
+/* over the kit's own fade: from the pill's place, a little past full size and back */
+[data-ui=simple] .bubble{transform-origin:var(--radix-popover-content-transform-origin);animation:kz-bubble .34s cubic-bezier(.3,1.35,.5,1)}
+[data-ui=simple] .bubble[data-state=closed]{animation:kz-bubble-out .18s ease-in forwards}
+@keyframes kz-bubble-out{to{opacity:0;transform:translateY(-14px) scale(.6)}}
+@keyframes kz-bubble{from{opacity:0;transform:translateY(-14px) scale(.55)}}
+@keyframes kz-in-right{from{opacity:0;transform:translateX(40px)}}
+@media(prefers-reduced-motion:reduce){[data-ui=simple]:not([data-motion=full]) .press:active{transform:none}}
+[data-ui=simple][data-motion=reduce] .press:active{transform:none}
+/* Up and down scrolls; sideways is the menu and going back. A terminal and a page keep their own touch. */
+[data-ui=simple] :is([data-swipe],[data-swipe] :not(.xterm *,.rframe *)){touch-action:pan-y}
+[data-ui=simple] [data-swipe] :is(.overflow-x-auto,.overflow-auto,.overflow-x-auto *,.overflow-auto *):not(.xterm *,.rframe *){touch-action:pan-x pan-y}

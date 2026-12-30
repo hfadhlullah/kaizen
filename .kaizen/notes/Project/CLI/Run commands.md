@@ -2,7 +2,7 @@
 description: worktree, handoff, done, worker, automations, preflight, model, preview and other agent-called commands
 tags: [project, cli]
 sources: [cli/research.ts, cli/research.test.ts, cli/preflight.ts, cli/subagent-model.test.ts, cli/automations.ts, cli/workers.ts, cli/knowledge.ts, cli/worktree.ts, cli/state.ts, cli/handoff.ts, cli/handoff.test.ts, cli/preview.ts, cli/preview.test.ts, cli/roadmap.test.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Run commands
 

@@ -217,7 +217,7 @@ export async function previewApp() {
 }
 
 // "Stop server" on the toast: the board stops what listens on that port (a process of this user, never the board itself).
-async function stopServer(port: number) {
+export async function stopServer(port: number) {
   try {
     const r = await fetch("/port/stop", {
       method: "POST",
@@ -232,7 +232,7 @@ async function stopServer(port: number) {
 }
 
 type Conflict = { port: number; board?: boolean; holders: { pid: number; name: string; cmd: string; cwd: string }[] };
-async function portConflict(key: string): Promise<Conflict | null> {
+export async function portConflict(key: string): Promise<Conflict | null> {
   try {
     const r = (await (await fetch("/shell/conflict?key=" + encodeURIComponent(key))).json()) as Partial<Conflict>;
     return r.port ? (r as Conflict) : null;
@@ -241,7 +241,7 @@ async function portConflict(key: string): Promise<Conflict | null> {
   }
 }
 // "Port 3000 is already in use": who holds it, and the choice to stop it. True when it was stopped (the caller starts again).
-async function askStopPort(cf: Conflict): Promise<boolean> {
+export async function askStopPort(cf: Conflict): Promise<boolean> {
   const who = cf.holders.map((h) => `${h.name || "a process"} (pid ${h.pid})${h.cwd ? ` in ${h.cwd}` : ""}`).join(", ");
   if (cf.board) return (toast(`Port ${cf.port} is this board's own: the app needs another port.`), false);
   const yes = await ask({

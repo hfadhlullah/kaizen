@@ -1,4 +1,5 @@
-import { Wordmark } from "@components/shell";
+import { ViewSwitch, Wordmark } from "@components/shell";
+import { WakeSign } from "@components/shared";
 import { ProjectPicker, ShowingPicker } from "@components/project";
 import { BoardModeSwitch, FilterBox, StatusButton } from "@components/board";
 import { TerminalModes } from "@components/terminal";
@@ -18,10 +19,14 @@ function Title() {
     project = useRoute((r) => r.project),
     mark = useRoute((r) => r.mark);
   // A folder with no branch is titled by its own name: said once.
-  if (mark || !project || project === title) return <h1>{mark ? <Wordmark label="kaizen" /> : title}</h1>;
+  const one = mark || !project || project === title;
   return (
-    <h1>
-      {project} <span className="in">/ {title}</span>
+    <h1 className="max-[640px]:flex max-[640px]:items-center max-[640px]:gap-3">
+      <span className="min-w-0 truncate">
+        {mark ? <Wordmark label="kaizen" /> : one ? title : project}
+        {!one && <span className="in"> / {title}</span>}
+      </span>
+      <WakeSign />
     </h1>
   );
 }
@@ -73,6 +78,9 @@ export function Header() {
       <span className="sp" />
       <span className="kz-ui" id="tmodes" role="group" aria-label="Layout">
         <TerminalModes />
+      </span>
+      <span id="uiswitch" className="hidden">
+        <ViewSwitch className="[&>*]:h-11" />
       </span>
       <button className="btn pri" id="newtop" onClick={() => newTask()}>
         <Icon id="i-plus" />

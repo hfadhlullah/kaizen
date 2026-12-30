@@ -15,6 +15,7 @@ export type Server = {
   tasks: RailTask[] | null; // GET /tasks?all=1: what needs you
   sources: any | null; // GET /sources: request sources and every Icebox signal
   shells: Shell[]; // GET /shells
+  shellsRead: boolean; // that list has come once: an empty one before it says nothing
   changed: number; // counts the server's "changed" events, for pages that refetch their own data
 };
 export const useServer = create<Server>()(() => ({
@@ -26,6 +27,7 @@ export const useServer = create<Server>()(() => ({
   tasks: null,
   sources: null,
   shells: [],
+  shellsRead: false,
   changed: 0,
 }));
 export const getServer = useServer.getState;

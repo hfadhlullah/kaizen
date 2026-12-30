@@ -2,7 +2,7 @@
 description: Board cards and columns: order, compact done cards, the action button, card notes, search and the add sheet
 tags: [project, web-board]
 sources: [web/pages/board-page.tsx, web/components/board, web/lib/board, web/lib/core/board.ts, web/lib/core/board.test.ts, web/lib/server, web/lib/search, web/components/search, web/lib/project/add-project.ts, web/components/project/add-project-dialog.tsx, web/lib/notes, web/components/notes, web/lib/run/grip.ts, cli/add-project.ts, cli/add-project.test.ts, cli/usage.test.ts, cli/board.test.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Cards
 

@@ -2,7 +2,7 @@
 description: How the board learns of a new version, updates itself (button, automatic, desktop app from another computer), restarts, brings agents back, and shows What's New
 tags: [project, web-board]
 sources: [cli/auto-update.ts, cli/auto-update.test.ts, cli/whats-new.ts, cli/whats-new.json, cli/whats-new.test.ts, cli/desktop-update.ts, cli/desktop-update.test.ts, cli/restart.test.ts, web/lib/settings/update.ts, web/lib/settings/whats-new.ts, web/components/settings/update-bar.tsx, web/components/settings/whats-new-card.tsx]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Updates and restart
 

@@ -2,7 +2,7 @@
 description: The floating Home workspace: agents and shells in ~/.kaizen/home before any project, minimized to a Home row in the sidebar
 tags: [project, web-board]
 sources: [web/lib/home/home-events.ts, web/lib/home/home-window.ts, web/lib/home/use-float-drag.ts, web/components/home/home-window.tsx, web/components/home/home-ws-add.tsx, web/lib/rail/rail-boot.ts, web/html/board.html, web/pages/board/main.ts, cli/web.ts, cli/usage.test.ts, web/lib/tabs/guests.ts, web/lib/run/tab-move.ts, cli/restart.test.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Home workspace
 
@@ -32,6 +32,7 @@ A floating panel on the board where you talk to Claude, Codex or a shell without
 
 ## Tabs, splits and docking (2026-12-22)
 - A tab is a `Screen` of `web/lib/run/layout.ts` (the run workspace's rules), so it can hold splits. `homeScreens()` in `home-window.ts` reconciles them with the open shells; `kz-home-tabs` and `kz-home-tab` keep them. Split right / Split down are `HomeWsAdd` with `mode`; the new terminal goes beside the pane in focus. A tab's × ends all its terminals, a pane's × one. `PaneGutter` (components/run) is shared with the run view through `onSize` / `onDone`.
+- While a tab is dragged, unseen drop zones lie over the page's right 56 px and the open Home window. `setDragging` (`web/lib/run/layout-store.ts`) also ends the drag on the next pointer move or press: a tab redrawn mid-drag sends no `dragend`, and the zones then blocked every click at the right edge (seen in 1.94.8).
 - Docked right (`kz-home-dock`, width `kz-home-dock-w`): the header button, or dragging the window to the right edge (`atRightEdge`: the pointer on the edge, or 60 px of the window past it; an outline shows where it lands). Dragging its header takes it out again at its floating size (`edge.leave` in `use-float-drag.ts`). `html.hdock` and `--home-dock` make the page end where the window starts (end of `web/ui/legacy/board.css`); anything new that is `position:fixed` at the right edge needs a rule there. Maximize and phones ignore it.
 - Ctrl+Space keys (`web/lib/home/use-home-keys.ts`; rules in `homeKey()`): the listener is the run view's `prefixKeys`, and `inHome()` (the cursor inside `[data-home]`) decides which side takes the keys; with the cursor nowhere, the workspace when one is shown, else Home. Docked, right from the workspace's last pane enters Home (`host.open.homeFocus`) and left from Home's first pane goes back.
 

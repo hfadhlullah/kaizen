@@ -18,3 +18,4 @@ export * from "./workspace.ts";
 export * from "./tab-move.ts";
 export * from "./use-run-lifecycle.ts";
 export * from "./kept.ts";
+export { askStopPort, portConflict, stopServer } from "./ws-actions.ts";

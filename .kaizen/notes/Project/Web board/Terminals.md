@@ -2,7 +2,7 @@
 description: Agent and shell sessions the board owns: the PTY, how the board types into an agent, the asking mark, new shells, restart resume, Windows
 tags: [project, web-board]
 sources: [cli/pty.ts, cli/conpty.ts, cli/state.ts, cli/state-snap.ts, web/term/term.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Terminals
 

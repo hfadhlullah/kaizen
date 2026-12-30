@@ -2,7 +2,7 @@
 description: Worktrees, handoff to a second agent, preflight and how a run lands
 tags: [project, workflow]
 sources: [cli/worktree.ts, cli/workers.ts]
-updated: 2026-12-05
+updated: 2026-12-30
 ---
 # Worktrees and landing
 

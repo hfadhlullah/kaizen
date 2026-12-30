@@ -2,7 +2,7 @@
 description: The side menu's items and fold, the collapsed project dock, which page an address opens, and the footer bar
 tags: [project, web-board]
 sources: [web/components/shell, web/components/rail/rail-dock.tsx, web/components/rail/rail-filter.tsx, web/lib/router, web/pages/board/header.tsx, web/components/footer, web/lib/footer, cli/usage.ts]
-updated: 2026-12-28
+updated: 2026-12-30
 ---
 # Side menu and footer
 
@@ -20,7 +20,9 @@ The menu down the left side of the board: Search, Chat, Icebox, Tasks, then your
 - **Which page shows** is the router's (`web/lib/router`). `resolveView()` maps a `?view=` name to a view (`icebox` is `sources`, `ws` is `run`, `ideas` is `tasks`, unknown is Home). `bodyClasses()` gives the `<body>` classes the stylesheet shows one page area by (`paged`, `ice`, `setv`, `termv`, `homev`, `phomev`, `taskv`, `taskpagev`, `runv`); `useRouteClasses()` applies them. `litItem()` says which menu item is lit and `viewTitle()` the header's title. `startRouter()` takes clicks on `.rail a[data-view]` and Back/Forward; `menuGo()` opens a page with a history entry.
 - **Board is a toggle.** A second press on the Board icon goes back to where the first came from (`boardBack` in `route-store.ts`), or to Home when it was not opened from the menu.
 - **The header** (`web/pages/board/header.tsx`) is one row for every view: the title (`setTitle(title, project)` lets a workspace show "project / branch or run"), the project and Showing pickers, the status button, the filter box, the Workspaces | Runs switch, the Terminal page's layout modes, New task, and Home's Pop out and New chat. CSS keyed on the body classes shows the ones each view uses.
-- **The footer** (`.foot`, drawn by `FootBar` in `web/components/footer/foot-bar.tsx`): usage chips with a refresh button, the resource monitor button, the live terminal count (a link to the Terminal page, only when above zero) and the phone chip. `startFooter()` (`web/lib/footer/footer-store.ts`) reads `/usage` and `/phone` once, then usage every 5 minutes and the phone every 15 s; a pressed refresh spins for at least 700 ms.
+- **The footer** (`.foot`, drawn by `FootBar` in `web/components/footer/foot-bar.tsx`): usage chips with a refresh button, the resource monitor button, the live terminal count (a link to the Terminal page, only when above zero) the switch to another computer's kaizen (`KaizenSwitch`, `kaizen-switch.tsx`, hidden while Tailscale is off) and the phone chip. The switch lists only computers that answer with a kaizen board (`GET /boards`, read when it opens); a pick goes there in the same tab, or in the default browser from the desktop app, whose window stays on its own board. `startFooter()` (`web/lib/footer/footer-store.ts`) reads `/usage` and `/phone` once, then usage every 5 minutes and the phone every 15 s; a pressed refresh spins for at least 700 ms.
+
+- **Simple or Full.** `ViewSwitch` sits at the foot of the menu; folded, it is one icon. See [[Web board/Simple view]].
 
 ## Where it lives
 - `web/components/shell/rail.tsx` — the menu; `sprite.tsx` the SVG symbols (`i-*`, `r-*`, `t-*`); `wordmark.tsx` the logo.
@@ -31,13 +33,13 @@ The menu down the left side of the board: Search, Chat, Icebox, Tasks, then your
 - `web/lib/router/use-route-classes.ts` — the body classes, plus `phone-menu-open`.
 - `web/pages/board/header.tsx` — the header row.
 - `web/components/footer/foot-bar.tsx`, `web/lib/footer/footer-store.ts`, `footer-rules.ts` (`phoneStatus()`, `terminalsTitle()`, tested in `footer.test.ts`).
-- `cli/usage.ts` — the server side of the footer: `codexUsage` reads the last `rate_limits` of the newest Codex session logs (the 300 newest files at most; 300 minutes is the 5-hour window, 10080 the week); `claudeUsage` asks Claude's OAuth usage endpoint with the stored login, server-side only, and scrubs the token from any error; `phonePeers` reads `tailscale status --json` into phones (your own when you have one), the other computers and this one.
+- `cli/usage.ts` — the server side of the footer: `codexUsage` reads the last `rate_limits` of the newest Codex session logs (the 300 newest files at most; 300 minutes is the 5-hour window, 10080 the week); `claudeUsage` asks Claude's OAuth usage endpoint with the stored login, server-side only, and scrubs the token from any error; `phonePeers` reads `tailscale status --json` into phones (your own when you have one), the other computers and this one; `kaizenBoards` keeps those whose address answers with the page title `kaizen`.
 
 ## How it connects
 - [[Web board/Workspaces]] — the Projects list inside the menu, its rows, folds, drag order and search.
 - [[Web board/Layout and look]] — tokens, theme and the `data-rail` attribute.
 - [[Web board/Phone layout]] — the same menu as a bottom tab bar.
-- [[Web board/Server and routes]] — `GET /usage` (a 60 s cache in `cli/web.ts`; `?refresh=1` only from the board's own pages and at most every 5 s) and `GET /phone`.
+- [[Web board/Server and routes]] — `GET /usage` (a 60 s cache in `cli/web.ts`; `?refresh=1` only from the board's own pages and at most every 5 s) `GET /phone`, and `GET /boards` (asked at most once a minute).
 - [[Web board/Cards]] — Search and the Add sheet the menu opens.
 - [[Web board/Video]] — its menu is static HTML in `video.html`, not `Rail`.
 

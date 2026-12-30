@@ -3,11 +3,13 @@ import type { CSSProperties, ReactNode } from "react";
 import { useUpdate } from "@lib/settings";
 import { railActions } from "@lib/rail";
 import { useRoute } from "@lib/router";
+import { switchUi } from "@lib/simple";
 import { useServer, iceNewCount, needYouCount } from "@lib/server";
 import { setHelp, toggleRail, toggleTheme, useShell } from "@lib/shell";
 import { useHiddenTerminals } from "@lib/terminal";
 import { RailDock, RailFilter, RailList, RailSearch } from "../rail/index.ts";
 import { IconButton } from "@components/shared";
+import { ViewSwitch } from "./view-switch.tsx";
 import { Wordmark } from "./wordmark.tsx";
 
 // A page-level link of the side menu. The board's router (lib/router) takes its clicks; on the Notebook it is a link.
@@ -208,7 +210,18 @@ export function Rail(p: { srcs?: ReactNode; before?: ReactNode }) {
         <RailList />
       </div>
       <RailDock />
+      <ViewSwitch className="mt-2 flex flex-none max-[640px]:hidden [&>*]:flex-1 [[data-rail=min]_&]:hidden" />
       <div className="rbot">
+        <button
+          className="ib xs hidden [[data-rail=min]_&]:grid"
+          title="Simple view: one chat, your tasks beside it"
+          aria-label="Simple view"
+          onClick={() => switchUi("simple")}
+        >
+          <svg>
+            <use href="#r-chat" />
+          </svg>
+        </button>
         <Item
           className={cn("it fold", latest && "upd")}
           href="/?view=settings"

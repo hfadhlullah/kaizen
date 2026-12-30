@@ -15,7 +15,7 @@ export type Task = {
   runIds: string[]; activeRun: string | null; currentResult: string | null; acceptedResult: string | null;
   pendingDecision: TaskDecision | null; inputs: TaskInput[]; events: TaskEvent[]; operations: string[];
   files: { name: string; path: string }[]; launch: TaskLaunch | null; safe: boolean; queuePaused: boolean; recoveries?: number; recoveredAt?: number;
-  initialConfirmed: boolean; writePhase: boolean; error?: string; legacyKey?: string; inbox?: InboxRef; archived?: boolean; alias?: { state: string; id: string };
+  initialConfirmed: boolean; writePhase: boolean; asks?: boolean; error?: string; legacyKey?: string; inbox?: InboxRef; archived?: boolean; alias?: { state: string; id: string };
 };
 // The inbox line a task was made from: its words and the stamp it was added with, never its place in the file.
 export type InboxRef = { text: string; added?: number };
@@ -120,7 +120,7 @@ export const notStarted = (t: Task) => t.status === "draft" && !t.runIds.length 
 export const markedDone = (t: Task) => t.status === "accepted" && !t.runIds.length && !t.currentResult;
 // Destination is committed before the alias. A crash between those writes is safe:
 // the same task UUID resumes transfer; the source remains readable until aliased.
-export function transferDraft(state: string, id: string, destination: string, project: string): Task {
+export function transferDraft(state: string, id: string, destination: string, project: string, patch: Partial<Pick<Task, "goal" | "inbox" | "events">> = {}): Task {
   if (resolve(state) === resolve(destination)) {
     const task = readTask(state, id); if (!task) throw new TaskError("Unknown draft", 404);
     return mutateTask(state, id, { revision: task.revision, opId: `project:${project}` }, (t) => { t.project = project; });
@@ -129,8 +129,9 @@ export function transferDraft(state: string, id: string, destination: string, pr
     const source = readTask(state, id); if (!source) throw new TaskError("Unknown draft", 404);
     if (source.alias) { const resolved = resolveTask(state, id); if (!resolved) throw new TaskError("Project transfer is unavailable"); return resolved.task; }
     const target = locked(destination, id, () => {
-      const existing = readTask(destination, id); if (existing) return existing;
-      const task = { ...source, project, revision: source.revision + 1, updated: Date.now() };
+      // An alias there is the trace of an earlier move out of it: the task comes back over it.
+      const existing = readTask(destination, id); if (existing && !existing.alias) return existing;
+      const task = { ...source, ...patch, project, revision: source.revision + 1, updated: Date.now() };
       // Attachment bytes are owned by intake and copied before calling this method;
       // preserving absolute file references prevents a draft transfer losing context.
       task.files = source.files.map((f) => ({ ...f, path: resolve(state, f.path) }));

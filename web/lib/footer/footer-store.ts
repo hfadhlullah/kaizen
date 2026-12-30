@@ -1,14 +1,17 @@
 // The board footer's data (Zustand): what Claude and Codex have used and whether a phone is on the tailnet. The footer
 // (components/footer/foot-bar.tsx) draws it, with the live terminal count from the server store (lib/server).
 import { create } from "zustand";
-import type { Usage } from "@lib/phone";
+import type { Net, Usage } from "@lib/phone";
 import { phoneStatus, type PhoneStatus } from "./footer-rules.ts";
 
-export const useFooter = create<{ usage: Usage[] | null; phone: PhoneStatus | null; refreshing: boolean }>()(() => ({
-  usage: null,
-  phone: null,
-  refreshing: false,
-}));
+export const useFooter = create<{ usage: Usage[] | null; phone: PhoneStatus | null; net: Net; refreshing: boolean }>()(
+  () => ({
+    usage: null,
+    phone: null,
+    net: { self: null, tailscale: false },
+    refreshing: false,
+  }),
+);
 
 // A refresh asked for (the button) spins its icon until the answer is in, and for at least SPIN_MS so a fast answer still shows.
 const SPIN_MS = 700;
@@ -29,7 +32,11 @@ export async function loadUsage(refresh = false) {
 }
 export async function loadPhone() {
   try {
-    useFooter.setState({ phone: phoneStatus(await (await fetch("/phone")).json()) });
+    const d = await (await fetch("/phone")).json();
+    useFooter.setState({
+      phone: phoneStatus(d),
+      net: { self: d.self ?? null, tailscale: !!d.tailscale },
+    });
   } catch {}
 }
 // Read once, then usage every 5 minutes and the phone every 15 s (Tailscale turned off on the phone shows within that). Returns the function that stops them.

@@ -3,18 +3,21 @@
 // project or make a new one. The agent is Codex (`codex exec --json`) or Claude Code (`claude -p
 // --output-format stream-json`), run headless per message; a follow-up continues the chat's own thread
 // or session, and a chat never changes agent.
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
-import { basename, dirname, join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { hostname, platform, release, arch } from "node:os";
 import { agentFlags, CHILD_ENV, readRuns, readText } from "./state.ts";
 import { listTasks } from "./tasks.ts";
 import { OFFER } from "./add-project.ts";
 
-export type Step = { kind: "cmd" | "edit" | "tool" | "project"; text: string; ok?: boolean };
+// `task`: the task this step made or wrote to, so the Simple view can show its live card in the chat.
+export type Step = { kind: "cmd" | "edit" | "tool" | "project"; text: string; ok?: boolean; task?: { id: string; dir: string } };
 export type Attachment = { name: string; path: string; image: boolean };
 export type Upload = { name: string; bytes: Uint8Array };
-export type Msg = { role: "user" | "agent"; text: string; files?: Attachment[]; steps?: Step[]; error?: string; activity?: string; at: string };
+export type Msg = { role: "user" | "agent"; text: string; files?: Attachment[]; steps?: Step[]; error?: string; activity?: string; at: string; undo?: Undo };
+// The files this reply changed that can be put back: the id of the saved copy, their names, and whether it was used.
+export type Undo = { id: string; files: string[]; done?: boolean };
 export type ChatAgent = "codex" | "claude";
 export type Chat = { id: string; title: string; project?: string; agent?: ChatAgent; thread?: string; created: string; updated: string; messages: Msg[] };
 // What the page is streamed while a turn runs, one JSON object per line.
@@ -36,7 +39,7 @@ export type Board = {
   // The user's default agent (its command), when it is one Chat can run.
   defaultAgent?: string;
   // Saves a goal as a task in the project's Tasks list, without starting an agent.
-  task: (dir: string, goal: string) => { error: string } | { ok: true };
+  task: (dir: string, goal: string) => { error: string } | { ok: true; id?: string };
   // Sends a message to an existing task, as the task page's box does (an agent may pick it up).
   taskAdd: (dir: string, id: string, text: string) => { error: string } | { ok: true };
   run: (dir: string, runner: "lite" | "full", agent: string, text: string) => Promise<{ agent: string } | { error: string }>;
@@ -72,7 +75,22 @@ function saveUploads(base: string, id: string, uploads: Upload[]): Attachment[] 
 }
 
 // Ahead of every message, so a switch or a new project is known on the next turn; the page never shows it.
-export function brief(c: Chat, board: Board) {
+// How a request for a change is taken. Full asks which way first. Simple (the board's other view) decides by size: it does a
+// normal change, and turns big work into a task the person starts from its card, so nothing starts an agent by itself.
+const WAYS = (board: Board) => `When the user asks you to develop, fix, change or enhance something (not a question, analysis or reading), first ask which way, as numbered options, and do nothing until they pick:
+1. Start a kaizen run for it: lite (cheap, one session) or full (independent review), with which agent (installed: ${board.agents.join(", ") || "none"}), in which project.
+2. Let you handle it here in the chat.
+For 1, once they pick, write on a line of its own [[kaizen:run <project folder> | <lite or full> | <agent> | <the request, one line>]]; the board starts the run in that project and it shows there. Do not start it yourself with /kaizen. For 2, do the work directly.`;
+const SIMPLE_WAYS = `How to take what the user says here:
+- A question, an explanation or reading: answer it.
+- A normal change (a fix, a small feature, text, styling), even if the user does not say how: do it now, directly in the project's files, then say in one or two plain sentences what changed. Do not ask which way, do not offer a kaizen run and do not make a plan.
+- Big, risky or hard to undo (many files, money, data, logins, deletion, a migration, a release), or the user says "plan first": do not touch the files. Write on a line of its own [[kaizen:task <project folder> | <the goal, one line>]] and say in one sentence that it is ready to plan; the user starts it from its card.
+- The user says "just do it": do it directly, whatever its size, except deleting data or publishing, which you confirm first.
+- "Should we", "which is better" or an unsure idea: look into it and answer with a recommendation. If it needs real research, write the task line above with a goal that starts with "Explore:".
+- Unclear what or where: ask one short question, with the choices as numbered options. When the project is not clear, ask which project.
+Never say that something was changed, tested or published unless you did it in this turn. If a command you need is refused, say so and what is left to do.
+Write for someone who does not read code: plain words, no file lists unless asked.`;
+export function brief(c: Chat, board: Board, simple = false) {
   const here = board.projects.find((p) => p.dir === c.project);
   const list = board.projects.slice(0, 80).map((p) => `- ${p.label} — ${dirname(p.dir)}`).join("\n");
   // So "what's waiting on me?" has an answer without a project.
@@ -98,12 +116,7 @@ Each project's kaizen runs live in <project>/.kaizen/runs/<id>/ (state.json has 
 You can read, analyse and edit files in any project folder listed above directly by its path; you do not need to switch to it. Do not write outside those folders and your working folder.
 Switching only changes this chat's home project (where you run and which project the board shows). On a line of its own write [[kaizen:project <folder>]] to switch to a listed project, or [[kaizen:new-project <name>]] to create one (a plain folder name). Switch only when the user asks; when what they want fits no listed project, ask whether to create a new one. After a successful move, the board starts one follow-up turn in the new project to finish the pending request; do not ask the user to repeat it.
 When the user asks to add, create or save a task (or put something on the task list), write on a line of its own [[kaizen:task <project folder> | <the goal, one line>]]; the board saves it in that project's Tasks list without starting anything. Do not ask the lite/full question for this, and do not edit files to fake a task. To add something to a task that already exists (a note, an extra requirement, a change), write [[kaizen:task-add <project folder> | <task id from the list> | <what to add, one line>]]; the board sends it to that task like the task page's message box.
-${OFFER}
-For a skill other than a run, once they say yes, read that skill's SKILL.md and follow it here in the chat.
-When the user asks you to develop, fix, change or enhance something (not a question, analysis or reading), first ask which way, as numbered options, and do nothing until they pick:
-1. Start a kaizen run for it: lite (cheap, one session) or full (independent review), with which agent (installed: ${board.agents.join(", ") || "none"}), in which project.
-2. Let you handle it here in the chat.
-For 1, once they pick, write on a line of its own [[kaizen:run <project folder> | <lite or full> | <agent> | <the request, one line>]]; the board starts the run in that project and it shows there. Do not start it yourself with /kaizen. For 2, do the work directly.
+${simple ? SIMPLE_WAYS : `${OFFER}\nFor a skill other than a run, once they say yes, read that skill's SKILL.md and follow it here in the chat.\n${WAYS(board)}`}
 Keep replies short.
 [end of context]
 
@@ -237,6 +250,51 @@ const projectRules = (project: string | undefined) => {
 const CLAUDE_DENY = ["Bash(kaizen uninstall:*)", "Bash(kaizen upgrade:*)", "Bash(kaizen prune:*)"];
 
 // One `claude -p --output-format stream-json` line as page events. `tools` remembers each tool call until its result arrives.
+// What a Claude edit replaced: its result carries the whole file as it was (null for a file it made).
+export function editOf(line: string): { path: string; before: string | null } | null {
+  if (!line.includes('"originalFile"')) return null;
+  let e: any;
+  try { e = JSON.parse(line); } catch { return null; }
+  const r = e?.type === "user" ? e.tool_use_result : null;
+  if (!r || typeof r.filePath !== "string" || !(r.originalFile === null || typeof r.originalFile === "string")) return null;
+  // null is a new file only when the tool says it made one; any other null is content it did not send.
+  if (r.originalFile === null && r.type !== "create") return null;
+  return { path: r.filePath, before: r.originalFile };
+}
+type Kept = { path: string; before: string | null; after: string }; // after: hash of what the reply left there
+const hashOf = (path: string) => { try { return createHash("sha256").update(readFileSync(path)).digest("hex"); } catch { return ""; } };
+const undoFile = (base: string, chat: string, id: string) => join(base, "chats", chat, "undo", `${id}.json`);
+function keepUndo(base: string, chat: string, reply: Msg, kept: Map<string, Kept>) {
+  if (!kept.size) return;
+  const id = reply.undo?.id ?? randomUUID(), f = undoFile(base, chat, id);
+  try {
+    // A reply that went on after a project switch adds to what it had: the oldest "before" of a file stays.
+    const old: Kept[] = reply.undo && existsSync(f) ? JSON.parse(readText(f)) : [];
+    const all = new Map(old.map((k) => [k.path, k]));
+    for (const k of kept.values()) all.set(k.path, { ...k, before: all.has(k.path) ? all.get(k.path)!.before : k.before });
+    mkdirSync(dirname(f), { recursive: true });
+    writeFileSync(f, JSON.stringify([...all.values()]), { mode: 0o600 });
+    reply.undo = { id, files: [...all.keys()].map((x) => basename(x)) };
+  } catch { /* no copy, no Undo: the change itself stands */ }
+}
+/** Puts back every file a reply changed, all or none: a file changed since then stops it. */
+export function undoReply(base: string, chatId: string, undoId: string, allowed: string[]): string | null {
+  if (busy(base, chatId)) return "This chat is still working";
+  const c = readChat(base, chatId), m = c?.messages.find((x) => x.undo?.id === undoId);
+  if (!c || !m) return "Nothing to undo";
+  if (m.undo!.done) return "Already undone";
+  let kept: Kept[];
+  try { kept = JSON.parse(readText(undoFile(base, chatId, undoId))); } catch { return "The saved copy is gone"; }
+  if (kept.some((k) => !allowed.some((d) => isInside(d, k.path)))) return "A file is outside your projects";
+  const moved = kept.filter((k) => hashOf(k.path) !== k.after);
+  if (moved.length) return `${moved.map((k) => basename(k.path)).join(", ")} changed since then, so nothing was undone`;
+  for (const k of kept) k.before === null ? rmSync(k.path, { force: true }) : writeFileSync(k.path, k.before);
+  m.undo!.done = true;
+  save(base, c);
+  return null;
+}
+const isInside = (dir: string, path: string) => { const r = relative(resolve(dir), resolve(path)); return !!r && !r.startsWith("..") && !isAbsolute(r); };
+
 export function parseClaudeLine(line: string, tools: Map<string, Step>): (Event | { t: "thread"; id: string })[] {
   let e: any;
   try { e = JSON.parse(line); } catch { return []; }
@@ -264,7 +322,7 @@ export function parseClaudeLine(line: string, tools: Map<string, Step>): (Event 
 }
 
 // project: where a new chat starts (a state dir the board knows), ignored for an existing chat.
-export function sendChat(base: string, id: string | null, text: string, project: string | null, board: Board, emit: (e: Event) => void, reuseReply = false, uploads: Upload[] = []): string | null {
+export function sendChat(base: string, id: string | null, text: string, project: string | null, board: Board, emit: (e: Event) => void, reuseReply = false, uploads: Upload[] = [], simple = false): string | null {
   const now = new Date().toISOString();
   let c = id ? readChat(base, id) : null;
   if (id && !c) return "no such chat";
@@ -331,7 +389,7 @@ export function sendChat(base: string, id: string | null, text: string, project:
     save(base, chat);
     return reply.error;
   }
-  p.stdin.write(brief(chat, board) + text + (files.length ? `\n\nAttached files (read these paths as needed):\n${files.map((f) => `- ${f.name}: ${f.path}`).join("\n")}` : ""));
+  p.stdin.write(brief(chat, board, simple) + text + (files.length ? `\n\nAttached files (read these paths as needed):\n${files.map((f) => `- ${f.name}: ${f.path}`).join("\n")}` : ""));
   p.stdin.end();
   // Read alongside stdout: an undrained stderr pipe fills and stalls the agent.
   const errText = new Response(p.stderr).text();
@@ -348,8 +406,13 @@ export function sendChat(base: string, id: string | null, text: string, project:
     let run: RunAsk | null = null;
     let task: TaskAsk | null = null;
     let taskAdd: TaskAddAsk | null = null;
+    const kept = new Map<string, Kept>();
     const take = (line: string) => {
-      if (agent === "claude") return void parseClaudeLine(line, tools).forEach(handle);
+      if (agent === "claude") {
+        const e = editOf(line);
+        if (e) kept.set(e.path, { path: e.path, before: kept.has(e.path) ? kept.get(e.path)!.before : e.before, after: hashOf(e.path) });
+        return void parseClaudeLine(line, tools).forEach(handle);
+      }
       const e = parseLine(line);
       if (e) handle(e);
     };
@@ -395,6 +458,7 @@ export function sendChat(base: string, id: string | null, text: string, project:
       if (move && !stopped) await moveChat(chat, reply, move, board, emit);
     } finally {
       delete reply.activity;
+      keepUndo(base, chat.id, reply, kept);
       chat.updated = new Date().toISOString();
       save(base, chat);
       live.delete(key);
@@ -426,25 +490,25 @@ async function startRun(reply: Msg, ask: RunAsk, board: Board, emit: (e: Event) 
 
 // Save the goal the user asked for as a task: only in a listed project.
 function addTask(reply: Msg, ask: TaskAsk, board: Board, emit: (e: Event) => void) {
-  const step = (text: string, ok: boolean) => { const s: Step = { kind: "project", text, ok }; reply.steps!.push(s); emit({ t: "step", step: s }); };
   const p = findProject(board, ask.project);
+  const step = (text: string, ok: boolean, id?: string) => { const s: Step = { kind: "project", text, ok, ...(id ? { task: { id, dir: p!.dir } } : {}) }; reply.steps!.push(s); emit({ t: "step", step: s }); };
   if (!p) return step(`No project ${ask.project} on the board`, false);
   if (!ask.goal) return step("No goal for the task", false);
   const r = board.task(p.dir, ask.goal);
   if ("error" in r) return step(`Could not add the task: ${r.error}`, false);
-  step(`Added a task in ${p.label}`, true);
+  step(`Added a task in ${p.label}`, true, r.id);
   emit({ t: "run", dir: p.dir });
 }
 
 // Send text to a task the board lists, by id, in a listed project.
 function addToTask(reply: Msg, ask: TaskAddAsk, board: Board, emit: (e: Event) => void) {
-  const step = (text: string, ok: boolean) => { const s: Step = { kind: "project", text, ok }; reply.steps!.push(s); emit({ t: "step", step: s }); };
   const p = findProject(board, ask.project);
+  const step = (text: string, ok: boolean, id?: string) => { const s: Step = { kind: "project", text, ok, ...(id ? { task: { id, dir: p!.dir } } : {}) }; reply.steps!.push(s); emit({ t: "step", step: s }); };
   if (!p) return step(`No project ${ask.project} on the board`, false);
   if (!ask.id || !ask.text) return step("Need a task id and the text to add", false);
   const r = board.taskAdd(p.dir, ask.id, ask.text);
   if ("error" in r) return step(`Could not add to the task: ${r.error}`, false);
-  step(`Added to a task in ${p.label}`, true);
+  step(`Added to a task in ${p.label}`, true, ask.id);
   emit({ t: "run", dir: p.dir });
 }
 
