@@ -1,10 +1,13 @@
 [
   {
     "version": "1.95.1",
-    "highlights": [],
-    "fixes": [
-      "Simple view: a task the chat makes shows its card and Start button right away."
-    ]
+    "highlights": [
+      {
+        "title": "Tasks show right away",
+        "text": "In the Simple view, a task the chat makes now shows its card and Start button at once."
+      }
+    ],
+    "fixes": []
   },
   {
     "version": "1.95.0",
