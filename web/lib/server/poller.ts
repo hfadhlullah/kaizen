@@ -132,9 +132,20 @@ export async function refreshEvery() {
 
 // ---- the reads that follow a new all-projects snapshot
 let tasksAt = 0,
-  tasksReading = false;
+  tasksReading = false,
+  tasksDue: ReturnType<typeof setTimeout> | undefined; // asked for too soon: read once more when the gap ends
 export async function readTasks() {
-  if (tasksReading || Date.now() - tasksAt < TASKS_GAP) return;
+  const gap = tasksAt + TASKS_GAP - Date.now();
+  if (tasksReading || gap > 0) {
+    tasksDue ??= setTimeout(
+      () => {
+        tasksDue = undefined;
+        void readTasks();
+      },
+      Math.max(gap, 100),
+    );
+    return;
+  }
   tasksReading = true;
   tasksAt = Date.now();
   try {
@@ -170,14 +181,20 @@ export async function readShells(): Promise<boolean> {
 // each all-projects snapshot. The Notebook starts this too; Video lists no projects. Returns the function that stops it.
 export function startRailFeed(withShells = false) {
   void readTasks();
-  return onServer(
-    (s) => s.every,
-    () => {
-      void readSources();
-      void readTasks();
-      if (withShells) void readShells();
-    },
-  );
+  const every = onServer(
+      (s) => s.every,
+      () => {
+        void readSources();
+        void readTasks();
+        if (withShells) void readShells();
+      },
+    ),
+    // A task saved without a run (the chat adds them) changes nothing in the snapshot, only this list.
+    changes = onServer(
+      (s) => s.changed,
+      () => void readTasks(),
+    );
+  return () => (every(), changes());
 }
 
 // ---- the event stream: a change reloads the board quietly; a new server start reloads the page

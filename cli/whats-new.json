@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.95.1",
+    "highlights": [],
+    "fixes": [
+      "Simple view: a task the chat makes shows its card and Start button right away."
+    ]
+  },
+  {
     "version": "1.95.0",
     "highlights": [
       {

@@ -76,3 +76,27 @@ test("the side menu's counts", () => {
   expect(iceNewCount(null)).toBe(0);
   expect(liveTerminals([run("a", { pty: { alive: true } }), run("b")], [{}, {}])).toBe(3);
 });
+
+test("a task saved in the chat shows without a refresh: the server's change alone re-reads the tasks, even inside the gap", async () => {
+  const was = globalThis.fetch;
+  let n = 0;
+  globalThis.fetch = (async (u: string) =>
+    u.startsWith("/tasks")
+      ? Response.json({ tasks: [{ id: "t" + ++n }] })
+      : Response.json({})) as unknown as typeof fetch;
+  const { startRailFeed } = await import("./poller.ts");
+  const { getServer, setServer } = await import("./server-store.ts");
+  const stop = startRailFeed();
+  try {
+    await Bun.sleep(20);
+    expect(n).toBe(1);
+    setServer((s) => ({ changed: s.changed + 1 }));
+    setServer((s) => ({ changed: s.changed + 1 }));
+    await Bun.sleep(2200);
+    expect(n).toBe(2);
+    expect(getServer().tasks).toEqual([{ id: "t2" }] as never);
+  } finally {
+    stop();
+    globalThis.fetch = was;
+  }
+});
