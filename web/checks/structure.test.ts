@@ -103,6 +103,7 @@ const BY_DESIGN: Record<string, [string, RegExp]> = {
     "xterm engine: its toolbar, find box, reconnect strip and the phone key bar are hand-built (see EXEMPT); kept whole because its soft-keyboard behaviour (pointerdown + preventDefault) cannot be tested without a phone",
     /new Terminal\(|xterm/i,
   ],
+  "term/term-touch.ts": ["finger selection over xterm: its handles and Copy / Paste menu follow the terminal's cells", /touch/],
   "annotate/annotate.ts": ["script injected into the previewed page, where no React exists", /addEventListener/],
   "editor/editor.ts": [
     "CodeMirror engine of the Editor pane (its own bundle, dist/editor.js, no React): the view, the languages and the merge view",
@@ -149,6 +150,10 @@ const EXEMPT: Record<string, [number, string]> = {
   "term/term.ts": [
     33,
     "xterm's own bundle (term.js, no React): find box, icon buttons (search, paste, mic), reconnect strip, and the phone key bar with its Attach key, whose pointerdown + preventDefault keeps the soft keyboard open",
+  ],
+  "term/term-touch.ts": [
+    4,
+    "part of xterm's own bundle (term.js, no React): the two selection handles, the Copy / Paste menu and its buttons, and the textarea an insecure page copies through",
   ],
   "editor/editor.ts": [
     1,

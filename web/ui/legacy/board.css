@@ -569,6 +569,10 @@ body.termv #terms{flex:1;min-height:0;display:flex;flex-direction:column;gap:0;p
 @media(min-width:641px){}
 @media(max-width:640px){html body.term-keyboard{position:fixed;inset:var(--term-viewport-top) 0 auto;height:var(--term-viewport-height)!important;max-height:var(--term-viewport-height)!important;min-height:0!important;padding-bottom:0}.term-keyboard .termkeys{padding-bottom:0}}
 /* Termius-sized phone accessories: composer toggle, keyboard rows, two panel tabs. */
+.termsel{position:absolute;left:0;top:0;z-index:7;display:flex;padding:3px;border-radius:12px;border:1px solid var(--line);background:var(--bg-2);box-shadow:0 6px 24px #0006}.termsel[hidden],.termsel [hidden],.termgrip[hidden]{display:none}
+body .termsel button{height:44px;min-width:64px;padding:0 16px;border:0;border-radius:9px;background:transparent;color:var(--ink-hi);font:500 14px var(--font)}body .termsel button:active{background:var(--hover)}
+.termgrip{position:absolute;left:0;top:0;z-index:6;width:44px;height:44px;margin-left:-22px;touch-action:none}.termgrip::after{content:"";position:absolute;top:0;left:22px;width:18px;height:18px;background:var(--accent);border-radius:0 50% 50% 50%}.termgrip.a::after{left:4px;border-radius:50% 0 50% 50%}
+@media(pointer:coarse){.term .xterm{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
 .termkeys{flex:none;padding-bottom:env(safe-area-inset-bottom);border-radius:16px 16px 0 0;overflow:hidden}
 .termkeys .compose{padding:8px 10px;gap:8px;align-items:center}
 .termkeys .compose input{height:40px;padding:0 12px;border-radius:10px}

@@ -366,6 +366,12 @@ names under Settings → Keyboard & Dictation → *My words*, separated by comma
 them: `dev VM, Kubernetes`. A handful works best (400 characters are used). It needs whisper.cpp on
 your computer.
 
+### Copy and paste in a terminal on a phone
+
+Hold a finger on a word until it is marked, then drag to take more, or move either end by its
+handle. **Copy** and **Paste** appear beside it. Holding an empty spot gives Paste alone. A swipe
+still scrolls, and a tap still presses what is there.
+
 ### The Icebox on a phone
 
 **Cards** and **List** at the top switch between a two-column grid of pictures and links, and rows you can swipe. Tap a card to open it; closing it goes back to the grid.

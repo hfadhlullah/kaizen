@@ -1,24 +1,26 @@
 ---
 description: A board terminal on a phone: the key bar and message box, the keys panel and history, hold Space to move the cursor, fitting above the soft keyboard
 tags: [project, web-board]
-sources: [web/term/term.ts, web/lib/phone/space-drag.ts, web/lib/phone/swipe-key.ts, web/lib/terminal/viewport.ts, cli/term-history.ts, cli/term-history.test.ts]
-updated: 2026-12-30
+sources: [web/term/term.ts, web/term/term-touch.ts, web/term/term-touch.test.ts, web/lib/phone/space-drag.ts, web/lib/phone/swipe-key.ts, web/lib/terminal/viewport.ts, cli/term-history.ts, cli/term-history.test.ts]
+updated: 2026-12-31
 ---
 # Terminal on phone
 
 Part of [[Web board]].
 
 ## In plain words
-On a phone a terminal gets what a touch keyboard lacks. Under it sits a box to type a message to the agent, a row of keys such as Esc, the arrows and Ctrl, and a bigger panel with more keys and a history of what you sent before. Holding Space and sliding moves the cursor. A large key at the side is the microphone, or Enter if you swipe it. The page shrinks to stay above the phone's keyboard, so the terminal is never hidden behind it.
+On a phone a terminal gets what a touch keyboard lacks. Under it sits a box to type a message to the agent, a row of keys such as Esc, the arrows and Ctrl, and a bigger panel with more keys and a history of what you sent before. Holding Space and sliding moves the cursor. A large key at the side is the microphone, or Enter if you swipe it. Hold a finger on text and drag to copy it. The page shrinks to stay above the phone's keyboard, so the terminal is never hidden behind it.
 
 ## What it does
 - On a coarse pointer `web/term/term.ts` adds a bar (`.termkeys`) right after the terminal: the message box, a swipeable chip row, a Ctrl letter pad, a ⋯ menu, a keys panel and a History panel.
 - The phone's own keyboard stays shut over the terminal (`inputMode = "none"`) until Raw keyboard asks for it; the message box has its own.
 - A tap reaches an agent that tracks the mouse as the browser's own click. When none follows within 400 ms, `touchEnd` sends the press and release itself, and a later click is dropped, so it is never sent twice.
+- Holding for 400 ms (`HOLD_MS`) selects the word under the finger; dragging takes more, the handles move either end, and a small menu has Copy and Paste (only Paste on a blank spot). A swipe still scrolls, a tap still clicks.
 - `web/lib/terminal/viewport.ts` fits the app to the visible area while a terminal, the message box or the Editor has focus.
 
 ## Where it lives
 - `web/term/term.ts` — the whole bar: chips, `ctrlpad`, `tmore`, the composer form, the keys grid (`termgrid`), History, the dock, the big mic / Enter key (`.micbig`).
+- `web/term/term-touch.ts` — `touchSelect`: the hold, drag, handles (`.termgrip`) and menu (`.termsel`); `wordAt`, `reach`, `spanOf` are the tested maths; `copyText` and `lastCopied`.
 - `web/lib/phone/space-drag.ts` — the hold-and-slide maths: a 6 px dead zone (`DEAD`), then one step per 14 px across (`STEP_X`) and per 28 px up or down (`STEP_Y`); `bindSpaceDrag(el, {onStep, onTap})` uses pointer capture; a tap calls `onTap`, a slide never types. Tested beside it.
 - `web/lib/phone/swipe-key.ts` — `bindSwipeKey`: a key with two faces, swiped sideways (at least `FLIP`, 22 px) to change which one a tap presses. Tested beside it.
 - `web/lib/terminal/viewport.ts` — `keyboardViewport` (pure, tested) and `trackTerminalViewport`.
@@ -31,6 +33,13 @@ On a phone a terminal gets what a touch keyboard lacks. Under it sits a box to t
 - Message box (placeholder "Paste text here..."): the phone's Enter submits it; the text is typed, then Enter follows a moment later, so a TUI does not take it as a paste. Beside it: a `␣` key shown only while the box has focus (`.cspace`), a paperclip (Attach a file: any file, saved on the board's computer by `POST /term-file`, its path typed in), and Raw keyboard, which focuses xterm directly.
 - Keys panel: opening it dismisses the native keyboard and replaces the chip row with grouped shortcuts, including F1–F12 and a full-width Space; the footer has Keyboard and History tabs. Focusing the message box closes it.
 - History: the last 100 distinct messages sent from this browser (localStorage `kz-term-history`) merged with the shell history from the board's computer; a filter box searches both. Picking an entry fills the message box without sending.
+
+### Select, copy, paste
+- xterm selects with a mouse only, so the range is kept here and drawn with `term.select`. It works in an agent that tracks the mouse too.
+- xterm drops the selection each time a program turns mouse tracking on again, which agents may do with every redraw: it is put back. Typing, a resize or a change of screen ends it.
+- Copy gives the text as it was when picked, not what the agent has drawn there since.
+- Held at the top or bottom edge, a drag scrolls on through the scrollback. In an agent that draws its own full screen only what is on screen can be selected.
+- Without a readable clipboard (refused, or a page over plain http) Copy uses `execCommand`, and Paste types what was last copied from a terminal on this page, or says to hold the message box and paste there.
 
 ### Hold Space and slide
 - A web page cannot read the phone keyboard's own Space-trackpad gesture, and the board hides that keyboard over xterm, so the gesture lives on keys the board draws.

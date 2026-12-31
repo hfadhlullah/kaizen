@@ -10,6 +10,7 @@ import { SearchAddon } from "@xterm/addon-search";
 import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { fontRead, fontSet, fontStep } from "../lib/terminal/term-font.ts";
 import { imageFiles, osc52Text, pathsText } from "./term-paste.ts";
+import { lastCopied, touchSelect } from "./term-touch.ts";
 import type { TermMic } from "../lib/core/term-handle.ts";
 import { bindSpaceDrag, type CaretDir } from "../lib/phone/space-drag.ts";
 import { bindSwipeKey } from "../lib/phone/swipe-key.ts";
@@ -506,7 +507,8 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
     b.addEventListener("kz-talk", press);
     return { b, press };
   };
-  let stopViewport = () => {};
+  let stopViewport = () => {},
+    fingers: ReturnType<typeof touchSelect> | null = null;
   if (matchMedia("(pointer: coarse)").matches) {
     const arrow = (c: string) => () => `\x1b${term.modes.applicationCursorKeysMode ? "O" : "["}${c}`;
     const paste = async () => {
@@ -515,10 +517,10 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
         const type = it.types.find((t) => t.startsWith("image/"));
         if (type) return sendImage(await it.getType(type));
       }
-      navigator.clipboard?.readText().then(
-        (t) => t && term.paste(t),
-        () => {},
-      );
+      // Not readable (refused, or a page over plain http has no clipboard at all): what was last copied from a terminal here.
+      const text = await (navigator.clipboard?.readText?.().catch(() => null) ?? null);
+      if (text || (text === null && lastCopied())) term.paste(text || lastCopied());
+      else if (text === null) note("The browser blocked the clipboard: hold the message box and choose Paste");
     };
     const picker = document.createElement("input");
     picker.type = "file";
@@ -924,6 +926,7 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
       bar.classList.add("hasmic");
     }
     el.after(bar);
+    fingers = touchSelect(term, el, { paste: () => void paste(), note, signal: pasteOff.signal });
     stopViewport = trackTerminalViewport();
   }
   // xterm.js has no touch scrolling, so on a phone a swipe did nothing. Each line's
@@ -946,11 +949,13 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
     clearTimeout(tapWait);
     const onScreen = e.target instanceof Element && e.target.closest(".xterm");
     tap = lastY !== null && onScreen ? { x: e.touches[0].clientX, y: lastY, t: Date.now() } : null;
+    fingers?.start(e, () => (tap = null));
   };
   const touchEnd = (e: TouchEvent) => {
     const a = tap,
       p = e.changedTouches[0];
     tap = null;
+    if (fingers?.end(e)) return;
     if (!a || !p || Math.hypot(p.clientX - a.x, p.clientY - a.y) > 10 || Date.now() - a.t > 500) return;
     const at = cellAt(a.x, a.y);
     tapWait = setTimeout(() => {
@@ -965,6 +970,7 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
   };
   const touchMove = (e: TouchEvent) => {
     if (lastY === null || e.touches.length !== 1) return;
+    if (fingers?.move(e)) return;
     const screen = el.querySelector<HTMLElement>(".xterm-screen");
     const cell = (screen?.clientHeight || el.clientHeight) / term.rows;
     const t = e.touches[0];
@@ -977,7 +983,8 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
   };
   el.addEventListener("touchstart", touchStart, { passive: true });
   el.addEventListener("touchmove", touchMove, { passive: false });
-  el.addEventListener("touchend", touchEnd, { passive: true });
+  el.addEventListener("touchend", touchEnd, { passive: false });
+  el.addEventListener("touchcancel", touchEnd, { passive: false });
   el.addEventListener("mousedown", mouseCame, true);
   // Top-right strip: search the output (all devices; Ctrl/Cmd+Shift+F from the terminal)
   // and, with a mouse, Paste — phones already have Paste in the key bar.
@@ -1167,6 +1174,8 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
     el.removeEventListener("touchstart", touchStart);
     el.removeEventListener("touchmove", touchMove);
     el.removeEventListener("touchend", touchEnd);
+    el.removeEventListener("touchcancel", touchEnd);
+    fingers?.stop();
     el.removeEventListener("mousedown", mouseCame, true);
     clearTimeout(tapWait);
     typed.dispose();
