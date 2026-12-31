@@ -2,7 +2,7 @@
 description: The board server: what cli/web.ts serves, its main routes by topic, automations and orchestration, and which note holds guards, updates and file routes
 tags: [project, web-board]
 sources: [cli/web.ts, cli/state.ts, cli/install.ts, cli/settings.ts, cli/automations.ts, cli/logo.ts, cli/hermes.ts, cli/usage.test.ts, web/components/settings/automation-rows.tsx, web/components/settings/orchestration-flow.tsx, web/pages/board/main.ts, web/pages/board/use-boot.ts, web/lib/run/panel-store.ts, web/lib/run/panel-actions.ts, web/lib/run/use-panel-run.ts, web/lib/run/panel-derive.ts, web/checks/structure.test.ts, web/dist/term.css]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 # Server and routes
 
@@ -12,6 +12,7 @@ Part of [[Web board]].
 The program behind the board. It hands the pages to your browser, answers their questions about your projects, starts agents and terminals when you ask, and runs a few jobs in the background, such as schedules that start a run by themselves. Who may reach it, how it updates itself and how it serves files each have their own note, linked below.
 
 ## What it does
+- GET `/shell/request?key=…` accepts a live board Codex terminal key and checks the origin. It uses the resumed ID or matches the account, working folder and launch window to find the first user prompt.
 `cli/web.ts` is one `Bun.serve` server (`web()`): pages and bundles from `web/html` and `web/dist`, JSON routes, a server-sent `/events` stream that makes open pages reload their state, and WebSockets for terminals (`/pty`) and language servers (`/lsp`). Every request passes the Host check first; every write passes `strict()` ([[Web board/Server guards and hosts]]). The server keeps no current project: a page names its project with the `x-kz-dir` header or a `dir` parameter, and the handler resolves it per request.
 
 ## Where it lives

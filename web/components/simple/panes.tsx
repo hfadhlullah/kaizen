@@ -32,6 +32,7 @@ import {
   runApp,
   setSimple,
   showOpen,
+  useEmptyJoke,
   useSimple,
   useView,
   whereOf,
@@ -39,6 +40,7 @@ import {
 } from "@lib/simple";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@web/ui";
 import { AddMenu } from "./add-menu.tsx";
+
 import { OpenMark, useNarrow } from "./parts.tsx";
 
 const newId = () => "tab-" + crypto.randomUUID().slice(0, 8),
@@ -69,6 +71,42 @@ const pct = (v: number) => `${v * 100}%`,
     const [x] = inside(e);
     return x < 0.25 ? "before" : x > 0.75 ? "after" : "in";
   };
+
+// Original lines for the terminal workspace. Keep them short enough to read on a phone.
+const EMPTY_SESSION_JOKES = [
+  "No work today, boss? The plus button looks suspiciously available.",
+  "Is this a day off, or are we waiting for the build to fail on its own?",
+  "This workspace is so empty, even the cursor took a lunch break.",
+  "The agents heard there was no work and scheduled a team nap.",
+  "I asked the terminal what it was working on. It said, “Myself.”",
+  "There’s room for four panes and exactly zero plans.",
+  "The keyboard is starting to think it’s decorative.",
+  "The agents formed a committee to investigate the lack of assignments.",
+  "No job on the board. Should I tell the agents to put their feet up?",
+  "The terminal is practicing its impression of a black hole.",
+  "We gave the CPU a break. It asked if this was a permanent arrangement.",
+  "The build passed. We didn’t run it, but morale is high.",
+  "No windows open. Excellent work on the heating bill.",
+  "The cursor had one job and is still waiting for the paperwork.",
+  "This empty screen has already exceeded its silence targets.",
+  "The agents are one quiet minute away from starting a book club.",
+  "Even the loading spinner found something else to do.",
+  "I’d open a terminal myself, but apparently I need adult supervision.",
+  "The terminal brought a lunch. It’s beginning to wonder why.",
+  "Good news. Every open session is working perfectly.",
+  "I checked the logs. They’re enjoying a quiet afternoon.",
+  "The agents are ready. One of them even wore a tie.",
+  "Nothing to run? The keyboard just let out a little sigh.",
+  "The workspace has decided to pursue a career in minimalism.",
+  "No urgent fires today. The fire extinguisher looks disappointed.",
+  "The plus button has been rehearsing its big moment.",
+  "We could schedule a meeting about the lack of work. Or we could open a terminal.",
+  "The terminal is free all afternoon, in case you were wondering.",
+  "The debugger is off duty and refuses to look at JavaScript socially.",
+  "I told the shell to make itself at home. It’s already in slippers.",
+  "The queue is empty. Somebody check whether we accidentally finished everything.",
+  "This much free space usually comes with a rent increase.",
+] as const;
 
 export function Panes({
   project,
@@ -103,6 +141,8 @@ export function Panes({
     inCur = cur ? leaves(cur.tree) : [],
     focus = inCur.includes(at) ? at : cur?.focus,
     get = (id?: string) => shown.find((o) => o.key === id);
+  const empty = settled && !cur;
+  const joke = useEmptyJoke(EMPTY_SESSION_JOKES, empty, project);
   useEffect(() => {
     if (phone || !settled) return;
     const next = list.map((s) => (s === cur && focus && s.focus !== focus ? { ...s, focus } : s));
@@ -157,8 +197,7 @@ export function Panes({
   useEffect(() => {
     if (turn && !phone && (place?.kind === "agent" || place?.kind === "shell")) toPane();
   }, [turn]);
-  // The pane in use fills the window, over the menu and the tabs, until the same key or its button; another pane or tab then shows
-  // the same way. A page over the terminals ends it.
+  // The current tab fills the window with all of its panes. Leaving the terminal page ends it.
   const [zoomed, setZoom] = useState(false),
     zoom = zoomed && !phone && tab === "terminal" && !!cur;
   useEffect(() => {
@@ -396,30 +435,35 @@ export function Panes({
         )}
         {end}
       </div>
-      {!cur && (
-        <p className="grid flex-1 place-content-center p-6 text-center text-[15px] text-muted-foreground">
-          Nothing is open. Press + for an agent, a terminal or a browser.
-        </p>
+      {empty && (
+        <div className="grid flex-1 place-content-center gap-2 p-6 text-center">
+          <p className="max-w-md text-[17px] font-medium text-foreground">{joke}</p>
+          <p className="text-[14px] text-muted-foreground">Press + to open an agent, terminal or browser.</p>
+        </div>
       )}
       <div
         ref={area}
-        className={cn("relative min-h-0 flex-1", !cur && "hidden", drag && "[&_iframe]:pointer-events-none")}
+        className={cn(
+          "min-h-0 flex-1",
+          zoom ? "fixed inset-0 z-40 bg-background" : "relative",
+          !cur && "hidden",
+          drag && "[&_iframe]:pointer-events-none",
+        )}
       >
         {shown
           .filter((o) => seen.current.has(o.key))
           .map((o) => {
             const r = panes[o.key],
-              full = zoom && o.key === focus,
+              restore = zoom && o.key === focus,
               edge = over.startsWith("pane:" + o.key + ":") ? (over.slice(-1) as keyof typeof HALF) : null;
             return (
               <div
                 key={o.key}
                 data-pane-of={o.title}
                 data-key={o.key}
-                style={r && !full ? { left: pct(r.l), top: pct(r.t), width: pct(r.w), height: pct(r.h) } : undefined}
+                style={r ? { left: pct(r.l), top: pct(r.t), width: pct(r.w), height: pct(r.h) } : undefined}
                 className={cn(
-                  "flex min-h-0 min-w-0 flex-col overflow-hidden",
-                  full ? "fixed inset-0 z-40 bg-background" : "absolute",
+                  "absolute flex min-h-0 min-w-0 flex-col overflow-hidden",
                   !r && "invisible inset-0 -z-10",
                 )}
                 inert={!r}
@@ -443,13 +487,13 @@ export function Panes({
                     });
                 }}
               >
-                {(split || full) && r && (
+                {(split || zoom) && r && (
                   <div
-                    {...(!full && grab(o.key))}
+                    {...(split && grab(o.key))}
                     data-bar={o.title}
                     className={cn(
                       "chrome flex h-9 flex-none items-center gap-2 border-b border-border pl-4 pr-2 text-[13px]",
-                      !full && "cursor-grab",
+                      split && "cursor-grab",
                       o.key === focus ? "font-medium" : "text-muted-foreground",
                     )}
                   >
@@ -458,7 +502,7 @@ export function Panes({
                       {o.title}
                       {whereOf(o) && <span className="text-muted-foreground"> {whereOf(o)}</span>}
                     </span>
-                    {full && (
+                    {restore && (
                       <IconButton
                         size="sm"
                         icon="min"
@@ -466,7 +510,7 @@ export function Panes({
                         onClick={() => (setZoom(false), toPane())}
                       />
                     )}
-                    {!full && (
+                    {split && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <IconButton size="sm" icon="more" label={`Move ${o.title}`} />

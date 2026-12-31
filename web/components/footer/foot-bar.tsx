@@ -1,6 +1,5 @@
 import { ResourcesButton } from "@components/resources";
 import { UsageChips } from "@components/phone";
-import { WakeSign } from "@components/shared";
 import { host, cn } from "@lib/core";
 import { loadUsage, terminalsTitle, useFooter } from "@lib/footer";
 import { useLiveTerminals } from "@lib/server";
@@ -34,7 +33,6 @@ export function FootBar() {
         </button>
       )}
       <span className="flex-1" />
-      <WakeSign onOpen={() => host.openSettings("Hey Kaizen")} />
       <span className="kz-keep contents">
         <ResourcesButton />
       </span>

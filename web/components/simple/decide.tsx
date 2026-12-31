@@ -73,6 +73,7 @@ export function Long({
   );
 }
 export const askedText = (i: Item, d: Detail) =>
+  d.sessionRequest ||
   cleanRequest(
     d.data?.task.messages?.find((m) => m.role === "user")?.text || d.run?.request || i.task?.goal || "",
   ).trim();

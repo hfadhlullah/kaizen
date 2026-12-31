@@ -1119,6 +1119,12 @@ await Bun.sleep(10);
 go("codex", "r2");
 await Bun.sleep(10);
 roll(B, Date.now(), P);
+out.emptyRequest = S.codexRequest(B);
+fs.appendFileSync(join(day, "rollout-x-" + A + ".jsonl"), [
+  { type: "response_item", payload: { role: "user", content: "injected instructions" } },
+  ...["check the second room book in nadaaksara", "later"].map(message => ({ type: "event_msg", payload: { type: "user_message", message } }))
+].map(x => JSON.stringify(x)).join("\\n"));
+out.request = S.codexRequest(A);
 await Bun.sleep(10);
 // r3, asked first, never takes r1's or r2's: a conversation begun after the tool's next launch is not its.
 const r3 = go("codex", "r3");
@@ -1160,6 +1166,8 @@ console.log(JSON.stringify(out));`;
     const [startFlag, freshFlag, sameId, gResume] = out.gemini;
     expect([startFlag, freshFlag, sameId]).toEqual(["--session-id", "--session-id", false]);
     expect(gResume[1]).toBe("--resume");
+    expect(out.emptyRequest).toBe("");
+    expect(out.request).toBe("check the second room book in nadaaksara");
     expect(out.codex).toEqual([
       ["codex", "/kaizen x"],
       ["codex", "resume", "00000000-0000-7000-8000-00000000000a", "-m", "gpt-5", "/kaizen x"],

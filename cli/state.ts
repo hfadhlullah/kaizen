@@ -155,7 +155,7 @@ export const promptArgs = (cmd: string, prompt: string) => prompt ? [...(PROMPT_
 export const plainModel = (m: string) => /^[A-Za-z0-9][\w.:\/@-]{0,79}$/.test(m);
 
 // The tool's own block in the first config.yml of the chain that has one.
-function agentConfig(projectDir: string, cmd: string, configText?: string) {
+export function agentConfig(projectDir: string, cmd: string, configText?: string) {
   // ponytail: regex over the yaml, like detectDefaultAgent; a parser when a third key needs it
   const re = new RegExp(`^agent:\\n(?:[ \\t][^\\n]*\\n)*?[ \\t]+${cmd}:[ \\t]*(\\{[^}]*\\}|\\n(?:[ \\t]+[a-z]+:.*\\n?)+)`, "m");
   let block: RegExpExecArray | null = null;
@@ -1480,7 +1480,7 @@ type SessionFlags = {
   start?: (id: string) => string[];
   resume: (id: string) => string[];
   has: (cwd: string, id: string) => boolean;
-  find?: (cwd: string, since: number, until: number, taken: Set<string>) => string | null;
+  find?: (cwd: string, since: number, until: number, taken: Set<string>, exactStart?: boolean) => string | null;
 };
 const ls = (dir: string) => { try { return readdirSync(dir); } catch { return []; } };
 const SLACK_MS = 2000;
@@ -1507,7 +1507,7 @@ const SESSION_FLAGS: Record<string, SessionFlags> = {
     resume: (id) => ["resume", id],
     // sessions/YYYY/MM/DD/rollout-<time>-<id>.jsonl, its first line {timestamp, payload: {cwd}}.
     has: (_cwd, id) => codexRollouts(0).some((f) => f.endsWith(`-${id}.jsonl`)),
-    find: (cwd, since, until, taken) => {
+    find: (cwd, since, until, taken, exactStart) => {
       let best: string | null = null, at = until;
       for (const f of codexRollouts(since - 86_400_000)) {
         const id = /-([0-9a-f-]{36})\.jsonl$/.exec(f)?.[1];
@@ -1515,7 +1515,7 @@ const SESSION_FLAGS: Record<string, SessionFlags> = {
         const head = headOf(f);
         const t = Date.parse(/"timestamp":"([^"]+)"/.exec(head)?.[1] ?? "");
         const c = /"cwd":("(?:[^"\\]|\\.)*")/.exec(head)?.[1];
-        try { if (c && JSON.parse(c) === cwd && t >= since - SLACK_MS && t < at) { best = id; at = t; } } catch { /* not a rollout */ }
+        try { if (c && JSON.parse(c) === cwd && t >= since - (exactStart ? 0 : SLACK_MS) && t < at) { best = id; at = t; } } catch { /* not a rollout */ }
       }
       return best;
     },
@@ -1565,11 +1565,28 @@ function codexRollouts(since: number): string[] {
 }
 
 // A rollout's first line can carry the whole system prompt: read only its start.
-function headOf(f: string): string {
+function headOf(f: string, limit = 4096): string {
   try {
     const fd = openSync(f, "r");
-    try { const b = Buffer.alloc(4096); return b.toString("utf8", 0, readSync(fd, b, 0, 4096, 0)); } finally { closeSync(fd); }
+    try { const b = Buffer.alloc(limit); return b.toString("utf8", 0, readSync(fd, b, 0, limit, 0)); } finally { closeSync(fd); }
   } catch { return ""; }
+}
+
+// Only user_message events represent submitted prompts. Role=user also includes injected context.
+export function codexRequest(id: string, account?: string): string {
+  return inAccount("codex", account, () => {
+    const file = codexRollouts(0).find((f) => f.endsWith(`-${id}.jsonl`));
+    if (!file) return "";
+    for (const line of headOf(file, 1024 * 1024).split("\n")) {
+      if (!line.includes('"user_message"')) continue;
+      try {
+        const { type, payload } = JSON.parse(line);
+        if (type === "event_msg" && payload?.type === "user_message" && typeof payload.message === "string")
+          return payload.message.trim();
+      } catch { /* still being written */ }
+    }
+    return "";
+  });
 }
 
 const agyConversations = () => join(home, ".gemini", "antigravity-cli", "conversations");
@@ -1832,7 +1849,7 @@ export const startArgs = (cmd: string, id: string): string[] | null => SESSION_F
 export const resumeArgs = (cmd: string, id: string): string[] => SESSION_FLAGS[cmd]?.resume(id) ?? [];
 // The conversation such a terminal had: the one it is known by when that is on disk (a tool opened and never talked to has
 // none, and resuming it would end at once), else the one its tool began in the folder after `since` and before `next`.
-export function terminalSession(cmd: string, cwd: string, o: { known?: string; since?: number; next?: number; account?: string; taken: Set<string> }): string | null {
+export function terminalSession(cmd: string, cwd: string, o: { known?: string; since?: number; exactStart?: boolean; next?: number; account?: string; taken: Set<string> }): string | null {
   const f = SESSION_FLAGS[cmd];
   if (!f) return null;
   let real = cwd;
@@ -1840,7 +1857,7 @@ export function terminalSession(cmd: string, cwd: string, o: { known?: string; s
   return inAccount(cmd, o.account, () => {
     for (const c of new Set([cwd, real])) {
       if (o.known) { if (f.has(c, o.known)) return o.known; continue; }
-      const found = o.since && f.find ? f.find(c, o.since, Math.min(o.next ?? Infinity, o.since + FIND_WINDOW_MS), o.taken) : null;
+      const found = o.since && f.find ? f.find(c, o.since, Math.min(o.next ?? Infinity, o.since + FIND_WINDOW_MS), o.taken, o.exactStart) : null;
       if (found) return found;
     }
     return null;

@@ -1,5 +1,4 @@
 import { ViewSwitch, Wordmark } from "@components/shell";
-import { WakeSign } from "@components/shared";
 import { ProjectPicker, ShowingPicker } from "@components/project";
 import { BoardModeSwitch, FilterBox, StatusButton } from "@components/board";
 import { TerminalModes } from "@components/terminal";
@@ -26,7 +25,6 @@ function Title() {
         {mark ? <Wordmark label="kaizen" /> : one ? title : project}
         {!one && <span className="in"> / {title}</span>}
       </span>
-      <WakeSign />
     </h1>
   );
 }

@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, chmodS
 import { join, delimiter } from "node:path";
 import { tmpdir } from "node:os";
 import { hostname, platform } from "node:os";
-import { sendChat, runChat, queueChat, dropQueued, sendQueued, readChat, listChats, deleteChat, stopChat, parseLine, parseClaudeLine, undoReply, chatAgent, scopeRule, takeMoves, type Event, type Board, type Upload } from "./chat.ts";
+import { sendChat, runChat, chatModels, setChatModel, queueChat, dropQueued, sendQueued, readChat, listChats, deleteChat, stopChat, parseLine, parseClaudeLine, undoReply, chatAgent, scopeRule, takeMoves, type Event, type Board, type ChatAgent, type Upload } from "./chat.ts";
 
 let root = "", base = "", bin = "", projA = "", projD = "", board: Board, created: string[] = [], runs: string[][] = [];
 const PATH = process.env.PATH;
@@ -26,13 +26,13 @@ const say = (text: string) => `cat <<'J'
 J`;
 const argv = () => readFileSync(join(bin, "argv"), "utf8").trim().split("\n");
 
-function turn(id: string | null, text: string, project: string | null = null, uploads: Upload[] = []) {
+function turn(id: string | null, text: string, project: string | null = null, uploads: Upload[] = [], initialModel?: { agent: ChatAgent; model: string }) {
   const events: Event[] = [];
   return new Promise<{ events: Event[]; why: string | null; id: string }>((res) => {
     const why = sendChat(base, id, text, project, board, (e) => {
       events.push(e);
       if (e.t === "done") res({ events, why: null, id: (events[0] as any).id });
-    }, false, uploads);
+    }, false, uploads, false, [], initialModel);
     if (why) res({ events, why, id: "" });
   });
 }
@@ -93,6 +93,26 @@ test.if(posix)("a message streams the reply, saves both sides, runs in the chat'
   expect(argv().slice(argv().indexOf("-m"), argv().indexOf("-m") + 4)).toEqual(["-m", "gpt-6-luna", "-c", "model_reasoning_effort=medium"]);
   expect(argv().slice(-3)).toEqual(["resume", "T1", "-"]);
   expect(readChat(base, id)!.messages).toHaveLength(4);
+});
+
+test.if(posix)("chat models: override the first turn and a resume, then reset to the project default", async () => {
+  fake(say("Hi."));
+  writeFileSync(join(projA, "config.yml"), "agent:\n  model:\n    codex: project-default\n");
+  expect(chatModels(base, null, projA, "codex")).toEqual({ agent: "codex", fallback: "project-default", model: "" });
+  const rejected = await turn(null, "wrong agent", projA, [], { agent: "claude", model: "opus" });
+  expect(rejected.why).toContain("agent or model changed");
+  const { id } = await turn(null, "first", projA, [], { agent: "codex", model: "first-model" });
+  expect(readChat(base, id)?.model).toBe("first-model");
+  expect(argv()[argv().indexOf("-m") + 1]).toBe("first-model");
+  expect(setChatModel(base, id, "--help")).toBe("invalid model");
+  expect(setChatModel(base, id, "another-model")).toBeNull();
+  expect(chatModels(base, id, null, "claude")).toEqual({ agent: "codex", fallback: "project-default", model: "another-model" });
+  await turn(id, "follow-up");
+  expect(argv().slice(-3)).toEqual(["resume", "T1", "-"]);
+  expect(argv()[argv().indexOf("-m") + 1]).toBe("another-model");
+  expect(setChatModel(base, id, "")).toBeNull();
+  await turn(id, "default now");
+  expect(argv()[argv().indexOf("-m") + 1]).toBe("project-default");
 });
 
 test.if(posix)("no project: scratch chat receives machine context and tools without a project switch", async () => {

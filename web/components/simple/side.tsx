@@ -1,11 +1,12 @@
 // The side menu: Everything, Tasks and Search, your projects, every open session, and at the bottom the usage and the
 // computer you are on. The quieter pages and the way back to Full are behind the three dots.
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { IconButton } from "@components/shared";
 import { Wordmark } from "@components/shell";
 import { cn, post, toast } from "@lib/core";
 import { call, openWsMenu } from "@lib/project";
+import { orderProjects, saveOrder, useRankDrag } from "@lib/rail";
 import { load } from "@lib/server";
 import {
   base,
@@ -24,6 +25,7 @@ import {
   openEditor,
   openTerminal,
   scopeOf,
+  useEmptyJoke,
   useSimple,
   useView,
   whereOf,
@@ -63,7 +65,7 @@ const NAV: { id: Tab; label: string; icon: string; sprite: "r" | "i"; keys?: str
 ];
 const RANK = { input: 0, working: 1, idle: 2, stopped: 3 },
   FEW = 5,
-  LONG = 6; // more than this, and the ones that need you come first
+  LONG = 6; // longer session lists put the ones that need you first
 const find = "h-9 min-w-0 rounded-md bg-muted px-2.5 outline-none max-[640px]:h-11 max-[640px]:text-[16px]";
 const counted = (n: number) => (n ? `${n} session${n > 1 ? "s" : ""}` : "No sessions");
 const Head = ({ title, children }: { title: string; children: ReactNode }) => (
@@ -146,7 +148,7 @@ export function ProjectAbout() {
     { projects, opens, items } = useView(),
     p = projects.find((x) => x.dir === dir);
   if (!p) return null;
-  const tasks = items.filter((i) => !i.session && isIn(i, p.dir)),
+  const tasks = items.filter((i) => i.task && isIn(i, p.dir)),
     path = base(p.dir),
     go = (run: () => void) => () => (shut(), run());
   return (
@@ -203,8 +205,19 @@ function Projects() {
     need = new Map<string, number>(),
     here = (p: Project) => project === p.dir;
   for (const i of items) if (needsYou(i)) need.set(i.dir, (need.get(i.dir) ?? 0) + 1);
-  const found = projects.filter((p) => p.name.toLowerCase().includes((q ?? "").trim().toLowerCase())),
-    ps = projects.length > LONG ? [...found].sort((a, b) => +!!need.get(b.dir) - +!!need.get(a.dir)) : found;
+  const query = (q ?? "").trim().toLowerCase(),
+    found = projects.filter((p) => p.name.toLowerCase().includes(query)),
+    visible = few(found, FEW, all || !!query, here),
+    box = useRef<HTMLDivElement>(null),
+    rank = useRankDrag(box, (order) => {
+      if (query) return;
+      // A collapsed list can include the active project below the first few. Keep hidden projects in their slots.
+      const moved = new Set(order);
+      let next = 0;
+      const dirs = projects.map((p) => (moved.has(p.dir) ? order[next++] : p.dir));
+      orderProjects(dirs);
+      saveOrder(dirs);
+    });
   return (
     <>
       <Head title="Projects">
@@ -243,36 +256,65 @@ function Projects() {
           )}
         </button>
       )}
-      {few(ps, FEW, all || !!q, here).map((p) => {
-        const n = opens.filter((o) => o.dir === p.dir).length,
-          wait = need.get(p.dir);
-        return (
-          <button
-            key={p.dir}
-            type="button"
-            aria-current={here(p) ? (tab === "chat" ? "page" : "true") : undefined}
-            onClick={() => goProject(p.dir)}
-            onContextMenu={(e) => !phone && projectMenu(e, p)}
-            className={cn(row, "min-h-[54px] max-[640px]:min-h-[68px]", here(p) && "bg-muted")}
-          >
-            <Logo dir={p.dir} name={p.name} size={32} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{p.name}</span>
-              <span className={cn(small, "block truncate")}>{counted(n)}</span>
-            </span>
-            {!!wait && (
-              <span
-                role="img"
-                title={`${wait} waiting for you`}
-                aria-label={`${wait} waiting for you`}
-                className="size-2 flex-none rounded-full bg-foreground"
-              />
-            )}
-          </button>
-        );
-      })}
-      {q && !ps.length && <p className={cn(small, "px-2.5 py-2")}>No project has “{q}”.</p>}
-      {!q && <More n={ps.length - few(ps, FEW, false, here).length} open={all} onClick={() => setAll(!all)} />}
+      <div
+        ref={box}
+        className="relative"
+        onDragStart={(e) => e.preventDefault()}
+        onClickCapture={(e) => rank.swallow() && (e.preventDefault(), e.stopPropagation())}
+      >
+        {visible.map((p, i) => {
+          const n = opens.filter((o) => o.dir === p.dir).length,
+            wait = need.get(p.dir);
+          return (
+            <div key={p.dir} className={cn("relative", !query && "pgrp")}>
+              {rank.view.to === i && (
+                <span
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-x-2 top-0 z-10 h-0.5 rounded-full bg-foreground"
+                />
+              )}
+              <button
+                data-proj={p.dir}
+                type="button"
+                aria-current={here(p) ? (tab === "chat" ? "page" : "true") : undefined}
+                onClick={() => goProject(p.dir)}
+                onContextMenu={(e) => !phone && projectMenu(e, p)}
+                className={cn(
+                  row,
+                  "min-h-[54px] max-[640px]:min-h-[68px]",
+                  !query && "proj select-none",
+                  here(p) && "bg-muted",
+                  rank.view.lift === p.dir && "cursor-grabbing opacity-45",
+                )}
+              >
+                <Logo dir={p.dir} name={p.name} size={32} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{p.name}</span>
+                  <span className={cn(small, "block truncate")}>{counted(n)}</span>
+                </span>
+                {!!wait && (
+                  <span
+                    role="img"
+                    title={`${wait} waiting for you`}
+                    aria-label={`${wait} waiting for you`}
+                    className="size-2 flex-none rounded-full bg-foreground"
+                  />
+                )}
+              </button>
+            </div>
+          );
+        })}
+        {rank.view.to === visible.length && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-2 bottom-0 z-10 h-0.5 rounded-full bg-foreground"
+          />
+        )}
+      </div>
+      {query && !found.length && <p className={cn(small, "px-2.5 py-2")}>No project has “{q}”.</p>}
+      {!query && (
+        <More n={found.length - few(found, FEW, false, here).length} open={all} onClick={() => setAll(!all)} />
+      )}
     </>
   );
 }
@@ -347,8 +389,19 @@ function Group({ place, name, list }: { place: string; name: string; list: Open[
     </div>
   );
 }
+const SESSION_QUIPS = [
+  "No sessions. The tabs called in sick.",
+  "No sessions. The cursor clocked out.",
+  "No sessions. The shell is on break.",
+  "No sessions. Even the tabs are idle.",
+  "No sessions. The agents went for coffee.",
+  "No sessions. The tabs took the day off.",
+  "No sessions. The keyboard gets a break.",
+  "No sessions. The terminal is napping.",
+] as const;
+
 function Sessions() {
-  const { opens } = useView(),
+  const { opens, settled } = useView(),
     { tab, at } = useSimple(),
     project = useSimple(scopeOf),
     [all, setAll] = useState(false),
@@ -357,7 +410,9 @@ function Sessions() {
     os = opens.length > LONG ? [...mine].sort((a, b) => RANK[a.state] - RANK[b.state]) : mine,
     // Inside one project there is nothing to tell apart, so its sessions stand alone.
     gs = project ? os.map((o) => ({ place: o.key, name: "", list: [o] })) : byPlace(os),
-    used = (g: (typeof gs)[number]) => g.list.some(here);
+    used = (g: (typeof gs)[number]) => g.list.some(here),
+    empty = settled && !os.length,
+    quip = useEmptyJoke(SESSION_QUIPS, empty, project);
   return (
     <>
       <Head title="Sessions">
@@ -366,7 +421,7 @@ function Sessions() {
       {few(gs, FEW, all, used).map((g) =>
         g.list.length > 1 ? <Group key={g.place} {...g} /> : <Session key={g.list[0].key} o={g.list[0]} />,
       )}
-      {!os.length && <p className={cn(small, "px-2.5 py-1")}>Nothing is open.</p>}
+      {empty && <p className={cn(small, "px-2.5 py-1")}>{quip}</p>}
       <More n={gs.length - few(gs, FEW, false, used).length} open={all} onClick={() => setAll(!all)} />
     </>
   );
@@ -375,7 +430,7 @@ export function Side() {
   const phone = useNarrow(),
     tab = useSimple((s) => s.tab),
     place = useSimple(scopeOf),
-    need = useView((s) => s.need),
+    need = useView((s) => s.items.filter((i) => i.task && needsYou(i)).length),
     pages = (Object.entries(EXTRA) as [Tab, string][]).filter(([k]) => k !== "board" || !phone),
     // In a terminal the place it belongs to stays marked: a project, Home, or Everything.
     on = (id: Tab) => (id === "chat" ? (tab === "chat" || tab === "terminal") && !place : tab === id),

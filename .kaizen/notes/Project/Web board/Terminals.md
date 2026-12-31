@@ -2,7 +2,7 @@
 description: Agent and shell sessions the board owns: the PTY, how the board types into an agent, the asking mark, new shells, restart resume, Windows
 tags: [project, web-board]
 sources: [cli/pty.ts, cli/conpty.ts, cli/state.ts, cli/state-snap.ts, web/term/term.ts]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 # Terminals
 
@@ -12,6 +12,7 @@ Part of [[Web board]].
 Agents and shells run inside the board, each in a terminal the board owns, so you can watch an agent work and type to it from a card, a workspace tab or your phone. The board can also type for you: an approval, a fix request or a note goes into the agent's open terminal. A card shows an amber mark while its agent waits on a question. When the board restarts, the terminals and agents it had open are started again.
 
 ## What it does
+- `codexRequest` reads the first `event_msg` of type `user_message` within the first MiB of the selected Codex rollout, skipping injected context.
 - `cli/pty.ts` runs each agent or shell in a pseudo-terminal held by the board process; `web/term/term.ts` is xterm.js on the board's `/pty` WebSocket. Several pages may attach to one session.
 - The board reads the screen text to tell whether an agent is asking or working, and types into a live agent through `submitPty`.
 - `POST /shell` opens a login shell or a known agent in a project or workspace folder.

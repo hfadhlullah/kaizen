@@ -2,7 +2,7 @@
 description: How the board learns of a new version, updates itself (button, automatic, desktop app from another computer), restarts, brings agents back, and shows What's New
 tags: [project, web-board]
 sources: [cli/auto-update.ts, cli/auto-update.test.ts, cli/whats-new.ts, cli/whats-new.json, cli/whats-new.test.ts, cli/desktop-update.ts, cli/desktop-update.test.ts, cli/restart.test.ts, web/lib/settings/update.ts, web/lib/settings/whats-new.ts, web/components/settings/update-bar.tsx, web/components/settings/whats-new-card.tsx]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 # Updates and restart
 
@@ -12,6 +12,7 @@ Part of [[Web board]]. The server around it: [[Web board/Server and routes]]. Th
 The board tells you when a new kaizen is out, with a dot on Settings and a small card with Update now and Later. Updating restarts the board on the same address, the page reloads by itself, and agents that were working pick up where they were. Closing kaizen or turning the computer off works the same: the terminals and agents you had open are there again when you open it, however long it was closed. You can let it update by itself, and after an update a What's New card lists what changed.
 
 ## What it does
+- The restart test also checks that a live Codex terminal returns its first question to the board and refuses cross-origin reads.
 **Update alert.** `GET /version` in `cli/web.ts` (running version against npm `latest`, cached 6 h; `?fresh=1` asks npm now) answers `version`, `latest`, `update`, `notes`, `failed`, and `behind` when npm is newer but this board cannot update itself (the desktop app's copy). The page (`web/lib/settings/update.ts`, drawn by `web/components/settings/update-bar.tsx`) shows a dot on the Settings menu item, a bottom-right card (Update now, or Later, which silences that version in `localStorage` `kz-upd-later`) and the About bar at the top of Settings → General, with Check for updates, What's new and, while an update waits, What's in the update. A failed check leaves the existing alert in place.
 
 **Update.** `POST /upgrade` (`strict()`) calls `runUpgrade()`, which runs `install.ts upgrade` in the server, then spawns a new board on the same port; that one stops this one through the stale-board path in `web()`, and the page reloads on the new boot id. The stale-board path waits for the port (up to 8 s, SIGKILL at 5 s) and never walks up to the next port while a board it signalled still holds it: a board on another port is unreachable through `tailscale serve`, which proxies one port only. Answers: 409 while an upgrade runs, on the desktop app's copy, or while the board is still starting; 400 "Up to date" when npm has nothing newer; 409 when the upgrade went to `~/kaizen` but this board runs from another folder (a git checkout); 500 with the upgrade's last lines when it failed.

@@ -217,7 +217,11 @@ test.skipIf(process.platform !== "linux")("terminals and agents of the + menu co
     writeFileSync(join(tr, sid + ".jsonl"), "{}\n");
     const cid = crypto.randomUUID(), now = new Date(), day = join(homeDir, ".codex", "sessions", String(now.getFullYear()), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0"));
     mkdirSync(day, { recursive: true });
-    writeFileSync(join(day, `rollout-x-${cid}.jsonl`), JSON.stringify({ timestamp: now.toISOString(), payload: { cwd: proj } }) + "\n");
+    writeFileSync(join(day, `rollout-x-${cid}.jsonl`), JSON.stringify({ timestamp: now.toISOString(), payload: { cwd: proj } }) + "\n" +
+      JSON.stringify({ type: "event_msg", payload: { type: "user_message", message: "first question" } }) + "\n");
+    const requestUrl = at + "/shell/request?key=" + codex.key;
+    expect(await (await fetch(requestUrl)).json()).toEqual({ request: "first question" });
+    expect((await fetch(requestUrl, { headers: { origin: "https://evil.example" } })).status).toBe(403);
     // Closed by the person: that one stays closed.
     await fetch(at + "/pty/exit", { method: "POST", headers: { "content-type": "application/json", origin: at }, body: JSON.stringify({ key: shut.key }) });
     for (let i = 0; i < 100 && ((await (await fetch(at + "/shells?dir=" + encodeURIComponent(st))).json()) as any[]).some((x) => x.key === shut.key); i++) await Bun.sleep(100);

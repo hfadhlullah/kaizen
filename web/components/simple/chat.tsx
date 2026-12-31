@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { QueuedMessages } from "@components/shared";
 import { cn } from "@lib/core";
 import { send, useHome } from "@lib/home";
-import { readAnswer, timeline, useView, type Item } from "@lib/simple";
+import { readAnswer, timeline, useEmptyJoke, useView, type Item } from "@lib/simple";
 import { Button, Icon, Skeleton } from "@web/ui";
 import { Said, yours } from "./bubble.tsx";
 import { TaskCard } from "./task-card.tsx";
@@ -17,6 +17,20 @@ export const Loading = () => (
   </div>
 );
 const START = ["What is waiting for me?", "Explain a project to me", "What changed this week?"];
+const CHAT_JOKES = [
+  "No job today, boss? I was about to put the kettle on.",
+  "This chat is so quiet, I can hear the backlog thinking.",
+  "I’ve cleared my calendar for whichever idea you had in the shower.",
+  "I’m ready for a small task with a surprisingly long backstory.",
+  "If this is a meeting, I vote to end it early.",
+  "I had a great opening line, but it’s still in review.",
+  "The first message gets the best seat in the chat.",
+  "The backlog said it would give us a minute.",
+  "I can start with a plan, or we can stare at this very tidy chat.",
+  "This is the only chat where “quick question” can become a project.",
+  "I brought zero slides. We’re already ahead of most meetings.",
+  "I’ve done all the prep. In this case, that means opening the chat.",
+] as const;
 const DAY = 864e5;
 const LOADED = Date.now();
 const when = (at: number) => {
@@ -60,6 +74,7 @@ export function Chat({
     // What stands at the end greets you; once you write, it is out of the way (the pill at the top lists the same tasks).
     talked = messages.some((m) => m.role === "user" && Date.parse(m.at ?? "") > LOADED),
     mine = (messages.at(-2)?.role === "user" && sending) || !!cur?.queue?.length;
+  const joke = useEmptyJoke(CHAT_JOKES, opened && ready && !list.length, project);
   shown.current = list.map((e) => e.k);
   const bottom = (behavior: ScrollBehavior) => log.current?.scrollTo({ top: log.current.scrollHeight, behavior });
   useEffect(() => {
@@ -91,7 +106,7 @@ export function Chat({
   if (!list.length)
     return (
       <div className="grid flex-1 place-content-center justify-items-center gap-4 p-6 text-center">
-        <h2 className="text-[22px] font-semibold text-strong">What should we work on?</h2>
+        <h2 className="max-w-md text-balance text-[22px] font-semibold text-strong">{joke}</h2>
         <div className="flex flex-col gap-2">
           {START.map((s) => (
             <Button key={s} className="press h-11 rounded-full px-5 text-lg" onClick={() => void send(s)}>

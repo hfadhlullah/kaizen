@@ -37,13 +37,26 @@ export type RunDetail = {
   git?: GitDoc | null;
   branch?: BranchDoc | null;
 };
-export type Detail = { data?: TaskPageData; run?: RunDetail; loaded: boolean; failed?: boolean };
+export type Detail = {
+  sessionRequest?: string;
+  data?: TaskPageData;
+  run?: RunDetail;
+  loaded: boolean;
+  failed?: boolean;
+};
 const EMPTY: Detail = { loaded: false };
 const useDetails = create<Record<string, Detail>>()(() => ({}));
 const asked = new Map<string, number>();
 
 export async function readDetail(i: Item, retry = true): Promise<void> {
-  if (!i.task) return;
+  if (!i.task) {
+    if (i.agent !== "codex" || !i.session || useDetails.getState()[i.key]?.sessionRequest) return;
+    const request = await fetch(`/shell/request?key=${encodeURIComponent(i.session)}`)
+      .then(async (r) => (r.ok ? (await r.json()).request : ""))
+      .catch(() => "");
+    if (request) useDetails.setState({ [i.key]: { loaded: true, sessionRequest: request } });
+    return;
+  }
   const n = (asked.get(i.key) ?? 0) + 1;
   asked.set(i.key, n);
   const [task, run] = await Promise.all([
@@ -78,9 +91,9 @@ export function useDetail(i: Item | null | undefined): Detail {
   const key = i ? [i.key, i.run, i.state, i.at, i.task?.revision, i.line].join("|") : "",
     working = i?.state === "working";
   useEffect(() => {
-    if (!i?.task) return;
+    if (!i?.task && !(i?.session && i.agent === "codex")) return;
     void readDetail(i);
-    if (!working) return;
+    if (!working && i.task) return;
     const t = setInterval(() => document.visibilityState === "visible" && void readDetail(i), 4000);
     return () => clearInterval(t);
   }, [key]);

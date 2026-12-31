@@ -24,7 +24,7 @@ import { Side } from "./side.tsx";
 /** What kaizen is doing right now, always at the top of the chat; a press lists it. */
 export function Now({ project = "", onOpen }: { project?: string; onOpen: (i: Item) => void }) {
   const { items: all, ready } = useView(),
-    items = all.filter((i) => isIn(i, project)),
+    items = all.filter((i) => i.task && isIn(i, project)),
     pending = useSimple((s) => s.pending),
     [open, setOpen] = useState(false),
     w = items.filter((i) => i.state === "working"),

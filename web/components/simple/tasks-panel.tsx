@@ -1,9 +1,19 @@
 // Every task by what it needs from you. Active is grouped; Resolved is the finished ones; Scheduled is what starts by itself.
 import { useEffect, useState } from "react";
-import { AgentMark } from "@components/task";
 import { AttachButton, IconButton } from "@components/shared";
 import { ask, cn, toast } from "@lib/core";
-import { addTask, fullHref, grouped, isIn, useSimple, useView, WORD, type Choice, type Item } from "@lib/simple";
+import {
+  addTask,
+  fullHref,
+  grouped,
+  isIn,
+  useEmptyJoke,
+  useSimple,
+  useView,
+  WORD,
+  type Choice,
+  type Item,
+} from "@lib/simple";
 import { Button, Icon, Skeleton } from "@web/ui";
 import { dropFiles, FileChips, onPasteFiles, useFiles } from "./files.tsx";
 import { Options } from "./options.tsx";
@@ -15,6 +25,32 @@ const TABS = [
   { id: "scheduled", label: "Scheduled" },
   { id: "done", label: "Resolved" },
 ] as const;
+const TASK_JOKES = {
+  active: [
+    "No active tasks. The to-do list took a day off.",
+    "No active tasks. The backlog is suspiciously quiet.",
+    "No active tasks. Even the checkboxes are on break.",
+    "No active tasks. The office plant is doing all the work.",
+    "No active tasks. This is what delegation dreams of.",
+    "No active tasks. The queue is enjoying the view.",
+  ],
+  scheduled: [
+    "No schedules. The clock is here for decoration.",
+    "No schedules. The alarm clock can sleep in.",
+    "No schedules. The calendar took the week off.",
+    "No schedules. Nothing has a wake-up call.",
+    "No schedules. The timer is between gigs.",
+    "No schedules. The automations are off the clock.",
+  ],
+  done: [
+    "Nothing resolved yet. The victory lap is warming up.",
+    "Nothing resolved yet. The confetti is still in the box.",
+    "Nothing resolved yet. The rubber stamp is bored.",
+    "Nothing resolved yet. The trophy shelf has room.",
+    "Nothing resolved yet. The checkmarks are on standby.",
+    "Nothing resolved yet. The finish line is looking lonely.",
+  ],
+} as const;
 const PAGE = 40; // rows added per press: there can be hundreds of finished tasks
 export function TasksPanel({
   project,
@@ -35,8 +71,10 @@ export function TasksPanel({
     [text, setText] = useState(""),
     pics = useFiles("new-task"),
     dir = project || where || projects[0]?.dir || "",
-    list = items.filter((i) => isIn(i, project) && !pending[goneKey(i)]),
-    groups = grouped(list, tab === "done" ? ["done"] : undefined);
+    list = items.filter((i) => i.task && isIn(i, project) && !pending[goneKey(i)]),
+    groups = grouped(list, tab === "done" ? ["done"] : undefined),
+    empty = ready && tab !== "scheduled" && !groups.length,
+    joke = useEmptyJoke(TASK_JOKES[tab], empty, project);
   const add = async () => {
     const goal = text.trim();
     if (!goal || !dir) return;
@@ -163,9 +201,7 @@ export function TasksPanel({
             );
           })
         )}
-        {ready && tab !== "scheduled" && !groups.length && (
-          <p className="px-2 pt-6 text-muted-foreground">Nothing here.</p>
-        )}
+        {empty && <p className="px-2 pt-6 text-muted-foreground">{joke}</p>}
       </div>
     </div>
   );
@@ -184,12 +220,6 @@ const Row = ({ i, onOpen }: { i: Item; onOpen: () => void }) => (
       <span className={cn(small, "flex min-w-0 items-center gap-2")}>
         <Logo dir={i.dir} name={i.project} size={14} />
         <span className="min-w-0 flex-1 truncate">{i.line}</span>
-        {!i.task && (
-          <span className="flex flex-none items-center gap-1.5">
-            <AgentMark agent={i.agent} size="sm" />
-            {i.outside ? "Outside kaizen" : "Terminal"}
-          </span>
-        )}
       </span>
     </span>
   </button>
@@ -209,7 +239,8 @@ function Scheduled({ project }: { project: string }) {
   const projects = useView((s) => s.projects),
     [rules, setRules] = useState<Rule[] | null>(null),
     [n, again] = useState(0),
-    dirs = project ? [project] : projects.map((p) => p.dir);
+    dirs = project ? [project] : projects.map((p) => p.dir),
+    joke = useEmptyJoke(TASK_JOKES.scheduled, rules?.length === 0, project);
   useEffect(() => {
     let on = true;
     void Promise.all(
@@ -262,7 +293,7 @@ function Scheduled({ project }: { project: string }) {
           </div>
         </div>
       ))}
-      {!rules.length && <p className="px-2 pt-4 text-muted-foreground">Nothing starts by itself.</p>}
+      {!rules.length && <p className="px-2 pt-4 text-muted-foreground">{joke}</p>}
       <a
         href={fullHref({ view: "settings", page: "automations", ...(project ? { dir: project } : {}) })}
         className={cn(small, "flex min-h-11 items-center px-2 no-underline hover:text-foreground")}

@@ -18,14 +18,14 @@ const ask = (tool: string) => {
 };
 
 export function useModelChoices(tool: string, on: boolean): ModelChoice[] {
-  const [rows, setRows] = useState<ModelChoice[]>([]);
+  const [result, setResult] = useState<{ tool: string; rows: ModelChoice[] }>();
   useEffect(() => {
     if (!on) return;
     let live = true;
-    void ask(tool).then((r) => live && setRows(r));
+    void ask(tool).then((r) => live && setResult({ tool, rows: r }));
     return () => {
       live = false;
     };
   }, [tool, on]);
-  return rows;
+  return result?.tool === tool ? result.rows : [];
 }

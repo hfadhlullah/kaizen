@@ -1,7 +1,7 @@
 // The Simple view: Everything and the projects on the left, one chat in the middle, the Tasks pane on the right. On a phone
 // the same three are the slide-out menu, the chat and the Tasks tab, and a decision rises over the chat.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AskHost, DictationLive, WakeSign } from "@components/shared";
+import { AskHost, DictationLive } from "@components/shared";
 import { WsMenu } from "@components/project";
 import { FileViewer, KeyHint } from "@components/run";
 import { UpdateCard } from "@components/settings";
@@ -81,7 +81,7 @@ function Pages() {
   const phone = useNarrow(),
     room = useMedia("(min-width:1080px)"),
     { tab, project, home, open, panel, look, fold } = useSimple(),
-    { items, need } = useView(),
+    { items } = useView(),
     at = useOnScreen(phone),
     name = useOpenName(),
     [up, setUp] = useState<string | null>(null),
@@ -90,7 +90,8 @@ function Pages() {
     [beside, setBeside] = useState(false),
     // The chat and the terminals are one project's: what they count and list is that project's too.
     place = tab === "chat" || tab === "terminal" ? project : "",
-    waits = items.filter((i) => needsYou(i) && isIn(i, place)).length,
+    waitingTasks = items.filter((i) => i.task && needsYou(i)),
+    waits = waitingTasks.filter((i) => isIn(i, place)).length,
     task = items.find((i) => i.key === open),
     deciding = items.find((i) => i.key === up && askOf(i));
   // Each place has its own chat.
@@ -103,8 +104,8 @@ function Pages() {
   }, [project]);
   useEffect(() => setJump(null), [project, tab === "chat"]);
   // The task behind the session on screen: the Tasks button opens it beside the page, and it follows as you change sessions.
-  const mine = at?.item ?? null,
-    run = items.find((i) => i.key === mine),
+  const run = items.find((i) => i.task && i.key === at?.item),
+    mine = run?.key ?? null,
     // Home is outside every project: it has no tasks, so no list beside it.
     side = tab === "terminal" && !home && room && (beside || !!open);
   useEffect(() => {
@@ -163,6 +164,7 @@ function Pages() {
         />
         <Composer
           project={project}
+          chatReady={fresh}
           className={phone ? "mx-4 flex-none" : "mx-auto mb-4 w-[calc(100%-40px)] max-w-[720px] flex-none"}
         />
       </>
@@ -249,7 +251,7 @@ function Pages() {
               onPick={(t) => (t === "chat" ? setSimple({ tab: "chat", open: null }) : goTab(t as "tasks"))}
               tabs={[
                 { id: "chat", label: "Chat", icon: "chat" },
-                { id: "tasks", label: "Tasks", icon: "bulb", n: need },
+                { id: "tasks", label: "Tasks", icon: "bulb", n: waitingTasks.length },
                 { id: "terminal", label: "Terminal", icon: "term" },
               ]}
             />
@@ -266,7 +268,6 @@ function Pages() {
               ) : (
                 <h1 className="truncate text-[17px] font-semibold">{title}</h1>
               )}
-              <WakeSign />
             </div>
             {tab !== "search" && (
               <Round corner icon="search" sprite="i" label="Search" onClick={() => goTab("search")} />

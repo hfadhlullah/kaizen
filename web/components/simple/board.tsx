@@ -21,7 +21,11 @@ export function Board({ onTask }: { onTask: (i: Item) => void }) {
     [old, setOld] = useState(false),
     words = q.trim().toLowerCase(),
     all = items.filter(
-      (i) => (!p || i.dir === p) && (i.title + " " + i.project).toLowerCase().includes(words) && !pending[goneKey(i)],
+      (i) =>
+        i.task &&
+        (!p || i.dir === p) &&
+        (i.title + " " + i.project).toLowerCase().includes(words) &&
+        !pending[goneKey(i)],
     );
   return (
     <div className="flex min-h-0 flex-1 flex-col">

@@ -9,3 +9,4 @@ export * from "./sessions.ts";
 export * from "./files.ts";
 export * from "./trail.ts";
 export * from "./answer.ts";
+export { useEmptyJoke } from "./empty-joke.ts";

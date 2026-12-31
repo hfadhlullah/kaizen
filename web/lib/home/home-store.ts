@@ -17,7 +17,9 @@ import {
   type Queued,
 } from "./home.ts";
 
+type DraftModel = { agent: string; model: string };
 type Home = {
+  draftModels: Record<string, DraftModel | undefined>;
   chats: ListedChat[];
   cur: Chat | null; // the open chat, as /chat returns it; null is a new one
   sending: boolean; // the open chat's reply is streaming to this page (another chat's never counts)
@@ -40,6 +42,7 @@ const sideAtStart = () => {
   }
 };
 export const useHome = create<Home>()(() => ({
+  draftModels: {},
   chats: [],
   cur: null,
   sending: false,
@@ -75,6 +78,21 @@ const remember = (id: string | null) => {
 };
 const json = (u: string, b: object) =>
   fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) });
+// Sending while a model choice is saving waits for that write before starting the turn.
+const modelWrites = new Map<string, Promise<string | null>>();
+export function saveChatModel(id: string, model: string) {
+  const write = json("/chat/model", { id, model })
+    .then(async (r) => (r.ok ? null : (await r.json()).error || "Could not change the chat model"))
+    .catch(() => "Could not change the chat model");
+  modelWrites.set(id, write);
+  void write.then(() => {
+    if (modelWrites.get(id) === write) modelWrites.delete(id);
+  });
+  return write;
+}
+export const setDraftModel = (project: string, choice?: DraftModel) =>
+  setHome((s) => ({ draftModels: { ...s.draftModels, [project]: choice } }));
+
 // The project a new chat starts in: the board's, unless it shows every project or none.
 export const hereNow = () => {
   const d = host.scopeDir();
@@ -174,7 +192,7 @@ const post = (cur: Chat, text: string, files: File[], extra: Record<string, unkn
   form.set("id", cur.id || "");
   form.set("text", text);
   form.set("project", cur.project || "");
-  for (const k of Object.keys(extra)) form.set(k, "1");
+  for (const [k, value] of Object.entries(extra)) form.set(k, value === true ? "1" : String(value));
   files.forEach((f) => form.append("files", f));
   return fetch("/chat", { method: "POST", body: form });
 };
@@ -184,6 +202,12 @@ const openNow = (id: string | null) => (id && getHome().cur?.id === id ? getHome
 
 export async function send(text: string) {
   text = text.trim();
+  const before = getHome().cur;
+  const write = before?.id ? modelWrites.get(before.id) : undefined;
+  if (write) {
+    await write;
+    if (getHome().cur?.id !== before?.id) return;
+  }
   const s0 = getHome();
   if (!text && !s0.files.length) return;
   if (s0.cur && (s0.sending || s0.remoteBusy)) return hold(s0.cur, text, s0.files);
@@ -199,6 +223,8 @@ export async function send(text: string) {
     project: hereNow(),
     messages: [],
   };
+  const draftProject = cur.project ?? "";
+  const draft = !cur.id && s0.simple ? s0.draftModels[draftProject] : undefined;
   const reply: Msg = { role: "agent", text: "", steps: [], activity: "Thinking…", at };
   const said: Msg = { role: "user", text, files: files.map((f) => ({ name: f.name })), at };
   cur.messages.push(said, reply);
@@ -211,14 +237,25 @@ export async function send(text: string) {
   await (fresh ? vt : (f: () => void) => (f(), Promise.resolve()))(() =>
     setHome({ cur, files: [], sending: true, tick: s0.tick + 1 }),
   );
-  await stream(cur, reply, () => post(cur, text, files, { queue: true, ...(s0.simple ? { simple: true } : {}) }), {
-    // Another window had it answering already: the board keeps the message for after that.
-    kept: (queue) => {
-      cur.messages = cur.messages.filter((m) => m !== said && m !== reply);
-      cur.queue = queue;
+  await stream(
+    cur,
+    reply,
+    () =>
+      post(cur, text, files, {
+        queue: true,
+        ...(s0.simple ? { simple: true } : {}),
+        ...(draft ? { model: draft.model, modelAgent: draft.agent } : {}),
+      }),
+    {
+      // Another window had it answering already: the board keeps the message for after that.
+      kept: (queue) => {
+        cur.messages = cur.messages.filter((m) => m !== said && m !== reply);
+        cur.queue = queue;
+      },
+      refused: () => getHome().cur === cur && setHome((s) => ({ files: [...files, ...s.files] })),
     },
-    refused: () => getHome().cur === cur && setHome((s) => ({ files: [...files, ...s.files] })),
-  });
+  );
+  if (draft && cur.id && getHome().draftModels[draftProject] === draft) setDraftModel(draftProject);
 }
 // Reads one answer, and the turns that follow from what was written meanwhile, into the chat it belongs to.
 async function stream(

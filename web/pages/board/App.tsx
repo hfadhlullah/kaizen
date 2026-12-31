@@ -8,7 +8,7 @@ import { SourceMarks } from "@components/rail";
 import { Rail, Sprite } from "@components/shell";
 import { FootBar } from "@components/footer";
 import { ContextPanel } from "@components/context";
-import { DictationLive, WakeSign } from "@components/shared";
+import { DictationLive } from "@components/shared";
 import { Header } from "./header.tsx";
 import { KeyHelp } from "./help.tsx";
 import { Pages } from "./pages.tsx";
@@ -25,7 +25,6 @@ import { Portal } from "./portal.tsx";
 export function App() {
   useRouteClasses();
   // Settings has no title row of the shell's to hold the "Hey Kaizen" sign on a phone.
-  const settings = useRoute((r) => r.view === "settings");
   useKeys();
   useBoot();
   // The Board drawer is position:fixed; it stops above the footer, whose height varies.
@@ -66,7 +65,6 @@ export function App() {
         <ContextPanel />
       </div>
       <DictationLive />
-      {settings && <WakeSign className="fixed right-4 top-[calc(17px+env(safe-area-inset-top))] z-[60]" />}
       <KeyHelp />
       <Portal />
     </TooltipProvider>

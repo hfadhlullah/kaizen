@@ -101,7 +101,9 @@ export function TaskCard({
 export function Waiting({ project, onOpen }: { project: string; onOpen: (i: Item) => void }) {
   const items = useView((s) => s.items),
     pending = useSimple((s) => s.pending),
-    list = items.filter((i) => needsYou(i) && !pending[i.key] && isIn(i, project)).sort((a, b) => b.at - a.at);
+    list = items
+      .filter((i) => i.task && needsYou(i) && !pending[i.key] && isIn(i, project))
+      .sort((a, b) => b.at - a.at);
   if (list.length < 2) return null;
   return (
     <Bubble from="kaizen">

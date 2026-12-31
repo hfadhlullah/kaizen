@@ -25,7 +25,7 @@ import * as store from "./skills-store.ts";
 import * as plugins from "./plugin-store.ts";
 import { gate } from "./store-gate.ts";
 import * as rea from "./rea.ts";
-import { accountEnv, accountForRun, agentUsable, CHILD_ENV, detectDefaultAgent, promptArgs, startArgs, resumeArgs, terminalSession, heartbeatMinutes, keepAwake, launchPreview, autoTrust, trustFolder, YOLO_FLAGS, bypassFlags } from "./state.ts";
+import { accountEnv, accountForRun, agentUsable, CHILD_ENV, detectDefaultAgent, promptArgs, startArgs, resumeArgs, codexRequest, terminalSession, heartbeatMinutes, keepAwake, launchPreview, autoTrust, trustFolder, YOLO_FLAGS, bypassFlags } from "./state.ts";
 import { agentLine, failStart, handoffModel, markRunning, readWorkers, requested, startWorker, sweep, workerStale } from "./workers.ts";
 import { childDied, childQuiet, markWoken, move, requestOpen, readHandoff, refused, started, wakeAction, wakeLine, type Handoff } from "./handoff.ts";
 import { processTable, storage, systemMemory, treeRss, type Root } from "./resources.ts";
@@ -55,7 +55,7 @@ import * as auto from "./automations.ts";
 import * as localsend from "./localsend.ts";
 import * as hermes from "./hermes.ts";
 import { claudeSessions } from "./claude-sessions.ts";
-import { undoReply, listChats, readChat, runChat, queueChat, dropQueued, sendQueued, stopChat, deleteChat, okId as okChatId, busy as chatBusy, type Event as ChatEvent, type Upload as ChatUpload } from "./chat.ts";
+import { chatModels, setChatModel, undoReply, listChats, readChat, runChat, queueChat, dropQueued, sendQueued, stopChat, deleteChat, okId as okChatId, busy as chatBusy, type Event as ChatEvent, type Upload as ChatUpload } from "./chat.ts";
 import * as lsp from "./lsp.ts";
 import * as ops from "./project-ops.ts";
 import * as pf from "./project-files.ts";
@@ -1470,6 +1470,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         // A dev server it starts lets a phone in: Vite refuses a host it does not know (the tailnet name).
         // Home terminals run in the user's home folder (~); HOME_WS stays their record (dir and ws), which the
         // Home window, restart resume and the phone match on.
+        const launched = Date.now();
         const pid = startPty(key, cmd, targetDir, undefined, changed, {
           trust: !!agent && autoTrust(targetDir),
           env: {
@@ -1480,7 +1481,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         });
         // The run workspace that opened it (its card key), so each run keeps its own centre.
         shells.set(key, { key, dir, title, agent, run: runKey, ws: cwd, pid });
-        again.set(key, { cmd, at: Date.now(), cwd: targetDir, ...kept });
+        again.set(key, { cmd, at: launched, cwd: targetDir, ...kept });
         changed();
         return json(shells.get(key));
       }
@@ -1614,6 +1615,18 @@ export async function web(repoDir: string, opts: Opts = {}) {
         const dir = qdir();
         for (const k of shells.keys()) if (!ptyState(k)?.alive) shells.delete(k);
         return json([...shells.values()].filter((s) => !dir || s.dir === dir).map(shown));
+      }
+      if (req.method === "GET" && path === "/shell/request") {
+        if (!sameOrigin(req)) return bad("cross-origin request refused", 403);
+        const key = url.searchParams.get("key") ?? "";
+        const x = again.get(key);
+        if (!x || x.signIn || shells.get(key)?.agent !== "codex" || !ptyState(key)?.alive) return bad("no Codex terminal", 404);
+        const base = x.base ?? x.cwd;
+        const peers = [...again].filter(([k, o]) => shells.get(k)?.agent === "codex" && (o.base ?? o.cwd) === base);
+        const next = Math.min(...peers.flatMap(([, o]) => o.at > x.at ? [o.at] : []));
+        const taken = new Set(peers.flatMap(([, o]) => o.sid ? [o.sid] : []));
+        const id = x.sid ?? terminalSession("codex", base, { since: x.at, exactStart: true, next, taken, account: x.account });
+        return json({ request: id ? codexRequest(id, x.account) : "" });
       }
       // Claude Code open outside kaizen, for the Simple view (claude-sessions.ts). Titles and folders of the person's own work:
       // only this board's pages may read them.
@@ -2861,6 +2874,22 @@ export async function web(repoDir: string, opts: Opts = {}) {
         });
       }
 
+      if (path === "/chat/model") {
+        const base = join(home, ".kaizen");
+        if (!sameOrigin(req)) return bad("cross-origin request refused", 403);
+        if (req.method === "GET") {
+          const dir = qdir();
+          const model = chatModels(base, url.searchParams.get("id"), dir && states(true).includes(dir) ? dir : null, detectDefaultAgent(repoDir).cmd);
+          return model ? json(model) : bad("no such chat", 404);
+        }
+        if (req.method !== "POST") return bad("method not allowed", 405);
+        let body: any;
+        try { body = await req.json(); } catch { return bad("json body expected"); }
+        if (!okChatId(body?.id) || typeof body.model !== "string") return bad("chat and model expected");
+        const why = setChatModel(base, body.id, body.model);
+        return why ? bad(why, why === "no such chat" ? 404 : 409) : json({ model: body.model });
+      }
+
       // Home's chat: chats live in ~/.kaizen/chats, each in a project of the board or in none.
       // A send answers with the turn as NDJSON.
       if (path === "/chats" || path === "/chat" || path === "/chat/stop" || path === "/chat/delete" || path === "/chat/undo" || path === "/chat/queue") {
@@ -2881,7 +2910,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
           try { form = await req.formData(); } catch { return bad("form data expected"); }   // the per-file and total caps below also cover a chunked body
           const files = form.getAll("files");
           if (files.length > 20 || files.some((f) => !(f instanceof File) || f.size > 100 * 1024 * 1024) || files.reduce((n, f) => n + (f instanceof File ? f.size : 0), 0) > 300 * 1024 * 1024) return bad("up to 20 files, 100 MB each and 300 MB total", 413);
-          body = { id: form.get("id"), text: form.get("text") ?? "", project: form.get("project"), simple: form.get("simple") === "1", queue: form.get("queue") === "1" };
+          body = { id: form.get("id"), text: form.get("text") ?? "", project: form.get("project"), simple: form.get("simple") === "1", queue: form.get("queue") === "1", model: form.get("model"), modelAgent: form.get("modelAgent") };
           uploads = await Promise.all(files.map(async (f) => ({ name: (f as File).name, bytes: new Uint8Array(await (f as File).arrayBuffer()) })));
         } else try { body = await req.json(); } catch { return bad("json body expected"); }
         const id = body.id == null || body.id === "" ? null : body.id;
@@ -2944,7 +2973,10 @@ export async function web(repoDir: string, opts: Opts = {}) {
           if (q) return "error" in q ? bad(q.error, 409) : json(q);
           return new Response(stream, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
         }
-        const why = runChat(base, id, text, typeof body.project === "string" ? body.project : null, board, emitChat, uploads, simple);
+        const initialModel = !id && typeof body.model === "string" && body.model
+          ? { agent: String(body.modelAgent ?? ""), model: body.model }
+          : undefined;
+        const why = runChat(base, id, text, typeof body.project === "string" ? body.project : null, board, emitChat, uploads, simple, [], initialModel);
         if (why) return bad(why, why === "no such chat" ? 404 : 409);
         return new Response(stream, { headers: { "content-type": "application/x-ndjson", "cache-control": "no-store" } });
       }

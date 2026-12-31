@@ -1,12 +1,13 @@
 // The one message box. It talks to kaizen; with a task picked (`to`, or the task's own page) the words go to that task.
 import { useEffect, useRef, useState } from "react";
 import { AttachButton, IconButton, MicButton } from "@components/shared";
-import { cn } from "@lib/core";
-import { addFiles, removeFile, send, setHome, stop, useHome } from "@lib/home";
+import { cn, toast } from "@lib/core";
+import { addFiles, removeFile, saveChatModel, send, setDraftModel, setHome, stop, useHome } from "@lib/home";
+import { useModelChoices } from "@lib/settings";
 import { askOf, readDetail, say, setSimple, useSimple, useView, type Item } from "@lib/simple";
-import { Icon } from "@web/ui";
+import { Icon, Popover, PopoverContent, PopoverTrigger } from "@web/ui";
 import { dropFiles, FileChips, onPasteFiles, useFiles } from "./files.tsx";
-import { Mark, useNarrow } from "./parts.tsx";
+import { calm, Mark, useNarrow } from "./parts.tsx";
 
 const KEY = "kz-d:simple:";
 const saved = (k: string) => {
@@ -21,7 +22,112 @@ const keep = (k: string, v: string) => {
     v ? sessionStorage.setItem(KEY + k, v) : sessionStorage.removeItem(KEY + k);
   } catch {}
 };
-export function Composer({ project, item, className }: { project: string; item?: Item; className?: string }) {
+type ChatModel = { agent: "claude" | "codex" | null; fallback: string; model: string };
+
+function ChatModelPicker({ project, busy }: { project: string; busy: boolean }) {
+  const id = useHome((s) => s.cur?.id),
+    draft = useHome((s) => s.draftModels[project]),
+    query = new URLSearchParams(id ? { id } : { dir: project }).toString(),
+    [loaded, setLoaded] = useState<{ query: string; data: ChatModel }>(),
+    [saving, setSaving] = useState(false),
+    [openQuery, setOpenQuery] = useState<string | null>(null),
+    open = openQuery === query,
+    data = loaded?.query === query ? loaded.data : undefined,
+    agent = data?.agent,
+    choices = useModelChoices(agent ?? "", !!agent);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch("/chat/model?" + query, { signal: controller.signal })
+      .then((r) => (r.ok ? (r.json() as Promise<ChatModel>) : null))
+      .then((data) => {
+        if (data && !controller.signal.aborted) setLoaded({ query, data });
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [query]);
+  if (!data || !agent) return null;
+
+  const model = id ? data.model : draft?.agent === agent ? draft.model : "";
+  const name = (value: string) => choices.find((m) => m.id === value)?.name ?? (value || "Default");
+  const label = agent === "claude" ? "Claude Code" : "Codex";
+  const change = async (modelId: string) => {
+    setOpenQuery(null);
+    if (modelId === model) return;
+    if (!id) return setDraftModel(project, modelId ? { agent, model: modelId } : undefined);
+    setSaving(true);
+    const error = await saveChatModel(id, modelId);
+    setSaving(false);
+    if (error) toast(error);
+    else setLoaded((old) => (old?.query === query ? { query, data: { ...old.data, model: modelId } } : old));
+  };
+  const options = [
+    { id: "", name: "Default", detail: data.fallback ? name(data.fallback) : label },
+    ...(model && !choices.some((m) => m.id === model) ? [{ id: model, name: model }] : []),
+    ...choices,
+  ];
+  return (
+    <Popover open={open} onOpenChange={(show) => setOpenQuery(show ? query : null)}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={busy || saving}
+          aria-label={`Change ${label} chat model`}
+          title={`${label} · ${name(model || data.fallback)}`}
+          className={cn(
+            "press flex h-9 min-w-0 max-w-[35%] flex-none items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50 max-[640px]:h-11",
+            open && "bg-muted text-foreground",
+          )}
+        >
+          <span className="truncate">{name(model || data.fallback).replace(/ \(latest\)$/, "")}</span>
+          <Icon
+            name="chev"
+            className={cn(
+              "size-3 flex-none transition-transform duration-150 motion-reduce:transition-none",
+              open && "rotate-180",
+            )}
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="top"
+        align="end"
+        sideOffset={8}
+        aria-label={`${label} models`}
+        onOpenAutoFocus={calm}
+        className="bubble max-h-[min(60vh,var(--radix-popover-content-available-height))] w-60 overflow-y-auto rounded-[20px] p-2"
+      >
+        <h3 className="px-2.5 pb-1 pt-1.5 text-[12px] text-muted-foreground">{label}</h3>
+        {options.map((option) => (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={model === option.id}
+            onClick={() => void change(option.id)}
+            className="flex min-h-9 w-full items-center gap-2 rounded-[12px] px-2.5 py-1.5 text-left text-[14px] hover:bg-muted focus-visible:bg-muted max-[640px]:min-h-11"
+          >
+            <span className="min-w-0 flex-1 truncate">
+              {option.name}
+              {"detail" in option && <span className="ml-1.5 text-[12px] text-muted-foreground">{option.detail}</span>}
+            </span>
+            {model === option.id && <Icon name="check" className="size-3.5 flex-none" />}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function Composer({
+  project,
+  item,
+  className,
+  chatReady = true,
+}: {
+  project: string;
+  item?: Item;
+  className?: string;
+  chatReady?: boolean;
+}) {
   const phone = useNarrow(),
     picked = useSimple((s) => s.to),
     // `to` names a task by its key; the box of a task's own page always talks to that task.
@@ -122,6 +228,7 @@ export function Composer({ project, item, className }: { project: string; item?:
             "max-h-40 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-1 py-1.5 text-[15px] leading-6 outline-none [field-sizing:content] max-[640px]:min-h-10 max-[640px]:py-2 max-[640px]:text-[16px]",
           )}
         />
+        {!about && chatReady && <ChatModelPicker project={project} busy={busy} />}
         <MicButton
           field={box}
           send={() => setTimeout(() => box.current?.form?.requestSubmit())}

@@ -3,12 +3,11 @@
 import { useEffect } from "react";
 import { Computer, DeviceRow, UsageChips } from "@components/phone";
 import { ResourceTiles, useResourceReads } from "@components/resources";
-import { WakeSign } from "@components/shared";
 import { isPhone } from "@lib/core";
 import { useFooter } from "@lib/footer";
 import { loadBoards, usePhone } from "@lib/phone";
 import { setResources, type Port } from "@lib/resources";
-import { base, getView, goTab, openBrowser, openTerminal, showOpen } from "@lib/simple";
+import { base, getView, openBrowser, openTerminal, showOpen } from "@lib/simple";
 import { Icon } from "@web/ui";
 import { Pop, small } from "./parts.tsx";
 
@@ -44,8 +43,6 @@ export function Computers() {
   return (
     <div className="flex flex-none items-center gap-3 border-t border-border py-2.5 pl-4 pr-2.5 max-[640px]:px-4 max-[640px]:pb-[calc(18px+env(safe-area-inset-bottom))]">
       {!!usage?.length && <UsageChips list={usage} side="top" />}
-      {/* the microphone is never open without a sign; a phone has it beside the title */}
-      <WakeSign onOpen={() => goTab("settings")} />
       <Pop
         title="Kaizen on your tailnet"
         side="top"

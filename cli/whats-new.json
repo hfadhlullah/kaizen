@@ -1,5 +1,28 @@
 [
   {
+    "version": "1.95.5",
+    "highlights": [
+      {
+        "title": "Choose a chat model",
+        "text": "Use the model pill in Everything or a project chat. The selection is saved per chat, and the next reply uses it in the same conversation."
+      },
+      {
+        "title": "Put projects in your preferred order",
+        "text": "Drag project rows in Simple. Both views use the saved order, and Home stays at the top."
+      },
+      {
+        "title": "A little humor when things are quiet",
+        "text": "Empty chats, terminals, Sessions and Tasks tabs now rotate through short jokes."
+      }
+    ],
+    "fixes": [
+      "You asked shows the first message from a standalone Codex session when it’s available.",
+      "Tasks and Board list Kaizen tasks. Standalone agents appear in Sessions.",
+      "Zoom expands the whole split layout and keeps its dividers draggable.",
+      "The Hey Kaizen indicator is hidden. The wake phrase remains available in Settings."
+    ]
+  },
+  {
     "version": "1.95.4",
     "highlights": [
       {

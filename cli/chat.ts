@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { createHash, randomUUID } from "node:crypto";
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { hostname, platform, release, arch } from "node:os";
-import { agentFlags, CHILD_ENV, readRuns, readText } from "./state.ts";
+import { agentConfig, agentFlags, CHILD_ENV, plainModel, readRuns, readText } from "./state.ts";
 import { listTasks } from "./tasks.ts";
 import { isBegin, type Begin } from "./task-path.ts";
 import { OFFER } from "./add-project.ts";
@@ -22,7 +22,7 @@ export type Msg = { role: "user" | "agent"; text: string; files?: Attachment[]; 
 // The files this reply changed that can be put back: the id of the saved copy, their names, and whether it was used.
 export type Undo = { id: string; files: string[]; done?: boolean };
 export type ChatAgent = "codex" | "claude";
-export type Chat = { id: string; title: string; project?: string; agent?: ChatAgent; thread?: string; created: string; updated: string; messages: Msg[]; queue?: Queued[] };
+export type Chat = { id: string; title: string; project?: string; agent?: ChatAgent; model?: string; thread?: string; created: string; updated: string; messages: Msg[]; queue?: Queued[] };
 // A message written while the chat still answered: it goes with the others when that turn ends. `held`: that turn was stopped or
 // failed (or the board closed), so it waits for the person to send or remove it.
 export type Queued = { id: string; text: string; files?: Attachment[]; at: string; simple?: boolean; held?: boolean };
@@ -283,11 +283,31 @@ export function takeMoves(text: string) {
 // Not winShim: the message goes in on stdin, so the .cmd shim's newline limit never applies.
 const binOf = (a: ChatAgent) => Bun.which(a, { PATH: process.env.PATH });
 // The agent a new chat runs on: the user's default when Chat can run it, else Codex, else Claude Code.
-export function chatAgent(board: Board): ChatAgent | null {
+export function chatAgent(board: Pick<Board, "defaultAgent">): ChatAgent | null {
   const have = (["codex", "claude"] as const).filter((a) => binOf(a));
   const want = board.defaultAgent as ChatAgent | undefined;
   return (want && have.includes(want) ? want : have[0]) ?? null;
 }
+export function chatModels(base: string, id: string | null, project: string | null, defaultAgent: string) {
+  const chat = id ? readChat(base, id) : null;
+  if (id && !chat) return null;
+  const agent = chat ? chat.agent ?? "codex" : chatAgent({ defaultAgent });
+  const cwd = dirname((chat ? chat.project : project) || base);
+  const fallback = agent ? agentConfig(cwd, agent).model ?? (agent === "codex" ? "gpt-6-luna" : "") : "";
+  return { agent, fallback, model: chat?.model ?? "" };
+}
+
+export function setChatModel(base: string, id: string, model: string): string | null {
+  const chat = readChat(base, id);
+  if (!chat) return "no such chat";
+  if (model && !plainModel(model)) return "invalid model";
+  if (busy(base, id)) return "this chat is still working";
+  if (model) chat.model = model;
+  else delete chat.model;
+  save(base, chat);
+  return null;
+}
+
 export const NO_AGENT = "Chat needs Codex or Claude Code: install one (npm i -g @openai/codex, or curl -fsSL https://claude.ai/install.sh | bash) and sign in.";
 
 // What Claude Code may do here. It runs headless, so it cannot ask: read and search, the web, read-only commands plus a few
@@ -381,7 +401,7 @@ export function parseClaudeLine(line: string, tools: Map<string, Step>): (Event 
 }
 
 // project: where a new chat starts (a state dir the board knows), ignored for an existing chat.
-export function sendChat(base: string, id: string | null, text: string, project: string | null, board: Board, emit: (e: Event) => void, reuseReply = false, uploads: Upload[] = [], simple = false, queued: Queued[] = []): string | null {
+export function sendChat(base: string, id: string | null, text: string, project: string | null, board: Board, emit: (e: Event) => void, reuseReply = false, uploads: Upload[] = [], simple = false, queued: Queued[] = [], initialModel?: { agent: string; model: string }): string | null {
   if (queued.length) text = queued.map((q) => q.text).filter(Boolean).join("\n\n");
   const now = new Date().toISOString();
   let c = id ? readChat(base, id) : null;
@@ -391,9 +411,11 @@ export function sendChat(base: string, id: string | null, text: string, project:
   if (!agent) return NO_AGENT;
   const bin = binOf(agent);
   if (!bin) return agent === "codex" ? "This chat runs on Codex, which is no longer installed: npm i -g @openai/codex, or start a new chat." : "This chat runs on Claude Code, which is no longer installed: curl -fsSL https://claude.ai/install.sh | bash, or start a new chat.";
+  if (!c && initialModel && (initialModel.agent !== agent || !plainModel(initialModel.model)))
+    return "The chat agent or model changed. Refresh the model picker and try again.";
   if (!c) c = {
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, title: short(text.split("\n")[0] || uploads[0]?.name || "Chat", 60),
-    project: board.projects.some((p) => p.dir === project) ? project! : undefined, agent, created: now, updated: now, messages: [],
+    project: board.projects.some((p) => p.dir === project) ? project! : undefined, agent, ...(initialModel ? { model: initialModel.model } : {}), created: now, updated: now, messages: [],
   };
   const key = base + "|" + c.id;
   if (live.has(key)) return "this chat is still working";
@@ -438,14 +460,15 @@ export function sendChat(base: string, id: string | null, text: string, project:
   const images = files.filter((f) => f.image).flatMap((f) => ["-i", f.path]);
   // Every listed project is writable, so the agent works on any of them without a switch.
   const dirs = roots(board).filter((d) => d !== cwd).flatMap((d) => ["--add-dir", d]);
+  const modelDir = dirname(chat.project ?? base);
   const claudeArgv = [bin, "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "default",
     "--allowedTools", ...CLAUDE_ALLOW, ...[...roots(board), scratch].flatMap((d) => [scopeRule("Edit", d), scopeRule("Write", d)]), "--disallowedTools", ...CLAUDE_DENY, ...roots(board).flatMap((d) => ["--add-dir", d]),
     // The model and effort of Settings → Models → Claude Code (Claude's own default when none).
-    ...agentFlags(chat.project ? dirname(chat.project) : dirname(base), "claude"),
+    ...agentFlags(modelDir, "claude", undefined, chat.model),
     ...(projectRules(chat.project) ? ["--append-system-prompt", projectRules(chat.project)] : []),
     ...(chat.thread ? ["--resume", chat.thread] : [])];
   const argv = agent === "claude" ? claudeArgv : [bin, "exec", "--json", "--skip-git-repo-check", "-s", "workspace-write", ...dirs,
-    "-m", "gpt-6-luna", "-c", "model_reasoning_effort=medium",
+    "-m", chat.model ?? agentConfig(modelDir, "codex").model ?? "gpt-6-luna", "-c", "model_reasoning_effort=medium",
     "-c", 'web_search="live"', "-c", "sandbox_workspace_write.network_access=true",
     ...(chat.thread ? ["resume", chat.thread] : []), ...images, "-"];
   const tools = new Map<string, Step>();
@@ -548,7 +571,7 @@ export function sendChat(base: string, id: string | null, text: string, project:
 const GO_ON = "Continue the user's pending request now that this chat is in the new project. Use the conversation context; finish the task without asking the user to repeat it. If they only asked to switch projects, stop after acknowledging the switch.";
 /** A message and all that follows from it: the rest of the request after a move to another project, then what was written
  *  meanwhile, together as one turn. `done` comes once, at the very end. */
-export function runChat(base: string, id: string | null, text: string, project: string | null, board: Board, emit: (e: Event) => void, uploads: Upload[] = [], simple = false, queued: Queued[] = []): string | null {
+export function runChat(base: string, id: string | null, text: string, project: string | null, board: Board, emit: (e: Event) => void, uploads: Upload[] = [], simple = false, queued: Queued[] = [], initialModel?: { agent: string; model: string }): string | null {
   let chatId = id, moved = false, continued = false, saved = false;
   const on = (e: Event) => {
     if (e.t === "chat") chatId = e.id;
@@ -573,7 +596,7 @@ export function runChat(base: string, id: string | null, text: string, project: 
     }
     emit(e);
   };
-  return sendChat(base, id, text, project, board, on, false, uploads, simple, queued);
+  return sendChat(base, id, text, project, board, on, false, uploads, simple, queued, initialModel);
 }
 /** Sends what was held: at once, or after the turn that runs now (then `queue` is what waits). */
 export function sendQueued(base: string, id: string, board: Board, emit: (e: Event) => void): { queue: Queued[] } | { error: string } | null {
