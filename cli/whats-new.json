@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.95.4",
+    "highlights": [
+      {
+        "title": "Copy and paste in a terminal on your phone",
+        "text": "Hold a finger on a word, then drag to select more. Copy and Paste appear beside it. It works in an agent's terminal too, also while the agent is working."
+      }
+    ],
+    "fixes": [
+      "Paste on a phone no longer does nothing when the browser blocks the clipboard: it pastes what you last copied from a terminal, or tells you what to do."
+    ]
+  },
+  {
     "version": "1.95.3",
     "highlights": [
       {
