@@ -421,7 +421,7 @@ test.skipIf(process.platform === "win32")("a question under a repainting status 
   writePty("askrepaint", "1\r");
   expect(ptyState("askrepaint")!.asking).toBe(false);                            // a key ends it
   exitPty("askrepaint", 1000);
-});
+}, 20_000); // its own waits add up to 12 s, and on a busy computer the repaints alone take 5
 
 test("a terminal's questions are left out of a second replay, its text and colours are not", () => {
   expect(withoutQueries("a\x1b[6n\x1b[c\x1b[>0c\x1b[?6n\x1b[5n\x1b[>0q\x1b[?2026$p\x1bP$qm\x1b\\b")).toBe("ab");
