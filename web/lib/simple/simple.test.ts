@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { TaskView } from "@lib/task";
-import { onScreen, whereOf, type Open } from "./data.ts";
+import { byPlace, onScreen, whereOf, type Open } from "./data.ts";
 import { HOME } from "./store.ts";
 import { lead, leftLines, planSteps } from "./detail.ts";
 import { chatOf, timeline } from "./talk.ts";
@@ -17,6 +17,8 @@ import {
   toItems,
   toSessions,
 } from "./model.ts";
+import { picks, quick, readAnswer, reviewNote, inWords } from "./answer.ts";
+import { choosing, saidIn, stepStates } from "./trail.ts";
 import { fullHref, pickUi } from "./view.ts";
 
 const task = (p: Partial<TaskView> = {}, category = "needs-you") =>
@@ -156,7 +158,7 @@ test("a plan's steps, a report's first words and what was left are read from the
   ]);
 });
 
-test("the chat shows a task once, where it was last spoken of, and what waits in its place in time", () => {
+test("the chat shows a task once, where it began, and what waits in its place in time", () => {
   const at = (id: string, updatedAt: string, category = "needs-you") =>
       toItem(task({ id, updatedAt, currentResultId: "r" } as Partial<TaskView>, category)),
     said = at("said", "2026-01-01T00:00:00Z"),
@@ -169,9 +171,9 @@ test("the chat shows a task once, where it was last spoken of, and what waits in
     ] as unknown as Parameters<typeof timeline>[0];
   expect(timeline(msgs, [said, loose, done], "").map((e) => e.item?.id ?? e.m!.text)).toEqual([
     "a",
+    "said",
     "loose",
     "b",
-    "said",
   ]);
   expect(timeline(msgs, [loose], "/p/other/.kaizen").some((e) => e.item)).toBe(false);
 });
@@ -183,12 +185,11 @@ test("a project counts only its own tasks, in its worktrees' folder form too, an
   expect([a, b].filter((i) => isIn(i, ""))).toHaveLength(2);
 });
 
-test("a session names its project where every project's are listed, and only there", () => {
+test("a session names its project, unless its title does", () => {
   const o = { dir: "/p/shop/.kaizen", project: "shop", title: "Claude" };
-  expect(whereOf(o, "")).toBe("shop");
-  expect(whereOf(o, "/p/shop/.kaizen")).toBe("");
-  expect(whereOf({ ...o, title: "Browser, shop" }, "")).toBe("");
-  expect(whereOf({ dir: "", project: "", title: "Claude" }, "")).toBe("Home");
+  expect(whereOf(o)).toBe("shop");
+  expect(whereOf({ ...o, title: "Browser, shop" })).toBe("");
+  expect(whereOf({ dir: "", project: "", title: "Claude" })).toBe("Home");
 });
 
 test("the task beside the terminals is one of the place on screen, never another project's", () => {
@@ -204,4 +205,132 @@ test("the task beside the terminals is one of the place on screen, never another
   expect(onScreen(all, "/p/orders/.kaizen", "a", tabs)?.key).toBe("c");
   expect(onScreen(all, "/p/orders/.kaizen", "b", tabs)?.key).toBe("b");
   expect(onScreen(all, "/p/orders/.kaizen", "a", [])?.key).toBe("b");
+});
+
+test("the menu puts a project's sessions together, where its first one was", () => {
+  const o = (key: string, dir: string) => ({ key, dir, project: dir.split("/")[2] ?? "", title: key }) as Open;
+  const g = byPlace([o("a", "/p/shop/.kaizen"), o("b", "/p/blog/.kaizen"), o("c", "/p/shop/.kaizen"), o("d", "")]);
+  expect(g.map((x) => [x.name, x.list.map((y) => y.key).join("")])).toEqual([
+    ["shop", "ac"],
+    ["blog", "b"],
+    ["Home", "d"],
+  ]);
+});
+
+test("a task's steps: where it stands, and which step each message was said in", () => {
+  const has = { plan: true, impl: true };
+  expect(stepStates({ state: "working" }, null, "build", has)).toMatchObject({
+    plan: "done",
+    build: "now",
+    review: "todo",
+  });
+  expect(stepStates({ state: "input" }, "plan", "plan", has)).toMatchObject({
+    request: "done",
+    plan: "wait",
+    build: "todo",
+  });
+  expect(stepStates({ state: "review" }, "result", undefined, has)).toMatchObject({ review: "done", done: "wait" });
+  expect(stepStates({ state: "failed" }, "retry", undefined, { plan: true, impl: false }).build).toBe("bad");
+  expect(new Set(Object.values(stepStates({ state: "done" }, null, undefined, has)))).toEqual(new Set(["done"]));
+  const m = (id: string, role: string, type: string, text = id) => ({ id, role, type, text }),
+    said = saidIn({
+      messages: [
+        m("goal", "user", "goal"),
+        m("early", "user", "message"),
+        m("plan", "assistant", "proposal"),
+        m("yes", "user", "confirm"),
+        m("w1", "assistant", "work"),
+        m("r1", "assistant", "result"),
+        m("more", "user", "message"),
+        m("w2", "assistant", "work"),
+        m("r2", "assistant", "result"),
+        m("ok", "user", "accept"),
+        m("thanks", "assistant", "reply"),
+      ],
+    });
+  expect(said.plan.map((x) => x.m.id)).toEqual(["early"]);
+  expect(said.build.map((x) => x.m.id)).toEqual(["w1", "more", "w2"]);
+  expect(said.done.map((x) => x.m.id)).toEqual(["thanks"]);
+});
+
+test("while a concept is being chosen, the task stands at the concept", () => {
+  const at = (stage: string) => stepStates({ state: "input" }, "question", stage, { plan: false, impl: false });
+  expect(choosing(at("plan"), "plan")).toMatchObject({ concept: "wait", states: { request: "done", plan: "todo" } });
+  expect(choosing(at("build"), "review")).toMatchObject({ concept: "wait", states: { build: "done", review: "todo" } });
+});
+
+test("what was said on the way stands apart from the answer", () => {
+  const parts = [
+      "I'll save your answers first.",
+      "It must run from the Rimba folder.",
+      "The task is **building now**.",
+    ],
+    text = parts.join("\n\n"),
+    cuts = [parts[0]!.length + 2, parts[0]!.length + parts[1]!.length + 4];
+  expect(readAnswer(text, cuts)).toMatchObject({ notes: parts.slice(0, 2), text: parts[2], long: false });
+  expect(readAnswer(text).text).toBe(text); // from before the parts were kept
+  // An answer given before one more thing was done is still the answer.
+  const real = "Here is why.\n\n- One\n- Two";
+  expect(readAnswer(real + "\n\nDone.", [real.length + 2])).toMatchObject({ notes: [], text: real + "\n\nDone." });
+});
+test("a long answer keeps its last question in sight", () => {
+  const long = "Word ".repeat(150).trim();
+  expect(readAnswer(long + "\n\nShall I do it?")).toMatchObject({ long: true, text: long, tail: "Shall I do it?" });
+  expect(readAnswer(long)).toMatchObject({ long: true, tail: "" });
+});
+test("a question over numbered choices becomes buttons, anything less sure stays text", () => {
+  const one = readAnswer(
+    "I need one thing.\n\n**Which project is it for?**\n\n1. Rimba (recommended)\n2. Tracka\n\nReply with 1 or 2.",
+  );
+  expect(one.text).toBe("I need one thing.");
+  expect(one.questions[0]).toMatchObject({
+    q: "Which project is it for?",
+    options: [
+      { label: "Rimba", rec: true },
+      { label: "Tracka", rec: false },
+    ],
+  });
+  expect(quick(one.questions)).toBe(true);
+  const dots = readAnswer("Where should it run?\n- Tablet (recommended)\n- Phone\n\nHow old?\n- 3 to 5\n- 5 to 8");
+  expect(dots.questions.map((q) => q.options.length)).toEqual([2, 2]);
+  expect(readAnswer("How old?\n- 3 to 5 (recommended)\n- 5 to 8\n\nHow old are they, and is it free?")).toMatchObject({
+    text: "How old are they, and is it free?",
+    questions: [{ q: "How old?" }],
+  });
+  const two = readAnswer("How should it look?\n1. One row: calmer\n2. Two rows\n\nUpload a branch?\n1. Yes\n2. Ask me");
+  expect(two.questions.map((q) => q.q)).toEqual(["How should it look?", "Upload a branch?"]);
+  expect(quick(two.questions)).toBe(false);
+  for (const text of [
+    "Do this next:\n\n1. Open the app\n2. Press Start", // steps
+    "The plan asks:\n\n1. **Favorites:** one row, or two rows?\n2. **Testing:** upload a branch?", // a list of questions
+    "Does it work now?\n\n1. Run this:\n   ```\n   just dev\n   ```\n2. Open it", // steps under a question
+    "What changed?\n\n- The logo\n- The menu", // bullets, and nothing recommended
+    "Which one?\n\n1. Only this",
+    "Which one?\n\n1. A\n2. B\n\nThe first one is quicker, since it is there already.", // the list is not the end
+  ])
+    expect(readAnswer(text)).toMatchObject({ questions: [], text });
+});
+test("picked answers are told from your own words", () => {
+  expect(picks('Which animal? — "Cat"\nWhat matters? — "Speed", "Looks"; keep it calm')).toEqual([
+    { q: "Which animal?", a: "Cat" },
+    { q: "What matters?", a: "Speed, Looks. keep it calm" },
+  ]);
+  expect(picks('Which animal? — "Cat"\nand make it blue')).toBeNull();
+  expect(picks("yes")).toBeNull();
+});
+test("what the review came to", () => {
+  const f = [{ done: true }, { done: false }];
+  expect(["working", "review", "done"].map((s) => reviewNote(f, s))).toEqual([
+    "2 found, fixing",
+    "1 still open",
+    "1 to fix",
+  ]);
+  expect(reviewNote([{ done: true }], "review")).toBe("1 found, 1 fixed");
+  expect(reviewNote([], "review")).toBe("Nothing to fix");
+  expect(inWords("web/src/App.tsx:69: high: the `mic` stays on")).toBe("the mic stays on");
+  // A fix round builds again, but what it does is the review's.
+  expect(stepStates({ state: "working" }, null, "build", { plan: true, impl: true, fixing: true })).toMatchObject({
+    build: "done",
+    review: "now",
+  });
 });

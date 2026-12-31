@@ -1,34 +1,49 @@
-// The run behind a task, as rows that open: Explore, Plan, Review with the findings to have fixed, Changes, what it left to
-// do and your notes. Also the task's own menu.
+// The run behind a task as one line of steps that open: what you asked, the plan, the build with its changed lines, the review
+// with the findings to have fixed, and the end. Also the task's own menu.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MarkdownBlocks } from "@components/markdown";
 import { PlanText } from "@components/decision";
 import { AttachButton, IconButton } from "@components/shared";
 import { ask, cn, post } from "@lib/core";
-import { parse } from "@lib/markdown";
+import { attach, parse } from "@lib/markdown";
 import { noteBody, parseNotes } from "@lib/notes";
-import { flat } from "@lib/run";
+import { flat, parseProgress } from "@lib/run";
 import { dataUrls } from "@lib/shared";
 import {
+  choosing,
   abandon,
   addTask,
   askOf,
+  canResume,
   discard,
   fix,
   fullHref,
   goneLater,
+  inWords,
   plain,
   leftLines,
   markDone,
+  next,
   openEditor,
   placeOf,
   readDetail,
   remove,
   reopen,
+  reopenSession,
+  reviewNote,
+  saidIn,
   saveNotes,
+  setSimple,
+  showOpen,
+  stepStates,
+  useSimple,
   useView,
   type Detail,
+  type Concept,
   type Item,
+  type Said,
+  type StepId,
+  type StepState,
 } from "@lib/simple";
 import {
   Button,
@@ -41,9 +56,25 @@ import {
   Input,
   Skeleton,
 } from "@web/ui";
-import { Long, Plan, Whole } from "./decide.tsx";
+import {
+  Answers,
+  askedText,
+  Body,
+  Doing,
+  HowTo,
+  Long,
+  madeOf,
+  MadeFiles,
+  Pictures,
+  Plan,
+  PlanLead,
+  SeeShown,
+  useSeeResult,
+  Whole,
+} from "./decide.tsx";
 import { dropFiles, FileChips, onPasteFiles, useFiles } from "./files.tsx";
-import { PhoneMenu, reveal, small, tall } from "./parts.tsx";
+import { Dot, Fold, HEAD, Line, PhoneMenu, reveal, small, tall, TREE, Twig } from "./parts.tsx";
+import { Send } from "./ship.tsx";
 
 /** A step only the full view has: a link there, for this one visit. */
 export const InFull = ({ children, to }: { children: ReactNode; to: Record<string, string> }) => (
@@ -294,67 +325,570 @@ function Notes({ i, d }: { i: Item; d: Detail }) {
     </div>
   );
 }
-export function Details({ i, d }: { i: Item; d: Detail }) {
-  const [open, setOpen] = useState(""),
-    here = useRef<HTMLDivElement>(null),
-    r = d.run,
-    ask0 = askOf(i),
-    over = i.state === "review" || i.state === "done" || i.state === "failed";
-  useEffect(() => {
-    if (open) reveal(here.current);
-  }, [open]);
-  if (!r) return null;
-  const left = leftLines(r.backlog).filter((x) => !x.done).length,
-    found = r.findings.filter((f) => !f.done).length,
-    files = r.git?.rows?.length ?? 0,
-    notes = parseNotes(r.notes ?? "").length,
-    rows: [string, ReactNode, ReactNode?][] = [];
-  if (r.explore && ask0 !== "explore") rows.push(["Explore", <PlanText text={r.explore} />]);
-  if (over && r.plan) rows.push(["Plan", <Plan i={i} d={d} />]);
-  if (r.review)
-    rows.push([
-      "Review",
-      <div className="flex flex-col gap-3">
-        <Findings i={i} d={d} />
-        {r.findings.length ? (
-          <Whole text={r.review} what="review" />
-        ) : (
-          <Long long={r.review.length > 700}>
-            <MarkdownBlocks blocks={parse(r.review)} className="[overflow-wrap:anywhere] [&_h3]:text-[12px]" />
-          </Long>
-        )}
-      </div>,
-      found ? `${found} open` : undefined,
-    ]);
-  if (files) rows.push(["Changes", <Changes i={i} d={d} />, files]);
-  if (left) rows.push(["Left to do", <Left i={i} d={d} />, left]);
-  rows.push(["Notes", <Notes i={i} d={d} />, notes]);
+type Sub = {
+  key: string;
+  text: ReactNode;
+  st?: "done" | "doing";
+  right?: ReactNode;
+  body?: ReactNode;
+  go?: () => void;
+};
+type Step = {
+  id: StepId | `concept${number}`;
+  st?: StepState; // a concept's own; a step's comes from stepStates
+  name: string;
+  note?: string;
+  subs: Sub[];
+  body?: ReactNode;
+  under?: ReactNode;
+};
+/** A chosen design: what it is for and its screens; while you still choose, the cards. */
+const ConceptBody = ({ i, c }: { i: Item; c: Concept }) => (
+  <div className="flex flex-col gap-3">
+    {c.text && (
+      <Long long={c.text.length > 600}>
+        <MarkdownBlocks blocks={parse(c.text)} className="[overflow-wrap:anywhere] [&_h3]:text-[12px]" />
+      </Long>
+    )}
+    {!!c.shots.length && (
+      <Pictures
+        pics={c.shots.map((p) => ({
+          src: `/concept-shot?dir=${encodeURIComponent(i.dir)}&name=${encodeURIComponent(c.name ?? "")}&p=${encodeURIComponent(p)}`,
+          alt: "",
+        }))}
+      />
+    )}
+    {!c.text && !c.shots.length && <p className={small}>Its details stand in the plan.</p>}
+  </div>
+);
+/** What happened in a step; one with more behind it opens in place. `on`: the line goes on below it. */
+function Small({ s, open, onOpen, on }: { s: Sub; open: boolean; onOpen: () => void; on: boolean }) {
+  const line = (
+    <>
+      <span className={cn("min-w-0 flex-1", !open && "line-clamp-2", s.st === "doing" && "text-foreground")}>
+        {s.text}
+      </span>
+      {s.right && <span className="flex-none tabular-nums">{s.right}</span>}
+      {s.body && (
+        <Icon
+          name="chev"
+          className={cn(
+            "mt-0.5 size-3.5 flex-none max-[640px]:mt-1 transition-transform duration-150",
+            !open && "-rotate-90",
+          )}
+        />
+      )}
+    </>
+  );
+  const row = cn(
+    small,
+    "relative flex min-h-[38px] w-full items-start gap-3 py-[10px] pl-11 text-left leading-[18px] max-[640px]:min-h-12 max-[640px]:py-[13px] max-[640px]:leading-[22px]",
+  );
   return (
-    <div className="flex flex-col border-t border-border">
-      {rows.map(([name, body, n]) => (
-        <div key={name} ref={open === name ? here : undefined} className="border-b border-border">
-          <button
-            type="button"
-            aria-expanded={open === name}
-            onClick={() => setOpen(open === name ? "" : name)}
-            className="flex min-h-11 w-full items-center gap-3 text-left font-medium max-[640px]:min-h-[52px]"
-          >
-            <span className="flex-1">{name}</span>
-            {!!n && <span className={cn(small, "font-normal tabular-nums")}>{n}</span>}
-            <Icon
-              name="chev"
-              className={cn(
-                "size-4 text-muted-foreground transition-transform duration-150",
-                open !== name && "-rotate-90",
-              )}
-            />
-          </button>
-          {open === name && <div className="in-up pb-4">{body}</div>}
+    <li className="relative">
+      {on && <Line className="inset-y-0" />}
+      <Fold open enter>
+        <div className="relative">
+          <Twig doing={s.st === "doing"} />
+          {s.body || s.go ? (
+            <button
+              type="button"
+              aria-expanded={s.body ? open : undefined}
+              onClick={s.go ?? onOpen}
+              className={cn(row, "hover:text-foreground")}
+            >
+              {line}
+            </button>
+          ) : (
+            <div className={row}>{line}</div>
+          )}
+          {s.body && (
+            <Fold open={open}>
+              <div className="pb-4 pl-11 pt-1">{s.body}</div>
+            </Fold>
+          )}
         </div>
-      ))}
-    </div>
+      </Fold>
+    </li>
   );
 }
+const FEW = 6;
+/** A step's small dots. Of a long list the first few, and while it works the newest. */
+function Smalls({
+  subs,
+  open,
+  toggle,
+  last,
+}: {
+  subs: Sub[];
+  open: string;
+  toggle: (k: string) => void;
+  last: boolean; // no step follows: the line ends at the last dot
+}) {
+  const [all, setAll] = useState(false),
+    steps = subs.filter((s) => s.st),
+    hidden = all || steps.length <= FEW + 1 ? 0 : steps.length - FEW,
+    newest = steps.some((s) => s.st === "doing"),
+    more: Sub[] = hidden
+      ? [{ key: "more", text: `${hidden} ${newest ? "earlier" : "more"}`, go: () => setAll(true) }]
+      : [],
+    show = [
+      ...(newest ? more : []),
+      ...(newest ? steps.slice(hidden) : steps.slice(0, steps.length - hidden)),
+      ...(newest ? [] : more),
+      ...subs.filter((s) => !s.st),
+    ];
+  return (
+    <ul className="flex flex-col gap-0 p-0">
+      {show.map((s, n) => (
+        <Small key={s.key} s={s} open={open === s.key} onOpen={() => toggle(s.key)} on={last && n < show.length - 1} />
+      ))}
+    </ul>
+  );
+}
+const Talk = ({ list }: { list: Said[] }) => (
+  <div className="flex flex-col gap-3">
+    {list.map(({ m, user }) => (
+      <div key={m.id}>
+        <div className={small}>{user ? "You" : "kaizen"}</div>
+        <p className="whitespace-pre-wrap text-pretty [overflow-wrap:anywhere]">{m.text}</p>
+      </div>
+    ))}
+  </div>
+);
+/** The task's story on one line: a big dot for each step, small ones for what happened in it. Each opens where it stands.
+ *  Every task has it, and it holds only what the task has reached: one not started is what you asked and an empty dot to
+ *  start from, and the line grows from there. `now` is what can be done at the step it stands at (start it, stop it).
+ *  With `onStep` it is the short one of the card in the chat: a step opens the task's page there, and only what happens now
+ *  or waits for you stands under it. `asked`: the chat asks about it. */
+export function Trail({
+  i,
+  d,
+  onAsk,
+  now,
+  onStep,
+  asked: waits,
+}: {
+  i: Item;
+  d: Detail;
+  onAsk?: () => void;
+  now?: ReactNode;
+  onStep?: (id: string) => void;
+  asked?: boolean;
+}) {
+  const [picked, setOpen] = useState<string | null>(null),
+    [all, setAll] = useState(false),
+    here = useRef<HTMLLIElement>(null),
+    had = useRef<number | null>(null),
+    r = d.run,
+    said = saidIn(d.data?.task),
+    count = Object.values(said).reduce((n, x) => n + x.length, 0),
+    ask0 = askOf(i),
+    full = askedText(i, d) || i.title,
+    // The title stands above: what follows it, and the whole when the title is too long to show.
+    asked = full.startsWith(i.title + "\n") ? full.slice(i.title.length).trim() : full,
+    made = madeOf(i, d),
+    see = useSeeResult(i, d),
+    // Its pictures are on the page, when it is nothing that opens by itself.
+    look = see ?? (onStep && (made.pics.length || made.files.length) ? () => onStep("done") : null),
+    going = i.state !== "done" && i.state !== "todo",
+    path = i.task?.path,
+    ended = i.state === "done" ? path?.ended : undefined, // you finished it after that step
+    // The concept at work, by its place among those shown: the one you still choose, or the chosen one while nothing follows it.
+    shown = (r?.concepts ?? []).filter((c) => going || !c.choosing),
+    still = shown.findIndex((c) => c.choosing),
+    choice = still < 0 && going && path?.step === "concept" ? shown.findLastIndex((c) => !c.earlier) : still,
+    // What you are asked about is open from the start.
+    open =
+      picked ??
+      (choice >= 0 ? `concept${choice}` : null) ??
+      (ask0 === "plan" || ask0 === "explore"
+        ? ask0
+        : ask0 === "result"
+          ? "made"
+          : i.state === "todo" && asked && asked !== i.title
+            ? "request"
+            : ""),
+    toggle = (k: string) => setOpen(open === k ? "" : k),
+    step = useSimple((s) => (!onStep && s.open === i.key ? s.step : null));
+  // A step pressed on the card in the chat is open here.
+  useEffect(() => {
+    if (!step || (step === "concept" && !shown.length)) return; // a concept is known once the run is read
+    if (step !== "done") setOpen(step === "concept" ? `concept${Math.max(0, shown.length - 1)}` : step); // the result stands open by itself
+    setSimple({ step: null });
+  }, [step, shown.length]);
+  useEffect(() => {
+    // once it has its height
+    const t = picked && setTimeout(() => reveal(here.current), 380);
+    return () => clearTimeout(t || undefined);
+  }, [picked]);
+  // A message that comes in, yours or its answer, opens where it was said.
+  useEffect(() => {
+    if (!d.loaded) return;
+    const newest = Object.entries(said)
+      .flatMap(([k, x]) => x.map((y) => ({ k, at: Number(new Date(y.m.at ?? 0)) })))
+      .sort((a, b) => a.at - b.at)
+      .at(-1);
+    if (had.current !== null && count > had.current && newest) setOpen("said-" + newest.k);
+    had.current = count;
+  }, [count, d.loaded]);
+  const found = r?.findings.filter((f) => !f.done) ?? [],
+    open0 = shown[choice],
+    base = stepStates(i, ask0, i.task?.runStage, {
+      plan: !!r?.plan,
+      impl: !!r?.impl,
+      fixing: !!r?.review && !!found.length,
+    }),
+    pick = open0 ? choosing(base, open0.before) : { states: base, concept: "done" as StepState },
+    states = pick.states,
+    talk = (id: StepId): Sub[] =>
+      said[id].length
+        ? [
+            {
+              key: "said-" + id,
+              text:
+                said[id].length === 1
+                  ? said[id][0]!.user
+                    ? "Your message"
+                    : "1 update"
+                  : `${said[id].length} updates`,
+              body: <Talk list={said[id]} />,
+            },
+          ]
+        : [],
+    // With no plan asked for, what was said before the build belongs to the step it was said in.
+    before =
+      !path?.steps?.length || path.steps.includes("plan")
+        ? null
+        : path.steps.includes("concept")
+          ? "concept"
+          : path.steps.includes("explore")
+            ? "explore"
+            : "build",
+    left = leftLines(r?.backlog).filter((x) => !x.done).length,
+    files = r?.git?.rows?.length ?? 0,
+    notes = parseNotes(r?.notes ?? "").length,
+    approved = d.data?.task.messages?.some((m) => m.type === "confirm"),
+    accepted = d.data?.task.messages?.some((m) => m.type === "accept"),
+    work = parseProgress(r?.progress ?? "")?.steps ?? [],
+    steps: Step[] = [
+      {
+        id: "request",
+        name: "You asked",
+        // Opens on every task, also when the title is all there is.
+        body: <p className="whitespace-pre-wrap text-pretty [overflow-wrap:anywhere]">{asked || full}</p>,
+        subs:
+          r && (notes || i.state !== "done")
+            ? [
+                {
+                  key: "notes",
+                  text: notes ? `${notes} note${notes === 1 ? "" : "s"} for the agent` : "Add a note for the agent",
+                  body: <Notes i={i} d={d} />,
+                },
+              ]
+            : [],
+      },
+      {
+        id: "plan",
+        name: i.state === "todo" ? "Where do you want to start?" : i.task ? "Plan" : "Work", // a session you gave work to yourself has no plan here
+        note: approved && states.plan === "done" ? "You approved it" : undefined,
+        body: r?.plan || ask0 === "plan" ? <Plan i={i} d={d} still /> : undefined,
+        under:
+          ask0 === "plan" ? (
+            <div className="flex flex-col gap-3">
+              {onStep && <PlanLead i={i} d={d} onOpen={() => onStep("plan")} />}
+              {/* its questions are known once it is read */}
+              {(!onStep || d.loaded) && <Answers i={i} d={d} wide form={!!onStep} />}
+            </div>
+          ) : undefined,
+        subs: before ? [] : talk("plan"),
+      },
+      {
+        id: "build",
+        name: "Build",
+        note: work.length ? `${work.filter((s) => s.st === "done").length} of ${work.length}` : undefined,
+        // Its report; the steps below it are only there when the work kept a list.
+        body: r?.impl ? (
+          <Long long={r.impl.length > 700}>
+            <MarkdownBlocks
+              blocks={parse(attach(r.impl, { state: i.dir, kind: "run", id: i.run }))}
+              className="[overflow-wrap:anywhere] [&_h3]:text-[12px]"
+            />
+          </Long>
+        ) : undefined,
+        subs: [
+          // What is still to come stands in the plan; here only what was reached.
+          ...work.flatMap((s, n): Sub[] => {
+            const st = i.state === "done" ? "done" : s.st;
+            return st === "todo" ? [] : [{ key: "w" + n, text: plain(s.text), st }];
+          }),
+          ...(before === "build" ? talk("plan") : []),
+          ...talk("build"),
+          ...(files
+            ? [{ key: "files", text: `${files} file${files === 1 ? "" : "s"} changed`, body: <Changes i={i} d={d} /> }]
+            : []),
+        ],
+      },
+      {
+        id: "review",
+        name: "Review",
+        note: r?.review ? reviewNote(r.findings, i.state) : undefined,
+        body: r?.review ? (
+          <div className="flex flex-col gap-3">
+            <Findings i={i} d={d} />
+            {r.findings.length ? (
+              <Whole text={r.review} what="review" />
+            ) : (
+              <Long long={r.review.length > 700}>
+                <MarkdownBlocks blocks={parse(r.review)} className="[overflow-wrap:anywhere] [&_h3]:text-[12px]" />
+              </Long>
+            )}
+          </div>
+        ) : undefined,
+        subs: [
+          ...talk("review"),
+          ...(left ? [{ key: "left", text: `${left} left to do`, body: <Left i={i} d={d} /> }] : []),
+        ],
+      },
+      {
+        id: "done",
+        name: i.state === "done" ? "Done" : "Result",
+        note: accepted && i.state === "done" ? "You accepted it" : undefined,
+        ...((i.state === "done" || ask0 === "result") && {
+          under: (
+            <div className="flex flex-col gap-4 empty:hidden">
+              {made.summary && (
+                <Long long={made.summary.length > 220} lines="max-h-[4.5em]">
+                  <p className="text-pretty">{made.summary}</p>
+                </Long>
+              )}
+              {ask0 === "result" && look && (
+                <Button variant="primary" className={cn(tall, "self-start")} onClick={look}>
+                  See the result
+                </Button>
+              )}
+              {ask0 === "result" && <Answers i={i} d={d} wide seen={!!look} />}
+              {i.state === "done" && <Send i={i} d={d} />}
+            </div>
+          ),
+        }),
+        subs: [
+          ...(i.state === "done" || ask0 === "result"
+            ? [
+                ...(see && ask0 !== "result" ? [{ key: "see", text: "See the result", go: see }] : []),
+                ...(made.pics.length
+                  ? [
+                      {
+                        key: "made",
+                        text: `${made.pics.length} picture${made.pics.length === 1 ? "" : "s"}`,
+                        body: <Pictures pics={made.pics} />,
+                      },
+                    ]
+                  : []),
+                ...(made.files.length
+                  ? [
+                      {
+                        key: "docs",
+                        text: `${made.files.length} file${made.files.length === 1 ? "" : "s"} to read`,
+                        body: <MadeFiles files={made.files} />,
+                      },
+                    ]
+                  : []),
+                ...(made.test
+                  ? [
+                      {
+                        key: "test",
+                        text: "How to test",
+                        body: <HowTo test={made.test} className="[&>h3:first-child]:hidden" />,
+                      },
+                    ]
+                  : []),
+              ]
+            : []),
+          ...talk("done"),
+          ...(onAsk ? [{ key: "ask", text: "Ask for a change", go: onAsk }] : []),
+          ...(i.state === "done" && !i.session && canResume(i)
+            ? [
+                {
+                  key: "again",
+                  text: "Continue its session, with all it knows about this task",
+                  go: () => void reopenSession(i).then((key) => key && showOpen(key)),
+                },
+              ]
+            : []),
+        ],
+      },
+    ];
+  if (r?.explore || states.explore !== "done")
+    steps.splice(1, 0, {
+      id: "explore",
+      name: "Explore",
+      body: r?.explore ? <PlanText text={r.explore} /> : undefined,
+      under:
+        ask0 === "explore" ? (
+          <div className="flex flex-col gap-3">
+            {onStep && <PlanLead i={i} d={d} explore onOpen={() => onStep("explore")} />}
+            <Answers i={i} d={d} wide />
+          </div>
+        ) : undefined,
+      subs: [...talk("explore"), ...(before === "explore" ? talk("plan") : [])],
+    });
+  // A concept stands where it was chosen: before the plan, after it, or after any later step.
+  shown.forEach((c, n) => {
+    const k = c.before ? steps.findIndex((s) => s.id === c.before) : -1;
+    steps.splice(k < 0 ? steps.length : k, 0, {
+      id: `concept${n}`,
+      st: c === open0 ? pick.concept : "done",
+      name: "Concept",
+      note: c.choosing ? undefined : c.earlier ? `${c.title}, chosen earlier` : c.title,
+      body: <ConceptBody i={i} c={c} />,
+      under:
+        c === open0 && ask0 === "concept" ? (
+          <div className="flex flex-col gap-3">
+            <p>You chose {c.title}. What next?</p>
+            <Answers i={i} d={d} wide />
+          </div>
+        ) : onStep && c === open0 && c.choosing && c.text ? (
+          <ConceptBody i={i} c={c} />
+        ) : undefined,
+      subs: before === "concept" && n === shown.length - 1 ? talk("plan") : [],
+    });
+  });
+  const stOf = (s: Step): StepState => s.st ?? states[s.id as StepId];
+  // Only what the task has reached, and of that what left something behind.
+  const reached = steps.filter((s) => {
+      const st = stOf(s);
+      // One not started has its next step as an empty dot, so the line is there from the beginning.
+      if (i.state === "todo") return s.id === "request" || s.id === "plan";
+      // Built without a plan to approve, or ended before the build: only the steps you used.
+      if ((s.id === "plan" && path?.direct) || (s.id === "done" && ended)) return false;
+      return (
+        st !== "todo" &&
+        (st !== "done" || s.id === "request" || s.id === "done" || !!(s.body || s.note || s.subs.length))
+      );
+    }),
+    at = i.state === "todo" ? "plan" : reached.find((s) => stOf(s) !== "done")?.id,
+    // A question, a stop or a missing project is asked at the step it stopped.
+    asks = ask0 && !["plan", "explore", "concept", "result"].includes(ask0),
+    // On the card, what is behind you folds into one row once it is more than two steps.
+    behind = onStep && at ? reached.findIndex((s) => s.id === at) : 0,
+    fold = behind > 2 && !all;
+  // The card's small dots: what is being done, and what the review left open.
+  const brief = (s: Step): Sub[] =>
+    s.id === "review" && i.state === "review"
+      ? [
+          ...found.slice(0, 2).map((f) => ({ key: "f" + f.n, text: inWords(f.text), go: () => onStep!("review") })),
+          ...(found.length > 2
+            ? [{ key: "f-more", text: `${found.length - 2} more`, go: () => onStep!("review") }]
+            : []),
+        ]
+      : s.subs.filter((x) => s.id === at && x.st === "doing");
+  return (
+    <ol aria-label="Progress" className={TREE}>
+      {fold && (
+        <li className="relative pb-(--g)">
+          <Line className="top-(--h) h-full" />
+          <button type="button" aria-expanded={false} onClick={() => setAll(true)} className={cn(HEAD, "relative")}>
+            <Dot st="done" />
+            <span className="flex-1 text-muted-foreground">{behind} steps done</span>
+            <Icon name="chev" className="size-4 flex-none -rotate-90 text-muted-foreground" />
+          </button>
+        </li>
+      )}
+      {reached.map((s, n) => {
+        if (fold && n < behind) return null;
+        const at0 = stOf(s),
+          st = waits && s.id === at && at0 === "now" ? "wait" : at0,
+          on = !onStep && open === s.id,
+          subs = onStep ? brief(s) : s.subs,
+          end = n === reached.length - 1,
+          note = st === "wait" ? "Waits for you" : st === "bad" ? "Stopped" : st === "todo" ? undefined : s.note,
+          head = (
+            <>
+              <Dot st={st} />
+              <span className={cn("flex-1 font-medium", st === "todo" && "text-muted-foreground")}>
+                {s.name}
+                <span className="sr-only">, {STANDS[st]}</span>
+              </span>
+              {note && (
+                <span className={cn(small, "min-w-0 max-w-[65%] truncate font-normal tabular-nums")}>{note}</span>
+              )}
+              {s.body && !onStep && (
+                <Icon
+                  name="chev"
+                  className={cn(
+                    "size-4 flex-none text-muted-foreground transition-transform duration-150",
+                    !on && "-rotate-90",
+                  )}
+                />
+              )}
+            </>
+          ),
+          row = HEAD;
+        return (
+          <li
+            key={s.id}
+            ref={on || subs.some((x) => x.key === open) ? here : undefined}
+            aria-current={st === "now" || st === "wait" ? "step" : undefined}
+            className={cn("grow-in relative", !end && "pb-(--g)")}
+          >
+            {!end && <Line className="top-(--h) h-full" />}
+            <div className="relative">
+              {end && !!subs.length && <Line className="bottom-0 top-(--h)" />}
+              {onStep ? (
+                <button type="button" onClick={() => onStep(s.id)} className={row}>
+                  {head}
+                </button>
+              ) : s.body ? (
+                <button type="button" aria-expanded={on} onClick={() => toggle(s.id)} className={row}>
+                  {head}
+                </button>
+              ) : (
+                <div className={row}>{head}</div>
+              )}
+              {s.body && !onStep && (
+                <Fold open={on}>
+                  <div className="pb-3 pl-11 pt-1">{s.body}</div>
+                </Fold>
+              )}
+              {s.under && <div className="pb-3 pl-11 pt-1 empty:hidden">{s.under}</div>}
+              {s.id === at && (
+                <div className="flex flex-col gap-3 pb-3 pl-11 pt-1 empty:hidden">
+                  {going && ask0 !== "result" && (
+                    <SeeShown i={i} d={d} what={open0 || s.id === "plan" ? "See the designs" : "See the page"} />
+                  )}
+                  {asks && (
+                    <>
+                      <Body i={i} d={d} />
+                      <Answers i={i} d={d} wide />
+                    </>
+                  )}
+                  {st === "now" && !(onStep && subs.length) && <Doing d={d} />}
+                  {now}
+                </div>
+              )}
+            </div>
+            {end && ended && !onStep && (
+              <div className="pb-3 pl-11 pt-1">
+                <Button className={tall} onClick={() => void next(i, "continue")}>
+                  Continue
+                </Button>
+              </div>
+            )}
+            {!!subs.length && <Smalls subs={subs} open={open} toggle={toggle} last={end} />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+const STANDS: Record<StepState, string> = {
+  done: "done",
+  now: "working on it",
+  wait: "waits for you",
+  bad: "stopped",
+  todo: "not yet",
+};
 
 /** A task that was asked to go: hidden at once, gone when the Undo has passed. */
 export const goneKey = (i: Item) => "gone\n" + i.key;

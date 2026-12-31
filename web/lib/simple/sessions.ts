@@ -20,7 +20,7 @@ import {
   stopServer,
   wsKey,
 } from "@lib/run";
-import { load, readShells } from "@lib/server";
+import { addShell, load, readShells, type Shell } from "@lib/server";
 import { getView, inPlace, projectName, wskOf, type Open } from "./data.ts";
 import { base, type Item } from "./model.ts";
 import { getSimple, HOME, setSimple } from "./store.ts";
@@ -37,6 +37,7 @@ export const showOpen = (at: string) =>
       home = stay ? s.home : inPlace(o, HOME);
     return {
       at,
+      turn: s.turn + 1,
       tab: "terminal",
       home,
       project: stay || home ? s.project : getView().projects.some((p) => p.dir === o.dir) ? o.dir : "",
@@ -83,12 +84,14 @@ async function shell(p: Place, extra: Record<string, unknown>): Promise<string |
     p.dir ? { dir: p.dir, ws: p.ws, run: wsKey(p.dir, p.ws), ...extra } : { home: true, ...extra },
   );
   if (!r.key) return null;
-  await Promise.all([readShells(), load()]);
+  // Its row is in the answer, so its tab shows at once; every project is read again behind it.
+  addShell(r as Shell);
+  void Promise.all([readShells(), load()]);
   return r.key as string;
 }
 /** An agent with no task, or a plain terminal (no `agent`). */
-export async function openTerminal(p: Place, agent?: string): Promise<string | null> {
-  const key = await shell(p, agent ? { agent } : {});
+export async function openTerminal(p: Place, agent?: string, prompt?: string): Promise<string | null> {
+  const key = await shell(p, agent ? { agent, ...(prompt && { prompt }) } : {});
   if (key) showOpen(key);
   return key;
 }
@@ -100,14 +103,19 @@ export function showAgent(i: Item): boolean {
   if (o) showOpen(o.key);
   return !!o;
 }
-// Closing a tab: an agent runs on and stays in the list, with a way to end it; a terminal, a browser or an editor ends.
+// Closing a tab ends what is in it, as in Full: an agent in the middle of its work asks first. It leaves every list at once, since
+// a shell or an agent takes some seconds to end; one that could not be ended comes back.
 export async function closeOpen(o: Open) {
-  if (o.kind === "agent") {
-    setSimple((s) => ({ hidden: [...s.hidden.filter((x) => x !== o.key), o.key] }));
-    return toastAction(`${o.title} keeps running`, "End it", () => void endAgent(o));
-  }
-  if (o.kind === "shell") {
-    await post("/pty/exit", { key: o.key });
+  if (o.kind === "agent" || o.kind === "shell") {
+    const now = getView().opens.find((x) => x.key === o.key);
+    if (
+      now?.state === "working" &&
+      !(await ask({ title: "This agent is still working. End it?", confirmLabel: "End", danger: true }))
+    )
+      return;
+    setSimple((s) => ({ ended: [...s.ended, o.key] }));
+    const r = await post(o.kind === "shell" ? "/pty/kill" : "/pty/exit", { key: o.key });
+    if (!r.ok) setSimple((s) => ({ ended: s.ended.filter((x) => x !== o.key) }));
     return void (await Promise.all([readShells(), load()]));
   }
   if (o.kind === "editor") {
@@ -124,16 +132,6 @@ export async function closeOpen(o: Open) {
     forgetPane(o.wsk, EDITOR);
   }
   setSimple((s) => ({ opens: s.opens.filter((x) => x.id !== o.key) }));
-}
-export async function endAgent(o: Open) {
-  const now = getView().opens.find((x) => x.key === o.key);
-  if (
-    now?.state === "working" &&
-    !(await ask({ title: "This agent is still working. End it?", confirmLabel: "End", danger: true }))
-  )
-    return;
-  await post("/pty/exit", { key: o.key });
-  await Promise.all([readShells(), load()]);
 }
 
 // ---- Run app: the folder's own dev server, then its page. One already running opens at once.

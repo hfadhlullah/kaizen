@@ -24,11 +24,12 @@ export function fontSet(n: number) {
 // The size a key leads to, or null when the key is not a font key.
 export function fontStep(
   size: number,
-  e: { code: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean },
+  e: { code: string; key?: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean },
 ): number | null {
   if (e.altKey || !(e.ctrlKey || e.metaKey)) return null;
-  if (e.code === "Equal") return Math.min(FONT_MAX, size + 1);
-  if (e.code === "Minus") return Math.max(FONT_MIN, size - 1);
-  if (e.code === "Digit0" && !e.shiftKey) return FONT_BASE;
+  // The number pad's keys too, and + or - wherever another keyboard layout has them.
+  if (e.code === "Equal" || e.code === "NumpadAdd" || e.key === "+") return Math.min(FONT_MAX, size + 1);
+  if (e.code === "Minus" || e.code === "NumpadSubtract" || e.key === "-") return Math.max(FONT_MIN, size - 1);
+  if ((e.code === "Digit0" || e.code === "Numpad0") && !e.shiftKey) return FONT_BASE;
   return null;
 }

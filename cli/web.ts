@@ -29,8 +29,8 @@ import { accountEnv, accountForRun, agentUsable, CHILD_ENV, detectDefaultAgent, 
 import { agentLine, failStart, handoffModel, markRunning, readWorkers, requested, startWorker, sweep, workerStale } from "./workers.ts";
 import { childDied, childQuiet, markWoken, move, requestOpen, readHandoff, refused, started, wakeAction, wakeLine, type Handoff } from "./handoff.ts";
 import { processTable, storage, systemMemory, treeRss, type Root } from "./resources.ts";
-import { attachPty, frames, writePty, submitPty, resizePty, exitPty, killPty, panePid, ptyState, ptyKeys, adoptLoginEnv, startPty, ptySupported, detachPty, ptyTail, ptyTmux, tmuxAlive, cutOff, REOPENED, RESUMED } from "./pty.ts";
-import { conflictPort, holders, inProjects, isKaizenProcess, listeners, stopPort } from "./ports.ts";
+import { answerPty, attachPty, frames, writePty, submitPty, resizePty, usePty, leavePty, exitPty, endingMs, killPty, panePid, ptyState, ptyKeys, adoptLoginEnv, startPty, ptySupported, detachPty, ptyTail, ptyTmux, tmuxAlive, cutOff, REOPENED, RESUMED } from "./pty.ts";
+import { conflictPort, holders, inProjects, isAgentProcess, isKaizenProcess, listeners, stopPort } from "./ports.ts";
 import { snapshot, snapWorker } from "./state-snap.ts";
 import { claudeUsage, claudeUsageAt, codexUsage, codexUsageAt, kaizenBoards, phonePeers, type Computer, type Usage } from "./usage.ts";
 import { readSources, addSource, removeSource, moveSource, setCategory, setWriteback, setPaused, readIcebox, applySort, setLinkMedia, redditPost, iceDir, promote, dismiss, restore, capture, editItem, setKind, setTags, setBoard, saveBoard, removeBoard, snooze, unsnooze, readBoards, kindOf, isSnoozed, markDone, markReplied, gatherSource, freshImages, gatherAll, gatherDirs, due, socialUrl, socialOf } from "./sources.ts";
@@ -39,6 +39,9 @@ import * as chatgpt from "./chatgpt.ts";
 import { whatsNew, markSeen, upcoming } from "./whats-new.ts";
 import { autoUpdateTick } from "./auto-update.ts";
 import { readActivity } from "./activity.ts";
+import { conceptShot, runConcepts } from "./concepts.ts";
+import { shownBy } from "./preview.ts";
+import type { Begin } from "./task-path.ts";
 import * as google from "./google.ts";
 import { writeBacks } from "./writeback.ts";
 import { postLink, sendReply } from "./browser.ts";
@@ -408,8 +411,8 @@ export async function web(repoDir: string, opts: Opts = {}) {
     alive: (key: string) => ptyState(key)?.alive === true,
     idle: (key: string) => { const s = ptyState(key); return s ? Date.now() - (s.lastOut ?? s.born) : 0; },
     asking: (key: string) => ptyState(key)?.asking === true,
-    // Claude Code and Codex menus take a digit, Esc backs out. ponytail: per-agent keys, a prompt worded otherwise still needs the terminal.
-    answer: (key: string, yes: boolean) => writePty(key, yes ? "1" : "\x1b"),
+    // Claude Code and Codex menus take a digit, a "No, exit" menu the arrow; Esc backs out. ponytail: a prompt worded otherwise still needs the terminal.
+    answer: (key: string, yes: boolean) => answerPty(key, yes),
     stop: (key: string) => killPty(key),
     find: (dir: string, run: string) => liveAgent(dir, run)?.key,
   };
@@ -740,7 +743,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
       for (const k of Object.keys(process.env)) if (CHILD_ENV.test(k)) delete process.env[k];
       if (l.agent === "claude") trustFolder(cwd, l.trust);
       try {
-        const pid = startPty(key, l.argv, cwd, undefined, changed, { trust: l.agent === "claude" && autoTrust(cwd), env: { KAIZEN_RUN_ID: id, KAIZEN_TERM: key } });
+        const pid = startPty(key, l.argv, cwd, undefined, changed, { trust: !!l.agent && autoTrust(cwd), env: { KAIZEN_RUN_ID: id, KAIZEN_TERM: key } });
         shells.set(key, { key, dir, title: `Build ${id}`, agent: l.agent, run: `run:${dir}:${id}`, ws: cwd, pid });
         unlinkTerm(dir, h.parent_terminal);
       } catch (err: any) { move(dir, id, ["running"], { status: "failed", reason: err?.message ?? String(err) }); }
@@ -770,7 +773,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         for (const k of Object.keys(process.env)) if (CHILD_ENV.test(k)) delete process.env[k];
         if (l.agent === "claude") trustFolder(l.cwd, l.trust);
         try {
-          const pid = startPty(key, l.argv, l.cwd, undefined, changed, { trust: l.agent === "claude" && autoTrust(l.cwd), env: { ...l.env, KAIZEN_TERM: key } });
+          const pid = startPty(key, l.argv, l.cwd, undefined, changed, { trust: !!l.agent && autoTrust(l.cwd), env: { ...l.env, KAIZEN_TERM: key } });
           shells.set(key, { key, dir, title: l.title, agent: l.agent, run: `run:${dir}:${id}`, ws: l.cwd, pid });
           markRunning(project, id, wid, key, l);
         } catch (err: any) { failStart(project, id, wid, err?.message ?? String(err)); }
@@ -930,7 +933,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
       // a ReferenceError after the install, so the board never restarted (issue #90).
       const port = server!.port;
       saveLive();
-      if (SERVICE) { setTimeout(() => process.exit(75), 300); return { ok: true as const, version: installed() }; }
+      if (SERVICE) { setTimeout(() => process.exit(75), 300 + endingMs()); return { ok: true as const, version: installed() }; }
       setTimeout(() => {
         Bun.spawn([process.execPath, join(repoDir, "cli", "install.ts"), "web", "--port", String(port), "--no-open", "--foreground"], {
           detached: true, stdio: ["ignore", "ignore", "ignore"], windowsHide: true,
@@ -1049,10 +1052,10 @@ export async function web(repoDir: string, opts: Opts = {}) {
         if (ws.data.lsp) { if (typeof raw === "string" && raw.length < 8_000_000) ws.data.lsp.run?.send(lsp.withTsserver(raw, ws.data.lsp.tsserver)); return; }
         let m: any;
         try { m = JSON.parse(String(raw)); } catch { return; }
-        if (m?.t === "i" && typeof m.d === "string") writePty(ws.data.key, m.d);
-        else if (m?.t === "r") resizePty(ws.data.key, Number(m.c), Number(m.r));
+        if (m?.t === "i" && typeof m.d === "string") { usePty(ws.data.key, ws.data, m.d); writePty(ws.data.key, m.d); }
+        else if (m?.t === "r") resizePty(ws.data.key, Number(m.c), Number(m.r), ws.data);
       },
-      close(ws: Bun.ServerWebSocket<PtySock>) { ws.data.lsp?.run?.stop(); ws.data.detach?.(); ws.data.out?.stop(); },
+      close(ws: Bun.ServerWebSocket<PtySock>) { ws.data.lsp?.run?.stop(); leavePty(ws.data.key, ws.data); ws.data.detach?.(); ws.data.out?.stop(); },
     },
     async fetch(req, srv) {
       // Host first: a hostname rebound to 127.0.0.1 by an attacker's DNS still
@@ -1468,7 +1471,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         // Home terminals run in the user's home folder (~); HOME_WS stays their record (dir and ws), which the
         // Home window, restart resume and the phone match on.
         const pid = startPty(key, cmd, targetDir, undefined, changed, {
-          trust: agent === "claude" && autoTrust(targetDir),
+          trust: !!agent && autoTrust(targetDir),
           env: {
             KAIZEN_TERM: key,
             ...(process.platform === "win32" ? { AGY_CLI_DISABLE_AUTO_UPDATE: "1", CLAUDE_CODE_DISABLE_AUTO_UPDATER: "1", DISABLE_AUTO_UPDATER: "1" } : {}),
@@ -1661,6 +1664,24 @@ export async function web(repoDir: string, opts: Opts = {}) {
         if (!isLoopback(u)) return bad("only a localhost address", 400);
         return json({ ok: await openApp(u.href, join(home, ".kaizen", "app-window")) });
       }
+      // A project's folder in the file manager. A window opens on this computer, so only for someone who sits at it.
+      if (req.method === "POST" && path === "/open-folder") {
+        const refused = strict(req);
+        if (refused) return refused;
+        if (!onThisComputer(req, srv)) return bad("the folder is on the computer kaizen runs on", 403);
+        let body: any;
+        try { body = await req.json(); } catch { return bad("json body expected"); }
+        const dir = canonState(String(body.dir ?? ""));
+        if (!states(true).includes(dir)) return bad("unknown state dir", 404);
+        if (process.platform === "linux" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return bad("this computer has no desktop to open a folder on", 409);
+        const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
+        if (!Bun.which(opener)) return bad(`${opener} is not installed`, 409);
+        const p = Bun.spawn([opener, projectOf(dir)], { stdin: "ignore", stdout: "ignore", stderr: "ignore", detached: true });
+        p.unref();
+        // It hands the folder over and ends; a file manager it became itself runs on. Explorer ends with 1 even when it worked.
+        const code = await Promise.race([p.exited, Bun.sleep(1500).then(() => 0)]);
+        return code && process.platform !== "win32" ? bad("No file manager opened the folder.", 502) : json({ ok: true });
+      }
       // What `kaizen preview` last wrote for this state dir (cli/preview.ts); the board's Browser tab polls it.
       if (req.method === "GET" && path === "/preview") {
         if (!local(req)) return bad("cross-origin request refused", 403);
@@ -1698,7 +1719,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         if (!local(req)) return bad("cross-origin request refused", 403);
         const dirs = states(true).filter((d) => d !== join(home, ".kaizen")).map((d) => dirname(d));
         const agents = [...KNOWN_AGENTS.map((a) => a.cmd), "cursor-agent"];
-        const list = inProjects(await listeners(), dirs).filter((l) => l.pid !== process.pid && l.port !== port && !agents.includes(l.name) && !isKaizenProcess(l.cmd));
+        const list = inProjects(await listeners(), dirs).filter((l) => l.pid !== process.pid && l.port !== port && !isAgentProcess(l.name, l.cmd, agents) && !isKaizenProcess(l.cmd));
         return json(list.map((l) => ({ port: l.port, pid: l.pid, name: l.name, cmd: l.cmd, cwd: l.cwd, project: label(join(l.project, ".kaizen")) })));
       }
       // Stops what listens on a port (the question above, answered yes): a process of this user, never the board itself.
@@ -2159,6 +2180,10 @@ export async function web(repoDir: string, opts: Opts = {}) {
           request: read("00-request.md"), explore: read("00-explore.md"), plan: read("01-plan.md"), approval: read("02-approval.md"),
           impl: read("03-impl.md"), review: read("04-review.md"), backlog: read("06-backlog.md"),
           notes: read("notes.md"), progress: read("progress.md"),
+          // The designs chosen for it, each with the step it came before.
+          concepts: dir === join(home, ".kaizen") ? [] : runConcepts(dir, id),
+          // The page or picture its agent last put forward with `kaizen preview`.
+          shown: shownBy(dir, id),
           // What the agent is doing right now, from its own hooks (cli/activity.ts); empty for any other agent.
           activity: readActivity(dir, (() => { try { return JSON.parse(readText(join(base, "state.json"))).session; } catch { return null; } })()),
           // Notebook notes whose [[run:…]] links name this run.
@@ -2793,6 +2818,14 @@ export async function web(repoDir: string, opts: Opts = {}) {
         return new Response(Bun.file(f), { headers: { "cache-control": "private, no-cache", "content-security-policy": "sandbox", "x-content-type-options": "nosniff" } });
       }
 
+      // A picture of an approved concept (design/concept/<name>/screens), and nothing else of that folder.
+      if (req.method === "GET" && path === "/concept-shot") {
+        const dir = qdir() ?? state;
+        if (!dir || !states(true).includes(dir) || dir === join(home, ".kaizen")) return bad("unknown state dir", 404);
+        const f = conceptShot(dir, url.searchParams.get("name") ?? "", url.searchParams.get("p") ?? "");
+        return f ? new Response(Bun.file(f), { headers: { "cache-control": "private, no-cache", "content-security-policy": "sandbox", "x-content-type-options": "nosniff" } }) : bad("no such picture", 404);
+      }
+
       // An icebox image, sent on to a link read fresh from its source: the one kept
       // since the gather may have expired. Only an https link the item holds is followed.
       if (req.method === "GET" && path === "/ice-image") {
@@ -2879,8 +2912,8 @@ export async function web(repoDir: string, opts: Opts = {}) {
           agents: KNOWN_AGENTS.filter((a) => agentUsable(a.cmd)).map((a) => a.cmd),
           defaultAgent: detectDefaultAgent(repoDir).cmd,
           // A draft task: saved on the Tasks list, no agent started (the task page starts it).
-          task: (d: string, goal: string) => {
-            try { const t = tasks.createTask(d, { goal, project: dirname(d) }, `chat:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`); changed(); return { ok: true as const, id: t.id }; }
+          task: (d: string, goal: string, suggest?: Begin) => {
+            try { const t = tasks.createTask(d, { goal, project: dirname(d), suggest }, `chat:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`); changed(); return { ok: true as const, id: t.id }; }
             catch (e) { return { error: (e as Error).message }; }
           },
           taskAdd: (d: string, taskId: string, text: string) => {
@@ -3516,6 +3549,16 @@ export async function web(repoDir: string, opts: Opts = {}) {
             changed();
             return json({ ok: true, task: true });
           }
+          // After Explore or a concept a task goes on through the task too: a yes is the plan, words go to the same step.
+          if (run.task_id && (run.awaiting === "explore" || run.awaiting === "concept") && body.awaiting === run.awaiting) {
+            const found = tasks.resolveTask(dir, String(run.task_id)), why = body.why === undefined ? "" : String(body.why).trim();
+            if (!found || found.task.activeRun !== id) return bad("This task moved on. Refresh and try again.", 409);
+            if (body.why !== undefined && !why) return bad("a revise needs a comment");
+            try { taskService.taskAction(found.state, { ...(why ? { op: "message", text: why, baseResultId: found.task.currentResult } : { op: "next", step: "plan" }), id: found.task.id, revision: found.task.revision, operationId: `decide:${id}:${found.task.revision}` }, taskHooks); }
+            catch (e) { return bad((e as Error).message, e instanceof tasks.TaskError ? e.status : 400); }
+            changed();
+            return json({ ok: true, task: true });
+          }
           if (!canApproveAwaiting(run.awaiting) || run.awaiting !== body.awaiting) return bad("this run is not waiting on that approval", 409);
           if (run.awaiting === "findings" && body.why !== undefined) return bad("open findings can only be approved as-is or fixed individually", 409);
           if (body.why !== undefined && !String(body.why).trim()) return bad("a revise needs a comment");
@@ -3632,7 +3675,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
         const cwd = !x.agent && x.cwd && existsSync(x.cwd) ? x.cwd : base;
         // A new id for the conversation of an agent nobody had talked to yet, as at its first start.
         const begin = crypto.randomUUID(), fresh = !sid && known && !x.cmd.includes("--resume") ? startArgs(x.agent, begin) ?? [] : [];
-        const pid = startPty(key, [...x.cmd, ...(sid ? resumeArgs(x.agent, sid) : fresh)], cwd, undefined, changed, { trust: x.agent === "claude" && autoTrust(cwd), env: { KAIZEN_TERM: key }, seed });
+        const pid = startPty(key, [...x.cmd, ...(sid ? resumeArgs(x.agent, sid) : fresh)], cwd, undefined, changed, { trust: !!x.agent && autoTrust(cwd), env: { KAIZEN_TERM: key }, seed });
         shells.set(key, { key, dir: x.dir, title: x.title, agent: x.agent, run: x.run, ws: x.ws, pid });
         again.set(key, { cmd: x.cmd, at: Date.now(), cwd, sid: sid ?? (fresh.length ? begin : known), account: x.account, signIn: x.signIn, ...(x.base ? { base: x.base } : {}) });
         console.log(`  resumed ${x.title}${sid ? " (conversation)" : ""}`);
@@ -3664,7 +3707,7 @@ export async function web(repoDir: string, opts: Opts = {}) {
       closeAllProxies();
       clearInterval(autoUpdate); clearTimeout(autoFirst); clearTimeout(agentSetupFirst); clearInterval(poll); clearInterval(ping); clearInterval(gather); clearInterval(automate); clearInterval(loop); clearInterval(keepList);
       for (const w of watchers) { try { w.close(); } catch { /* gone */ } }
-      setTimeout(() => { server.stop(true); resolve(); }, live ? 400 : 0);
+      setTimeout(() => { server.stop(true); resolve(); }, live ? 400 + endingMs() : 0);
     };
     process.on("SIGINT", stop);
     process.on("SIGTERM", stop);

@@ -592,3 +592,41 @@ test('a task marked as ended while its agent is alive goes back to work, and is 
  const back=reconcile(f.state,f.now(),f.hooks);expect(back).toMatchObject({status:'working',queuePaused:false});expect(back.error).toBeUndefined();
  expect(reconcile(f.state,f.now(),{...f.hooks,alive:()=>false}).status).toBe('interrupted');
 });
+// ---- the way a task goes: started anywhere, ended after any step
+const later=()=>{const f=fixture();const t=taskAction(f.state,{op:'create',goal:'A drawing app',start:false,suggest:'concept',operationId:'later'},f.hooks).task;
+ const texts:string[]=[],hooks={...f.hooks,launch:(_s:string,_r:string,text:string)=>{texts.push(text);return f.hooks.launch();}};
+ const now=()=>readTask(f.state,t.id)!,run=()=>JSON.parse(readFileSync(join(f.state,'runs',now().activeRun!,'state.json'),'utf8')),view=()=>taskView(f.state,reconcile(f.state,now(),hooks as any),hooks as any) as any;
+ const send=(op:string,more:any={})=>taskAction(f.state,{op,id:t.id,revision:now().revision,operationId:crypto.randomUUID(),...more},hooks as any).task;
+ const event=(e:any)=>taskEvent(f.state,t.id,now().activeRun!,e,crypto.randomUUID()),ready=(a:string)=>{event({type:'ack',launchId:now().launch!.id});expect(setRunState(f.state,now().activeRun!,[`awaiting=${a}`])).toBeNull();};
+ return {...f,now,run,view,send,event,ready,texts,kill:()=>f.hooks.stop()};};
+test('a task starts at the step the person picked, and Explore first in the form is one of them',()=>{
+ for(const [begin,stage,said] of [['explore','explore','kaizen-explore'],['concept','plan','kaizen-concept'],['plan','plan','planning only'],['build','plan','without a plan']] as const){
+  const f=later();expect(f.view().suggest).toBe('concept');f.send('start',{begin});
+  expect(f.run()).toMatchObject({stage,step:begin,steps:[begin]});expect(f.texts[0]).toContain(said);
+  // Only Just build may build without an approved plan.
+  expect(setRunState(f.state,f.now().activeRun!,['stage=build'])===null).toBe(begin==='build');
+ }
+ const g=later();g.send('start',{pick:{explore:true}});expect(g.run().stage).toBe('explore');
+});
+test('after Explore the person chooses what follows: designs, then no plan at all',()=>{
+ const f=later();f.send('start',{begin:'explore'});expect(()=>f.send('next',{step:'plan'})).toThrow('moved on');
+ f.ready('explore');expect(f.view()).toMatchObject({attention:{category:'needs-you'},path:{step:'explore',next:['concept','plan','build','finish']}});
+ // Its agent may end while it waits: that is not a failure.
+ f.kill();expect(f.view().attention.category).toBe('needs-you');expect(f.now().status).not.toBe('interrupted');
+ f.send('next',{step:'concept'});expect(f.run()).toMatchObject({step:'concept',steps:['explore','concept'],stage:'plan',awaiting:null,explore_status:'completed'});expect(f.texts.at(-1)).toContain('kaizen-concept');
+ f.ready('concept');expect(f.view().path.next).toEqual(['plan','build','finish']);
+ f.send('next',{step:'build'});expect(f.run()).toMatchObject({direct:true,task_policy:{requirePlanConfirmation:false}});expect(setRunState(f.state,f.now().activeRun!,['stage=build'])).toBeNull();
+});
+test('a task ends after the step the person wanted, and Continue opens it there again',()=>{
+ const f=later();f.send('start',{begin:'explore'});f.ready('explore');f.send('next',{step:'finish'});
+ expect(f.view()).toMatchObject({attention:{category:'completed'},path:{ended:'explore',next:['continue']}});expect(f.run().stage).toBe('done');
+ f.send('next',{step:'continue'});expect(f.run()).toMatchObject({stage:'explore',awaiting:'explore'});expect(f.view()).toMatchObject({attention:{category:'needs-you'},path:{next:['concept','plan','build','finish']}});
+ const p=later();p.send('start',{begin:'plan'});p.event({type:'proposal',text:'Five steps'});expect(p.view().path.next).toEqual(['finish']);
+ p.send('next',{step:'finish'});expect(p.view().attention.category).toBe('completed');
+ p.send('next',{step:'continue'});expect(p.now().pendingDecision?.text).toBe('Five steps');p.send('confirm',{decisionId:p.now().pendingDecision!.id});expect(p.run().task_confirmed).toBeTruthy();
+});
+test('words instead of a choice go to the same step, and a choice typed to the agent counts',()=>{
+ const f=later();f.send('start',{begin:'explore'});f.ready('explore');f.send('message',{text:'Look at tablets too',baseResultId:null});
+ expect(f.run()).toMatchObject({stage:'explore',awaiting:null,step:'explore'});expect(f.texts.at(-1)).toContain('Look at tablets too');
+ f.ready('explore');f.event({type:'next',step:'plan'});expect(f.run()).toMatchObject({step:'plan',awaiting:null});expect(f.now().status).toBe('working');
+});

@@ -35,15 +35,20 @@ const deliverTo = (item?: string) => async (text: string) => {
   return true;
 };
 const ended = () => void Promise.all([readShells(), load(true)]);
-function Fill({ o, live }: { o: Open; live: boolean }) {
+function Fill({ o, live, inUse }: { o: Open; live: boolean; inUse: boolean }) {
   const phone = useNarrow();
   if (o.kind === "browser") return <BrowserPane wsk={o.wsk} live={live} shown={live} deliver={deliverTo(o.item)} />;
   if (o.kind === "editor")
     return <EditorPane id={EDITOR} wsk={o.wsk} ws={{ dir: o.dir, ws: o.ws }} live={live} shown={live} />;
-  return <TerminalPane sessionKey={o.key} label={o.title} onEnd={ended} focus={live && !phone} />;
+  return <TerminalPane sessionKey={o.key} label={o.title} onEnd={ended} focus={live && inUse && !phone} />;
 }
 export const Terminals = ({ project, start, end }: { project: string; start?: ReactNode; end?: ReactNode }) => (
-  <Panes project={project} start={start} end={end} body={(o, live) => <Fill o={o} live={live} />} />
+  <Panes
+    project={project}
+    start={start}
+    end={end}
+    body={(o, live, inUse) => <Fill o={o} live={live} inUse={inUse} />}
+  />
 );
 /** What the page is called: a browser is not a terminal. */
 export const useOpenName = () => {

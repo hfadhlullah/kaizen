@@ -134,7 +134,7 @@ installed, edit `state.json` by hand in its two-space JSON layout. Finish with
 
 `awaiting` is `null` or the config key of the approval being waited on —
 `approvals.plan`, `approvals.review`, `approvals.each_file` — or `findings` when the
-run has stopped for the user to pick which review findings to fix. `explore` means the Explore brief is ready for the user to confirm; interview rounds use `kaizen report blocked` with `awaiting: null`. Boards read it to
+run has stopped for the user to pick which review findings to fix. `explore` means the Explore brief is ready for the user to confirm; `concept`, in a task's run, that a design is approved and the user picks what comes next; interview rounds use `kaizen report blocked` with `awaiting: null`. Boards read it to
 say what a run is waiting for and where it sits; a word outside this list is shown but
 not understood.
 
@@ -219,6 +219,21 @@ task_id or task_confirmed by hand. The user may decide in any of three places: t
 page, the run panel, or by typing to you. The board records the first two; record a
 decision typed to you with the `approved` or `answered` event below. The final yes on
 the result is `kaizen done <run> --user-approved`; it also accepts the task.
+
+**The user picks the way.** A task starts at Explore, Concept, Plan or straight at Build, and after
+Explore, Concept or a plan the user picks the step that follows or finishes there. `state.json`
+holds it as `step` (asked for now), `steps`, `direct` (a build without a plan to approve) and
+`ended`; the board writes them, never by hand. The launch prompt says which step it is:
+
+- `step: explore` or `concept`: do that step only, then `kaizen state <run> awaiting=explore`
+  (or `concept`), a boundary event, and stop. The board asks what is next, so publish no question
+  for it and do not carry on into Plan. A concept here needs no plan and no plan approval.
+- `direct: true`: the user's choice is the approval. Publish no proposal; write a short
+  `01-plan.md` (goal, Work list, how it is checked) for the builder and the reviewer, then build.
+  Review and preview stay. Still ask before anything destructive, costly, public or irreversible.
+- A choice typed to you is recorded with `{"type":"next","step":"concept|plan|build|finish"}`.
+- A run with `ended` was finished by the user after that step, with nothing built. Continue on its
+  page opens that same run again: the one exception to never reopening a finished run.
 
 Read context with `kaizen task show --task <uuid>`. Publish structured events with
 `kaizen task event --task <uuid> --run <run-id> --operation <stable-event-id> --json '<event>'`.

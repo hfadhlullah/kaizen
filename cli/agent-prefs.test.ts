@@ -174,7 +174,8 @@ test("a Claude launch with a prompt adds the skills folder and ends the flags; C
   if (process.platform === "win32") return;
   const script = `const { launchRun } = await import(${JSON.stringify(join(import.meta.dir, "state.ts"))});
     const one = (agent, text) => launchRun({ severity: null, where: null, text, raw: text }, ${JSON.stringify(dir)}, undefined, { agent, cwd: ${JSON.stringify(dir)}, card: true });
-    console.log(JSON.stringify({ claude: one("claude", "x"), codex: one("codex", "x"), bare: one("claude", "") })); process.exit(0);`;
+    const yolo = launchRun({ severity: null, where: null, text: "x", raw: "x" }, ${JSON.stringify(dir)}, undefined, { agent: "claude", yolo: true, cwd: ${JSON.stringify(dir)}, card: true });
+    console.log(JSON.stringify({ yolo, claude: one("claude", "x"), codex: one("codex", "x"), bare: one("claude", "") })); process.exit(0);`;
   const out = JSON.parse(Bun.spawnSync([process.execPath, "-e", script], { env: { ...process.env, HOME: home, USERPROFILE: home, PATH: `${join(dir, "bin")}:${process.env.PATH}` } }).stdout.toString());
   if (!out.claude.ok) return; // no pseudo-terminal here
   const real = require("node:fs").realpathSync(clone);
@@ -183,6 +184,7 @@ test("a Claude launch with a prompt adds the skills folder and ends the flags; C
   expect(c.at(-1)).toContain("/kaizen");
   expect(c.filter((x) => x.startsWith("--add-dir"))).toEqual([`--add-dir=${real}`]); // only the skills folder, never the home folder
   expect((out.codex.cmd as string[]).some((x) => x.startsWith("--add-dir") || x === "--")).toBe(false);
+  expect((out.yolo.cmd as string[]).some((x) => x.startsWith("--add-dir"))).toBe(false); // nothing asks in Yolo, and the folder itself would
   expect((out.bare.cmd as string[]).some((x) => x.startsWith("--add-dir"))).toBe(false);
 });
 

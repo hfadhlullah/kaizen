@@ -9,13 +9,16 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from "node:pat
 import { hostname, platform, release, arch } from "node:os";
 import { agentFlags, CHILD_ENV, readRuns, readText } from "./state.ts";
 import { listTasks } from "./tasks.ts";
+import { isBegin, type Begin } from "./task-path.ts";
 import { OFFER } from "./add-project.ts";
 
 // `task`: the task this step made or wrote to, so the Simple view can show its live card in the chat.
 export type Step = { kind: "cmd" | "edit" | "tool" | "project"; text: string; ok?: boolean; task?: { id: string; dir: string } };
 export type Attachment = { name: string; path: string; image: boolean };
 export type Upload = { name: string; bytes: Uint8Array };
-export type Msg = { role: "user" | "agent"; text: string; files?: Attachment[]; steps?: Step[]; error?: string; activity?: string; at: string; undo?: Undo };
+export type Msg = { role: "user" | "agent"; text: string; files?: Attachment[]; steps?: Step[]; error?: string; activity?: string; at: string; undo?: Undo; cuts?: number[]; about?: string };
+// `cuts`: where in the text a new part begins that was written after the agent did something, so what it said on the way can be
+// told from its answer. `about`: the task its question is about.
 // The files this reply changed that can be put back: the id of the saved copy, their names, and whether it was used.
 export type Undo = { id: string; files: string[]; done?: boolean };
 export type ChatAgent = "codex" | "claude";
@@ -26,7 +29,7 @@ export type Queued = { id: string; text: string; files?: Attachment[]; at: strin
 // What the page is streamed while a turn runs, one JSON object per line.
 export type Event =
   | { t: "chat"; id: string }
-  | { t: "text"; text: string }
+  | { t: "text"; text: string; cut?: boolean; about?: string }
   | { t: "status"; text: string }
   | { t: "step"; step: Step }
   | { t: "project"; dir: string | null }
@@ -44,7 +47,7 @@ export type Board = {
   // The user's default agent (its command), when it is one Chat can run.
   defaultAgent?: string;
   // Saves a goal as a task in the project's Tasks list, without starting an agent.
-  task: (dir: string, goal: string) => { error: string } | { ok: true; id?: string };
+  task: (dir: string, goal: string, suggest?: Begin) => { error: string } | { ok: true; id?: string };
   // Sends a message to an existing task, as the task page's box does (an agent may pick it up).
   taskAdd: (dir: string, id: string, text: string) => { error: string } | { ok: true };
   run: (dir: string, runner: "lite" | "full", agent: string, text: string) => Promise<{ agent: string } | { error: string }>;
@@ -89,10 +92,14 @@ For 1, once they pick, write on a line of its own [[kaizen:run <project folder> 
 const SIMPLE_WAYS = `How to take what the user says here:
 - A question, an explanation or reading: answer it.
 - A normal change (a fix, a small feature, text, styling), even if the user does not say how: do it now, directly in the project's files, then say in one or two plain sentences what changed. Do not ask which way, do not offer a kaizen run and do not make a plan.
-- Big, risky or hard to undo (many files, money, data, logins, deletion, a migration, a release), or the user says "plan first": do not touch the files. Write on a line of its own [[kaizen:task <project folder> | <the goal, one line>]] and say in one sentence that it is ready to plan; the user starts it from its card.
+- A new app, website or other product, a design or concepts for one, or "let us plan" something: this becomes a task, and the task does the planning, the designs and the building, each shown as a step on its card. Do none of that here, and do not run a kaizen skill (concept, explore, plan) here. Ask what you must know in one round of at most 4 questions; when a new project is needed, that is one of them. As soon as those are answered, write the task line, in the same message as the [[kaizen:new-project <name>]] line when the project is new (then use that name as its project folder). Put everything the user told you after the goal: [[kaizen:task <project folder> | <the goal in under 10 words> | start=<explore, concept, plan or build> || <their answers and wishes, one line>]]. What is still open, the task asks on its card.
+- On that card the user picks where to start; start= is your advice, and its button is marked. explore: the idea itself is unsure. concept: they want to see designs, or it is a new product with a screen. plan: most other work. build: small and clear. Say your advice and its reason in half a sentence. They can also end the task after any step, so "only research" or "only designs" is a task too.
+- Big, risky or hard to undo (many files, money, data, logins, deletion, a migration, a release), or the user says "plan first": do not touch the files. Write on a line of its own [[kaizen:task <project folder> | <the goal, one line> | start=plan]] and say in one sentence that it is ready; the user starts it from its card.
 - The user says "just do it": do it directly, whatever its size, except deleting data or publishing, which you confirm first.
-- "Should we", "which is better" or an unsure idea: look into it and answer with a recommendation. If it needs real research, write the task line above with a goal that starts with "Explore:".
-- Unclear what or where: ask one short question, with the choices as numbered options. When the project is not clear, ask which project.
+- "Should we", "which is better" or an unsure idea: look into it and answer with a recommendation. If it needs real research, write the task line above with start=explore.
+- Unclear what or where: ask one short question. When the project is not clear, ask which project.
+- Ask every question that has choices on a line of its own as [[kaizen:ask <question> | <choice> | <choice>]], 2 to 6 short choices, with "(recommended)" after the one you would take. The user gets them as buttons, so never write choices as a list of your own, do not repeat them and do not say how to reply. One line for each question. When it is about a task in the list, start with its id: [[kaizen:ask task <task id> | <question> | <choice> | <choice>]].
+- Your last message is the answer: one to three plain sentences that stand on their own. A task shows its own progress on its card, so do not retell its steps, its plan or what you did on the way.
 Never say that something was changed, tested or published unless you did it in this turn. If a command you need is refused, say so and what is left to do.
 Write for someone who does not read code: plain words, no file lists unless asked.`;
 export function brief(c: Chat, board: Board, simple = false) {
@@ -237,21 +244,32 @@ export function parseLine(line: string): Event | { t: "thread"; id: string } | n
 }
 
 // The agent's lines to the board: taken out of what the user reads. The last move and the last run count; every task line does.
-const MOVE = /^[ \t]*\[\[kaizen:(project|new-project|run|task-add|task)[ \t]+([^\]\n]+?)\]\][ \t]*$/gm;
+const MOVE = /^[ \t]*\[\[kaizen:(project|new-project|run|task-add|task|ask)[ \t]+([^\]\n]+?)\]\][ \t]*$/gm;
 export type TaskAddAsk = { project: string; id: string; text: string };
-export type TaskAsk = { project: string; goal: string };
+export type TaskAsk = { project: string; goal: string; suggest?: Begin };
 export type RunAsk = { project: string; runner: string; agent: string; text: string };
 export function takeMoves(text: string) {
   let move: { op: "project" | "new-project"; arg: string } | null = null;
   let run: RunAsk | null = null;
   const tasks: TaskAsk[] = [], taskAdds: TaskAddAsk[] = [];
+  let about: string | undefined;
   const rest = text.replace(MOVE, (_, op, arg) => {
+    if (op === "ask") {
+      // Stays in the text as a question over numbered choices, which every page can read and Simple draws as buttons.
+      const parts = arg.split("|").map((x: string) => x.trim()).filter(Boolean), task = /^task\s+([\w:.-]+)$/i.exec(parts[0] ?? "");
+      if (task) { about = task[1]; parts.shift(); }
+      const [q = "", ...choices] = parts;
+      return q && `\n${q.replace(/[?:.]*$/, "")}?\n${choices.map((c: string, i: number) => `${i + 1}. ${c.replace(/\?+$/, "")}`).join("\n")}\n`;
+    }
     if (op === "task-add") {
       const [project = "", id = "", ...t] = arg.split("|").map((x: string) => x.trim());
       taskAdds.push({ project, id, text: t.join(" | ").trim() });
     } else if (op === "task") {
       const [project = "", ...g] = arg.split("|").map((x: string) => x.trim());
-      tasks.push({ project, goal: g.join(" | ").trim() });
+      // Where to start it, when the agent has advice: its card marks that button.
+      const at = g.findIndex((x: string) => /^start=\w+$/i.test(x)), start = at < 0 ? "" : g.splice(at, 1)[0]!.slice(6).toLowerCase();
+      // What follows "||" are the details, under the goal as a task's notes are.
+      tasks.push({ project, ...(isBegin(start) ? { suggest: start } : {}), goal: g.join(" | ").replace(/\s*\|\s*\|\s*/, "\n").trim() });
     } else if (op !== "run") move = { op, arg: arg.trim() };
     else {
       const [project = "", runner = "", agent = "", ...t] = arg.split("|").map((x: string) => x.trim());
@@ -259,7 +277,7 @@ export function takeMoves(text: string) {
     }
     return "";
   }).replace(/\n{3,}/g, "\n\n").trim();
-  return { text: rest, move: move as { op: "project" | "new-project"; arg: string } | null, run: run as RunAsk | null, tasks, taskAdds };
+  return { text: rest, move: move as { op: "project" | "new-project"; arg: string } | null, run: run as RunAsk | null, tasks, taskAdds, ...(about ? { about } : {}) };
 }
 
 // Not winShim: the message goes in on stdin, so the .cmd shim's newline limit never applies.
@@ -454,7 +472,7 @@ export function sendChat(base: string, id: string | null, text: string, project:
     const dec = new TextDecoder();
     let buf = "";
     let move: ReturnType<typeof takeMoves>["move"] = null;
-    let run: RunAsk | null = null;
+    let run: RunAsk | null = null, seen = reply.steps?.length ?? 0;
     // By their content: an agent that says the same line twice in a turn means one task.
     const asked = new Map<string, TaskAsk>(), added = new Map<string, TaskAddAsk>();
     const kept = new Map<string, Kept>();
@@ -477,6 +495,9 @@ export function sendChat(base: string, id: string | null, text: string, project:
         for (const t of m.taskAdds) added.set(JSON.stringify(t), t);
         if (!m.text) return;
         e.text = m.text;
+        if (reply.text && reply.steps!.length > seen) { (reply.cuts ??= []).push(reply.text.length + 2); e.cut = true; }
+        seen = reply.steps!.length;
+        if (m.about) reply.about = e.about = m.about;
         reply.text += (reply.text ? "\n\n" : "") + e.text;
       }
       if (e.t === "step") reply.steps!.push(e.step);
@@ -504,7 +525,10 @@ export function sendChat(base: string, id: string | null, text: string, project:
         if (offered) await startRun(reply, run, board, emit);
         else { const s: Step = { kind: "project", text: "Not started: ask me to pick lite or full first", ok: false }; reply.steps!.push(s); emit({ t: "step", step: s }); }
       }
-      if (!stopped) for (const t of asked.values()) addTask(reply, t, board, emit);
+      // A task for the project this reply makes needs that project first.
+      if (move?.op === "new-project" && asked.size) { await moveChat(chat, reply, move, board, emit); move = null; }
+      // Also when it was stopped: the reply already says they are saved, and a saved task starts nothing.
+      for (const t of asked.values()) addTask(reply, t, board, emit);
       if (!stopped) for (const t of added.values()) addToTask(reply, t, board, emit);
       if (move && !stopped) await moveChat(chat, reply, move, board, emit);
     } finally {
@@ -525,20 +549,21 @@ const GO_ON = "Continue the user's pending request now that this chat is in the 
 /** A message and all that follows from it: the rest of the request after a move to another project, then what was written
  *  meanwhile, together as one turn. `done` comes once, at the very end. */
 export function runChat(base: string, id: string | null, text: string, project: string | null, board: Board, emit: (e: Event) => void, uploads: Upload[] = [], simple = false, queued: Queued[] = []): string | null {
-  let chatId = id, moved = false, continued = false;
+  let chatId = id, moved = false, continued = false, saved = false;
   const on = (e: Event) => {
     if (e.t === "chat") chatId = e.id;
     if (e.t === "project") moved = true;
+    if (e.t === "step" && e.step.task && e.step.ok) saved = true; // the request went on as a task: nothing is left to finish here
     if (e.t === "done" && !e.failed && chatId) {
       let why: string | null = null;
-      if (moved && !continued) {
+      if (moved && !continued && !saved) {
         continued = true;
         why = sendChat(base, chatId, GO_ON, null, board, on, true, [], simple);
         if (!why) return;
       } else {
         const next = (readChat(base, chatId)?.queue ?? []).filter((q) => !q.held);
         if (next.length) {
-          moved = continued = false;
+          moved = continued = saved = false;
           simple = next.some((q) => q.simple);
           why = sendChat(base, chatId, "", null, board, on, false, [], simple, next);
           if (!why) return;
@@ -586,7 +611,7 @@ function addTask(reply: Msg, ask: TaskAsk, board: Board, emit: (e: Event) => voi
   const step = (text: string, ok: boolean, id?: string) => { const s: Step = { kind: "project", text, ok, ...(id ? { task: { id, dir: p!.dir } } : {}) }; reply.steps!.push(s); emit({ t: "step", step: s }); };
   if (!p) return step(`No project ${ask.project} on the board`, false);
   if (!ask.goal) return step("No goal for the task", false);
-  const r = board.task(p.dir, ask.goal);
+  const r = board.task(p.dir, ask.goal, ask.suggest);
   if ("error" in r) return step(`Could not add the task: ${r.error}`, false);
   step(`Added a task in ${p.label}`, true, r.id);
   emit({ t: "run", dir: p.dir });

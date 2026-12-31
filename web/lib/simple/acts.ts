@@ -4,7 +4,7 @@ import { getTasks, post, taskRequest, toast, type TaskReply } from "@lib/core";
 import { getServer, load, readShells, setTasks, type RailTask } from "@lib/server";
 import { resumable } from "@lib/run";
 import { dataUrls } from "@lib/shared";
-import type { TaskView } from "@lib/task";
+import type { Begin, Next, TaskView } from "@lib/task";
 import { askMark, itemKey, type Item, type RunCard } from "./model.ts";
 import { setSimple } from "./store.ts";
 import { withFiles } from "./files.ts";
@@ -50,7 +50,7 @@ const runPost = async (path: string, i: Item, extra: Record<string, unknown> = {
   return r.ok !== false && !r.error;
 };
 // What a task asks of the person now, or null when it asks nothing.
-export type Ask = "plan" | "explore" | "result" | "question" | "project" | "allow" | "retry" | "look";
+export type Ask = "plan" | "explore" | "concept" | "result" | "question" | "project" | "allow" | "retry" | "look";
 export function askOf(i: Item): Ask | null {
   if (!i.task || !(i.state === "review" || i.state === "input" || i.state === "failed")) return null;
   if (i.state === "failed") return "retry";
@@ -61,7 +61,7 @@ export function askOf(i: Item): Ask | null {
   if (t.decision?.kind === "project") return "project";
   if (t.decision) return "question";
   if (waits === "approvals.plan") return "plan";
-  if (waits === "explore") return "explore";
+  if (waits === "explore" || waits === "concept") return waits;
   return t.agentAsking ? "allow" : "look"; // look: only its terminal can say what it waits for
 }
 // Which project a task without one belongs to.
@@ -123,7 +123,16 @@ export const allow = (i: Item, yes: boolean) => act(i.task!, "prompt", { answer:
 export type Choice = { kind: "lite" | "full"; agent?: string; account?: string; yolo: boolean; explore?: boolean };
 // Yolo off here is a choice for this task, so it is said outright: Full's start form sends `yolo: false` for "not picked".
 const asking = (c: Choice) => ({ ...c, asks: !c.yolo });
-export const start = (i: Item, pick?: Choice) => act(i.task!, "start", pick ? { pick: asking(pick) } : {});
+/** Starts it at the step the person picked. */
+export const start = (i: Item, begin: Begin, pick?: Choice) =>
+  act(i.task!, "start", { begin, ...(pick ? { pick: asking(pick) } : {}) });
+/** What follows Explore, a concept or a plan: another step, or its end there (and Continue, to open it again). */
+export const next = (i: Item, step: Next) =>
+  step === "continue"
+    ? act(i.task!, "next", { step }).then((r) => r.ok)
+    : sending(i, step === "finish" ? "Finishing" : "Sent to the agent", () =>
+        act(i.task!, "next", { step }).then((r) => r.ok),
+      );
 export const stop = (i: Item) => act(i.task!, "stop");
 export const resume = (i: Item) => (isRun(i) ? runPost("/resume", i) : act(i.task!, "resume").then((r) => r.ok));
 /** Whether the board may start this task's agent again: only when its last one is known to be gone, as in Full. A run that
@@ -160,6 +169,11 @@ export const abandon = (i: Item) =>
   isRun(i)
     ? runPost("/abort", i, { why: "abandoned from the Simple view" })
     : act(i.task!, "abandon", { why: "abandoned from the Simple view" }).then((r) => r.ok);
+/** Whether the board takes a fix now: its run is finished, or waits for a yes to its result. */
+export const canFix = (i: Item) => {
+  const c = cardOf(i);
+  return !!c && (c.stage === "done" || c.awaiting === "approvals.review" || c.awaiting === "findings");
+};
 export const fix = (i: Item, nums: number[]) =>
   sending(i, nums.length === 1 ? "Fixing 1 finding" : `Fixing ${nums.length} findings`, () =>
     runPost("/fix", i, { nums }),

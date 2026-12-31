@@ -2,7 +2,7 @@
 description: Which agent Home Chat runs on (Codex or Claude Code), what Claude may do there, and the skill offers in the chat brief
 tags: [project, web-board]
 sources: [cli/chat.ts, cli/chat.test.ts, cli/add-project.ts]
-updated: 2026-12-30
+updated: 2026-12-31
 ---
 # Home chat agent
 
@@ -16,6 +16,8 @@ Chat runs on Codex or Claude Code, chosen per chat (`chatAgent` in `cli/chat.ts`
 
 
 `takeMoves()` returns every `[[kaizen:task …]]` and `[[kaizen:task-add …]]` line of a reply (`tasks`, `taskAdds`); the turn saves each once, in order, with a step line per task. Of several project moves or run lines only the last counts.
+- **A new app, a design or "let's plan" becomes a task** in Simple, never work in the chat: one round of questions, then the task line, with the details after `||` and the advised first step as `start=`. A new project is made before its task, and that ends the turn. A stopped reply still saves the tasks it wrote, since its text says so.
+- **A question with choices** is `[[kaizen:ask <question> | <choice> | …]]`, or `[[kaizen:ask task <id> | …]]` about a task: it stays in the reply as numbered text (`about` keeps the task), and Simple draws it as buttons.
 
 In the [[Web board/Simple view]] the brief carries `SIMPLE_WAYS` in place of the offers and the "which way" question: a normal change is done at once, big work becomes a saved task. `Msg.undo` names a saved copy of the files a Claude reply edited; `POST /chat/undo` puts them back unless they changed since. `CLAUDE_ALLOW` and `CLAUDE_DENY` are the same in both views.
 
@@ -29,3 +31,4 @@ In the [[Web board/Simple view]] the brief carries `SIMPLE_WAYS` in place of the
 - [[Web board/Home, chat and phone]] — the Home page, the chat routes and the popup.
 - [[Web board/Settings agents and accounts]] — the default agent and Claude Code's model, which Chat reads.
 - [[CLI]] — the kaizen note in a project and `kaizen send`.
+

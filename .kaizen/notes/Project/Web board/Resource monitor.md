@@ -42,6 +42,8 @@ A small button in the board's footer shows how much memory kaizen is using. Clic
 ## Watch out
 - Resident sizes count shared pages more than once, so totals run a little high.
 - The trigger keeps the footer's own legacy button class while the popup is a kit popover (comment at the top of `resources-popup.tsx`).
+- The tiles are `ResourceTiles`, shared with Simple's computer panel (`wide`); `useResourceReads` does the polling. Full passes its own Open and broom.
+- `isAgentProcess` (`cli/ports.ts`) keeps an agent's own ports out of the list: Claude Code's process is named after its version, and stopping one ends its session (2026-12-31).
 - Not built: Kill all, CPU.
 
 ## Notes

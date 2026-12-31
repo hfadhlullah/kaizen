@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, realpa
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { closeSessions, readSessions, sweepSessions } from "./state.ts";
-import { loginEnv, startPty, writePty, submitPty, attachPty, withoutQueries, replayOf, killPty, ptyState, exitPty, lastLine, workSign, frames, trustKey } from "./pty.ts";
+import { resizePty, usePty, leavePty, clickEnv, loginEnv, startPty, writePty, submitPty, attachPty, withoutQueries, replayOf, killPty, ptyState, exitPty, lastLine, workSign, frames, trustKey, yesOf, asking as asks } from "./pty.ts";
 import { conptyHost, innerCommand, resizeSeq } from "./conpty.ts";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "kaizen-pty-")));
@@ -442,4 +442,61 @@ test.skipIf(process.platform === "win32")("the first page to open a session gets
   for (let i = 0; i < 2; i++) attachPty("q1", (d) => { if (d) seen[i] = d; })!();
   killPty("q1");
   expect(seen).toEqual(["hi\x1b[6n", "hi"]);
+});
+
+test.skipIf(process.platform === "win32")("a page opened late still gets what the program turned on at its start, and not what it turned off again", async () => {
+  // More than is kept for a replay, so the start of the output is dropped.
+  startPty("modes", ["bash", "-c", "printf '\\033[?1049h\\033[?1000;1006h\\033[?2004h'; for i in $(seq 70); do printf '%09000d\\r\\n' $i; done; printf '\\033[?2004l'; for i in $(seq 70); do printf '%09000d\\r\\n' $i; done; echo END; sleep 20"], process.cwd());
+  let seen = "";
+  for (let i = 0; i < 200 && !seen.includes("END"); i++) { await Bun.sleep(25); seen = ""; attachPty("modes", (d) => { if (d) seen += d; })!(); }
+  killPty("modes");
+  const on = (n: number) => seen.lastIndexOf(`\x1b[?${n}h`) > seen.lastIndexOf(`\x1b[?${n}l`);
+  expect([1049, 1000, 1006, 2004].map(on)).toEqual([true, true, true, false]);
+  expect(seen.indexOf("\x1b[?1000h")).toBeLessThan(100);
+});
+
+test("an agent starts with clicks on, unless the person chose a mode of their own", () => {
+  const dir = mkdtempSync(join(tmpdir(), "kz-click-")), env = { CLAUDE_CONFIG_DIR: dir }, on = { CLAUDE_CODE_NO_FLICKER: "1" };
+  expect(clickEnv(env)).toEqual(on);
+  writeFileSync(join(dir, "settings.json"), '{"theme":"dark"}');
+  expect(clickEnv(env)).toEqual(on);
+  expect(clickEnv({ ...env, CLAUDE_CODE_NO_FLICKER: "0" })).toEqual({});
+  writeFileSync(join(dir, "settings.json"), '{"tui":"default"}');
+  expect(clickEnv(env)).toEqual({});
+  rmSync(dir, { recursive: true, force: true });
+});
+
+test.skipIf(process.platform === "win32")("a terminal has the size of the page used last, and gets it back when another page closes", async () => {
+  startPty("size", ["bash", "-c", "while :; do stty size; sleep 0.03; done"], process.cwd());
+  let seen = "";
+  attachPty("size", (d) => { if (d) seen += d; });
+  const is = async (want: string) => { for (let i = 0; i < 100 && !seen.trimEnd().endsWith(want); i++) await Bun.sleep(20); expect(seen.trimEnd().split(/\s*\n/).at(-1)).toBe(want); };
+  const pc = {}, phone = {};
+  resizePty("size", 200, 50, pc); await is("50 200");
+  resizePty("size", 40, 30, phone); await is("30 40");
+  usePty("size", pc, "\x1b[5;1R"); await Bun.sleep(100); await is("30 40"); // the terminal's own answer is not use
+  usePty("size", pc, "a"); await is("50 200");
+  usePty("size", phone, "\x1b[<0;3;4M"); await is("30 40");
+  leavePty("size", phone); await is("50 200");
+  leavePty("size", pc); await Bun.sleep(80); await is("50 200");
+  killPty("size");
+});
+
+test("trust screens of the other agents: Enter only on this folder's own yes", () => {
+  // Codex 0.180 draws word by word, with cursor moves between them.
+  const codex = "Folder\x1b[4;9Haccess\x1b[6;3HTrust\x1b[6;9Hthis\x1b[6;14Hfolder?\x1b[6;22HCodex can read, edit, and run files here.\x1b[9;1H\x1b[36m› 1. Trust and continue\x1b[m\x1b[10;3H2. Back to Agent Command Center";
+  expect(trustKey(codex)).toBe("\r");
+  const gemini = (n: number) => "Do you trust the files in this folder?\r\n" + ["Trust folder (shop)", "Trust parent folder (Projects)", "Don't trust"].map((l, i) => `${i === n ? "●" : " "} ${i + 1}. ${l}`).join("\r\n");
+  expect([0, 1, 2].map((n) => trustKey(gemini(n)))).toEqual(["\r", null, "\x1b[B"]);
+  expect(trustKey("● Do you trust this folder? Yes, I do trust it.")).toBe(null); // an agent's own words
+  expect(trustKey("Do you want to proceed?\r\n› 1. Yes")).toBe(null);
+});
+
+test("Claude's question about an added folder counts as asking, is never answered by itself, and Allow moves to Yes first", () => {
+  const q = "Adding a new directory: /x/skills\r\nThis session hasn't worked here before. Is this a directory you created or one you trust?\r\n\x1b[36m❯ No, exit\x1b[0m\r\n  Yes, add it\r\nenter to confirm";
+  expect(asks(q)).toBe(true);
+  expect(trustKey(q)).toBeNull();
+  expect(yesOf(q)).toBe(false);
+  expect(yesOf(q + "\r\n  No, exit\r\n❯ Yes, add it")).toBe(true);
+  expect(yesOf("❯ 1. Yes\r\n  2. No")).toBeNull();
 });

@@ -1,8 +1,8 @@
 ---
 description: What a kaizen run is, which files define it, and where its state lives
 tags: [project, workflow]
-sources: [cli/roadmap.ts, cli/workers.ts, skills/kaizen, skills/kaizen-help, skills/optional, agents, commands, docs/guide.md]
-updated: 2026-12-30
+sources: [cli/roadmap.ts, cli/task-path.ts, cli/workers.ts, skills/kaizen, skills/kaizen-help, skills/optional, agents, commands, docs/guide.md]
+updated: 2026-12-31
 ---
 # Workflow
 
@@ -48,6 +48,7 @@ The product itself: a staged workflow (plan, approval, build, independent review
 - Never write `model:` or `effort:` into `agents/kaizen-*.md`: the installed files are links shared by every project, and a frontmatter line beats the env defaults. An older SKILL.md did write `effort:`, which turned the links into copies; the installer (`linkState` in `cli/install.ts`) relinks a copy that differs only by that line.
 - `skills/kaizen/` is the source; `.kaizen/spec*.md` in a project are copies (`kaizen --check` reports drift). In this repo the copies are not committed (`.gitignore`).
 - Roadmap mode is for more than one module; a single screen or feature stays one run, and outside roadmap mode the foundation questions stay one round.
+- A task's user picks its first step and what follows, or finishes there: `step`, `steps`, `direct`, `ended` in `state.json`, written by `cli/task-path.ts` through the board only. `awaiting: concept` waits for that choice. `ended` runs may open again (nothing was built).
 - `stage` must be one of `explore`, `plan`, `build`, `review`, `done`, `abandoned` — `columnOf()` in `cli/state.ts`; any other word shows as planning (`.kaizen/memory.md`).
 - Global skill links on this machine point at `~/kaizen`, a separate clone: a skill change is live elsewhere only once `~/kaizen` has it (`.kaizen/memory.md`).
 - Agents set `stage`, `awaiting` and `iteration` with `kaizen state <id> key=value` (spec.md, Stage 0); `done` still goes through `kaizen done`. The stored `track` word is the nearest standard one (`code`, `writing`, …), mapped again by `trackOf()` in `cli/knowledge.ts`, while the free description lives in `00-request.md`.

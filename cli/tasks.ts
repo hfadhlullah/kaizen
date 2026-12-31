@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, writeFileSync, rmSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
+import type { Begin } from "./task-path.ts";
 
 export type InputState = "received" | "queued" | "dispatched" | "applied" | "failed";
 export type TaskInput = { id: string; text: string; intent: "change" | "answer" | "status"; at: number; state: InputState; baseResult: string | null; baseRun: string | null; error?: string };
@@ -17,7 +18,7 @@ export type Task = {
   runIds: string[]; activeRun: string | null; currentResult: string | null; acceptedResult: string | null;
   pendingDecision: TaskDecision | null; inputs: TaskInput[]; events: TaskEvent[]; operations: string[];
   files: { name: string; path: string }[]; launch: TaskLaunch | null; safe: boolean; queuePaused: boolean; recoveries?: number; recoveredAt?: number;
-  initialConfirmed: boolean; writePhase: boolean; asks?: boolean; error?: string; legacyKey?: string; inbox?: InboxRef; archived?: boolean; alias?: { state: string; id: string };
+  initialConfirmed: boolean; writePhase: boolean; asks?: boolean; suggest?: Begin; error?: string; legacyKey?: string; inbox?: InboxRef; archived?: boolean; alias?: { state: string; id: string };
 };
 // The inbox line a task was made from: its words and the stamp it was added with, never its place in the file.
 export type InboxRef = { text: string; added?: number };
@@ -103,7 +104,7 @@ export function listTasks(state: string): Task[] {
   try { return readdirSync(join(state, "tasks")).filter(taskId).map((id) => readTask(state, id)).filter((t): t is Task => !!t && !t.alias).sort((a, b) => taskProjection(a).rank - taskProjection(b).rank || b.updated - a.updated); } catch { return []; }
 }
 export function deleteTask(state: string, id: string) { rmSync(taskDir(state, id), { recursive: true, force: true }); }
-export type NewTask = { goal: string; title?: string; project?: string | null; files?: Task["files"] };
+export type NewTask = { goal: string; title?: string; project?: string | null; files?: Task["files"]; suggest?: Begin };
 export function createTask(state: string, input: NewTask, opId?: string): Task {
   if (!input.goal?.trim()) throw new TaskError("Describe what you want to make", 400);
   // The operation-derived UUID makes a retry safe even after process restart.
@@ -112,7 +113,7 @@ export function createTask(state: string, input: NewTask, opId?: string): Task {
   return locked(state, id, () => {
     const existing = readTask(state, id); if (existing) return existing;
     const now = Date.now();
-    const task: Task = { schema: 1, id, title: (input.title?.trim() || input.goal.trim().split("\n")[0]).slice(0, 160), goal: input.goal.trim(), project: input.project ?? null, revision: 0, created: now, updated: now, status: "draft", runIds: [], activeRun: null, currentResult: null, acceptedResult: null, pendingDecision: null, inputs: [], events: [{ id: randomUUID(), at: now, role: "user", type: "goal", text: input.goal.trim() }], operations: opId ? [opId] : [], files: input.files ?? [], launch: null, safe: true, writePhase: false, queuePaused: false, initialConfirmed: false };
+    const task: Task = { schema: 1, id, title: (input.title?.trim() || input.goal.trim().split("\n")[0]).slice(0, 160), goal: input.goal.trim(), project: input.project ?? null, revision: 0, created: now, updated: now, status: "draft", runIds: [], activeRun: null, currentResult: null, acceptedResult: null, pendingDecision: null, inputs: [], events: [{ id: randomUUID(), at: now, role: "user", type: "goal", text: input.goal.trim() }], operations: opId ? [opId] : [], files: input.files ?? [], launch: null, safe: true, writePhase: false, queuePaused: false, initialConfirmed: false, ...(input.suggest ? { suggest: input.suggest } : {}) };
     atomic(fileOf(state, id), task); return task;
   });
 }

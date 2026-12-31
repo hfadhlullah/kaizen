@@ -333,6 +333,17 @@ console.log("up");`);
   } finally { fresh.kill("SIGKILL"); old.kill("SIGKILL"); }
 }, 20000);
 
+test.skipIf(!posix)("a session just started is asked to end before it is killed, and one that will not go is killed", async () => {
+  const mark = join(root, "asked"), up = (n: string) => join(root, n + ".up");
+  startPty("polite", ["bash", "-c", `trap 'echo yes > ${mark}; exit 0' TERM; touch ${up("polite")}; while :; do sleep 0.05; done`], root);
+  startPty("deaf", ["bash", "-c", `trap '' TERM HUP; touch ${up("deaf")}; while :; do sleep 0.05; done`], root);
+  for (let i = 0; i < 100 && !(existsSync(up("polite")) && existsSync(up("deaf"))); i++) await Bun.sleep(20);
+  killPty("polite"); killPty("deaf");
+  for (let i = 0; i < 150 && (ptyState("polite")?.alive || ptyState("deaf")?.alive); i++) await Bun.sleep(20);
+  expect(readFileSync(mark, "utf8").trim()).toBe("yes");
+  expect([ptyState("polite")?.alive, ptyState("deaf")?.alive]).toEqual([false, false]);
+});
+
 test("killPty ends the terminal's whole group at once, and only that terminal", async () => {
   if (!posix) return;
   const file = (n: string) => join(root, n + ".pid");

@@ -192,11 +192,22 @@ computer and phone remembers its own choice. In Simple:
 
 - A question is answered and a normal change is simply done. Something big or risky becomes a
   task you start yourself, and it shows you a plan first. "Plan first" and "just do it" win.
+- A task's page shows its progress as one line: a big dot for each step it has reached (what you
+  asked, plan, build, review, done) and small ones for the work inside it. A task not started asks
+  **Where do you want to start?**: **Explore** (look into the idea first), **Concept** (see designs and pick one),
+  **Plan** (read a plan before it builds) or **Just build** (no plan first; the review still runs). The one kaizen
+  advises is marked. After Explore, a concept or a plan you choose what follows, or **Finish here** when that was all you
+  wanted; **Continue** opens it again. The line shows only the steps you used. Press a step to open it. A design
+  chosen for the task (`/kaizen concept`) has a dot of its own, at the place where you chose it. In the chat the
+  task's card shows the same line in short, stays where the task began and lets you approve or
+  answer right there; a long answer is folded, and a question with choices comes as buttons. Under Done,
+  **See the result** opens the app and **Ask for a change** opens the message box again.
 - After Approve you have five seconds to press **Undo**.
 - **Tasks** lists what is ready for review, what needs input, what is working and what is to
   do. Open one for its plan, review, changed lines, pull request, leftovers and notes.
 - **+** beside Sessions opens an agent, a terminal, the browser, the editor or your app. On a
-  computer, drag a tab onto a pane to see two at once.
+  computer, drag a tab onto a pane to see two at once. Closing a tab ends its session.
+- Right-click a project for its details, its files in the editor, or its folder on this computer.
 - **Undo** under a reply puts back the files Claude edited for it. Codex replies, and changes
   made by a command, cannot be put back this way.
 
@@ -856,9 +867,9 @@ Google Drive and similar.
 
 **Tabs on a phone.** The tabs scroll and + stays where it is. With more than three open, the button with the count lists them all by name. Only the tab you are on has a ×.
 
-**Terminal keys.** In a workspace or the Home window, whichever the cursor is in, Ctrl+Space puts focus in the current pane. Within 2 seconds, one more key moves it, as in tmux: arrows or h j k l between panes, 1-9 for a tab by number, n and p for the next and previous tab. c opens the new-tab menu: arrows or j k choose, Enter opens, Escape closes. r splits right and d splits down with a new terminal like the focused one (the same agent, or a shell) straight away; on a Browser, Preview or note pane they open the split menu to pick from, as do the split buttons at the top right. x closes the current pane, like its × button. ? lists these keys. With the Home window docked on the right, right from the last pane goes into it, and left from its first pane comes back.
+**Terminal keys.** In a workspace, the Home window or the Simple view's Terminal page, whichever the cursor is in, Ctrl+Space puts focus in the current pane. Within 2 seconds, one more key moves it, as in tmux: arrows or h j k l between panes, 1-9 for a tab by number, n and p for the next and previous tab. c opens the new-tab menu: arrows or j k choose, Enter opens, Escape closes. r splits right and d splits down with a new terminal like the focused one (the same agent, or a shell) straight away; on a Browser, Preview or note pane they open the split menu to pick from, as do the split buttons at the top right. x closes the current pane, like its × button. ? lists these keys. The Simple view waits 4 seconds, shows its keys while it waits, and has five more: z makes the pane fill the window (z again goes back), < and > move the tab, Shift with an arrow swaps the pane with its neighbour, m combines this tab with the previous one, side by side, and t gives the pane its own tab. A right-click on a tab joins it too, as does dragging it onto the edge of a pane. With the Home window docked on the right, right from the last pane goes into it, and left from its first pane comes back.
 
-Ctrl+= makes the text of every terminal bigger, Ctrl+- smaller, and Ctrl+0 puts it back to 12px; Settings → Terminal → Terminal font size does the same. The size is kept per browser.
+Ctrl+= makes the text of every terminal bigger, Ctrl+- smaller, and Ctrl+0 puts it back to 12px, on the number pad too; Settings → Terminal → Terminal font size does the same. The size is kept per browser.
 
 Ctrl+Shift+Space opens Search anywhere in kaizen, also from a terminal. It finds workspaces, named as in the side menu, and tasks; with nothing typed it offers *Needs you*, *Workspaces* and *Tasks* to look through. Closing it puts the cursor back where you were typing. Settings → Appearance → *Search size* makes it small, medium or large.
 

@@ -70,7 +70,21 @@ const ORCA_LIGHT = {
 };
 
 // The terminals mounted now, for the board's theme and font-size changes.
-const live = new Set<{ retheme(): void; refont(n: number): void }>();
+const live = new Set<{ retheme(): void; refont(n: number): void; seen(): boolean }>();
+// Ctrl and + - 0 change the terminals' text while one shows, also with the cursor on a tab or a row of the menu: there the browser
+// would zoom the page. A text box, an editor and the terminal itself (its own handler) keep their keys.
+window.addEventListener(
+  "keydown",
+  (e: KeyboardEvent) => {
+    const at = e.target as Element | null;
+    if (e.defaultPrevented || at?.closest?.(".xterm,input,textarea,select,[contenteditable=true],.cm-editor")) return;
+    const next = fontStep(fontRead(), e);
+    if (next === null || ![...live].some((t) => t.seen())) return;
+    e.preventDefault();
+    fontSet(next);
+  },
+  true,
+);
 function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermMic): () => void {
   const css = getComputedStyle(el);
   const tok = (n: string) => css.getPropertyValue(n).trim() || undefined;
@@ -988,6 +1002,7 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
   const q = document.createElement("input");
   q.type = "search";
   q.placeholder = "Search";
+  q.setAttribute("aria-label", "Search this terminal");
   const deco = {
     matchBackground: "#7a5c00",
     activeMatchBackground: "#d08000",
@@ -995,12 +1010,16 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
     activeMatchColorOverviewRuler: "#ff9900",
   };
   const find = (back = false) => {
-    if (!q.value) return search.clearDecorations();
+    if (!q.value) return ((box.dataset.count = ""), search.clearDecorations());
     const o = { decorations: deco };
     back ? search.findPrevious(q.value, o) : search.findNext(q.value, o);
   };
   const box = document.createElement("span");
   box.className = "tsearch";
+  // Which match is shown, of how many: board.css draws it after the words.
+  search.onDidChangeResults((r) => {
+    box.dataset.count = !q.value ? "" : r.resultCount ? `${r.resultIndex + 1} of ${r.resultCount}` : "None";
+  });
   box.hidden = true;
   const closeSearch = () => {
     box.hidden = true;
@@ -1024,9 +1043,9 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
   });
   box.append(
     q,
-    tool("↑", "Previous (Shift+Enter)", () => find(true)),
-    tool("↓", "Next (Enter)", () => find()),
-    tool("✕", "Close (Esc)", closeSearch),
+    tool("↑", "Previous (Shift+Enter)", () => find(true), '<path d="M6 15l6-6 6 6"/>'),
+    tool("↓", "Next (Enter)", () => find(), '<path d="M6 9l6 6 6-6"/>'),
+    tool("✕", "Close (Esc)", closeSearch, '<path d="M6 6l12 12M18 6L6 18"/>'),
   );
   tools.append(
     box,
@@ -1111,7 +1130,7 @@ function mountTerm(el: HTMLElement, key: string, onEnd?: () => void, mic?: TermM
     term.options.fontSize = n;
     size();
   };
-  const mine = { retheme, refont };
+  const mine = { retheme, refont, seen: () => el.offsetWidth > 0 && !el.closest("[inert]") };
   live.add(mine);
   // Fit and tell the agent in the same tick: if xterm narrowed first, the agent kept drawing at
   // the old width until the message landed, its long lines wrapped, and the frame ended up shifted

@@ -192,7 +192,13 @@ function RunStrip({ card: c, answered, questions, sourceControl, actions: a, fra
   if (mode === "revise")
     return (
       <ReviseForm
-        kind={c.awaiting === "explore" ? "explore" : c.awaiting === "approvals.plan" ? "plan" : "review"}
+        kind={
+          c.awaiting === "explore" || c.awaiting === "concept"
+            ? "explore"
+            : c.awaiting === "approvals.plan"
+              ? "plan"
+              : "review"
+        }
         busy={!!busy}
         onCancel={() => setMode("idle")}
         onSend={(why) => void go("send", () => a.decide(why))}
@@ -402,7 +408,11 @@ function RunStrip({ card: c, answered, questions, sourceControl, actions: a, fra
             Revise
           </Button>,
           approve(
-            c.awaiting === "explore" ? "Continue to Plan" : c.awaiting === "findings" ? "Approve as-is" : "Approve",
+            c.awaiting === "explore" || c.awaiting === "concept"
+              ? "Continue to Plan"
+              : c.awaiting === "findings"
+                ? "Approve as-is"
+                : "Approve",
           ),
         )}
       </>

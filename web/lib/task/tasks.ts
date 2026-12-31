@@ -22,6 +22,8 @@ export type TaskMessage = {
 };
 // One tool that worked on the task (the server reads it from the task's runs): working now, stopped, or finished.
 export type TaskAgent = { agent: string; name: string; state: "working" | "stopped" | "done"; current: boolean };
+export type Begin = "explore" | "concept" | "plan" | "build";
+export type Next = Begin | "finish" | "continue";
 export type TaskView = {
   id: string;
   dir: string;
@@ -47,6 +49,9 @@ export type TaskView = {
   agentAlive?: boolean;
   agentAsking?: boolean;
   runStage?: string;
+  // The way it goes (cli/task-path.ts): where to begin is advised, what may follow now is the server's list.
+  suggest?: Begin;
+  path?: { step?: Begin; steps?: Begin[]; direct?: boolean; ended?: Begin; next: Next[] };
   agents?: TaskAgent[];
   // What the server allows now; the page draws this list and decides nothing itself.
   actions?: {

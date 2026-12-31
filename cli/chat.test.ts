@@ -253,6 +253,11 @@ test("parseLine and takeMoves", () => {
   expect(takeMoves("ok\n\n[[kaizen:project A]]\n")).toEqual({ text: "ok", move: { op: "project", arg: "A" }, run: null, tasks: [], taskAdds: [] });
   expect(takeMoves("ok\n[[kaizen:task BeWise | Phase 5: Bank Jago first | hold the rest]]").tasks).toEqual([{ project: "BeWise", goal: "Phase 5: Bank Jago first | hold the rest" }]);
   expect(takeMoves("[[kaizen:task-add BeWise | abc | also hold BNI]]").taskAdds).toEqual([{ project: "BeWise", id: "abc", text: "also hold BNI" }]);
+  expect(takeMoves("[[kaizen:task doodle | Build a drawing app || for kids, tablet first]]").tasks).toEqual([{ project: "doodle", goal: "Build a drawing app\nfor kids, tablet first" }]);
+  expect(takeMoves("[[kaizen:task doodle | Build it | start=concept || for kids]]").tasks).toEqual([{ project: "doodle", suggest: "concept", goal: "Build it\nfor kids" }]);
+  // A question stays in the text, over numbered choices; one about a task names it.
+  expect(takeMoves("One thing.\n[[kaizen:ask Which project | Rimba (recommended) | Tracka]]")).toMatchObject({ text: "One thing.\n\nWhich project?\n1. Rimba (recommended)\n2. Tracka" });
+  expect(takeMoves("[[kaizen:ask task ab-1 | One row or two? | One | Two]]")).toMatchObject({ about: "ab-1", text: "One row or two?\n1. One\n2. Two" });
   // Only a line of its own counts: a move quoted inside a sentence is text.
   expect(takeMoves("write `[[kaizen:project A]]` to move").move).toBeNull();
 });
@@ -541,4 +546,30 @@ test.if(posix)("a waiting message is no answer to an offer that came after it: i
   writeFileSync(join(bin, "go"), "");
   await t.end;
   expect(runs).toEqual([]);
+});
+
+test.if(posix)("a reply keeps where a part began after the agent did something", async () => {
+  fake(`cat <<'J'
+{"type":"thread.started","thread_id":"T1"}
+{"type":"item.completed","item":{"id":"m1","type":"agent_message","text":"Looking first."}}
+{"type":"item.completed","item":{"id":"i0","type":"command_execution","command":"ls","exit_code":0,"status":"completed"}}
+{"type":"item.completed","item":{"id":"m2","type":"agent_message","text":"It works."}}
+{"type":"item.completed","item":{"id":"m3","type":"agent_message","text":"Nothing else."}}
+J`);
+  const { events: ev, id } = await turn(null, "check"), m = readChat(base, id)!.messages.at(-1)!;
+  expect(m.cuts!.map((c) => m.text.slice(c))).toEqual(["It works.\n\nNothing else."]);
+  expect(ev.filter((e) => e.t === "text").map((e: any) => !!e.cut)).toEqual([false, true, false]);
+});
+
+test.if(posix)("a new project and its task in one reply: the project first, and no second turn", async () => {
+  const saved: string[][] = [];
+  board.task = (dir, goal) => { saved.push([dir, goal]); return { ok: true, id: "t1" }; };
+  fake(say("Ready to plan.\n[[kaizen:new-project Doodle]]\n[[kaizen:task Doodle | A drawing app || for kids]]"));
+  const events: Event[] = [];
+  await new Promise<void>((res) => { runChat(base, null, "plan an app", null, board, (e) => { events.push(e); if (e.t === "done") res(); }, [], true); });
+  expect(saved).toEqual([[join(root, "Doodle", ".kaizen"), "A drawing app\nfor kids"]]);
+  const c = readChat(base, (events[0] as any).id)!;
+  expect(c.project).toBe(join(root, "Doodle", ".kaizen"));
+  expect(events.filter((e) => e.t === "text")).toHaveLength(1);
+  expect(c.messages.at(-1)!.steps!.find((s) => s.task)?.task).toEqual({ id: "t1", dir: join(root, "Doodle", ".kaizen") });
 });

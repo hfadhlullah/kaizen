@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { QueuedMessages } from "@components/shared";
 import { cn } from "@lib/core";
 import { send, useHome } from "@lib/home";
-import { askOf, timeline, useView, type Item } from "@lib/simple";
+import { readAnswer, timeline, useView, type Item } from "@lib/simple";
 import { Button, Icon, Skeleton } from "@web/ui";
 import { Said, yours } from "./bubble.tsx";
 import { TaskCard } from "./task-card.tsx";
@@ -32,20 +32,26 @@ export function Chat({
   onOpen,
   end,
   jump,
+  onJumped,
+  shown,
 }: {
   project: string;
   opened: boolean; // this place's chat has been read
-  onOpen: (i: Item) => void;
+  onOpen: (i: Item, step?: string) => void;
   end?: ReactNode;
-  jump?: string | null; // a line to bring into view (search opened it)
+  jump?: string | null; // a line to bring into view (search opened it, or the pill at the top)
+  onJumped: () => void;
+  shown: { current: string[] }; // the lines it has, for who wants to jump to one
 }) {
   const { cur, tick, sending, remoteBusy } = useHome(),
     { items, ready } = useView(),
     messages = cur?.messages ?? [],
     list = useMemo(() => timeline(messages, items, project), [messages, messages.length, tick, items, project]),
-    // Only the newest plan or result opens by itself.
-    newest = list.findLast((e) => e.item && ["plan", "result", "explore"].includes(askOf(e.item) ?? ""))?.k,
     lastDone = list.findLast((e) => e.item)?.k,
+    // What kaizen asked last can be answered until something else is said.
+    tail = messages.at(-1),
+    asks = tail?.role === "agent" && !sending && !remoteBusy && !cur?.queue?.length,
+    about = asks && tail.about && readAnswer(tail.text, tail.cuts).questions.length ? tail.about : null,
     log = useRef<HTMLDivElement>(null),
     low = useRef(true),
     first = useRef(true),
@@ -54,6 +60,7 @@ export function Chat({
     // What stands at the end greets you; once you write, it is out of the way (the pill at the top lists the same tasks).
     talked = messages.some((m) => m.role === "user" && Date.parse(m.at ?? "") > LOADED),
     mine = (messages.at(-2)?.role === "user" && sending) || !!cur?.queue?.length;
+  shown.current = list.map((e) => e.k);
   const bottom = (behavior: ScrollBehavior) => log.current?.scrollTo({ top: log.current.scrollHeight, behavior });
   useEffect(() => {
     first.current = true;
@@ -77,6 +84,8 @@ export function Chat({
   useEffect(() => {
     if (!jump || !opened || !ready) return;
     log.current?.querySelector(`[data-msg="${CSS.escape(jump)}"]`)?.scrollIntoView({ block: "center" });
+    first.current = low.current = false;
+    onJumped();
   }, [jump, opened, ready]);
   if (!opened || !ready) return <Loading />;
   if (!list.length)
@@ -119,12 +128,15 @@ export function Chat({
                 {e.item ? (
                   <TaskCard
                     i={e.item}
-                    newest={e.k === newest || (!newest && e.k === lastDone)}
-                    onOpen={() => onOpen(e.item!)}
+                    newest={e.k === lastDone}
+                    asked={!!about && e.item.id === about}
+                    onOpen={(step) => onOpen(e.item!, step)}
                   />
                 ) : (
                   <Said
                     m={e.m!}
+                    next={messages[e.n! + 1]}
+                    open={asks && e.n === messages.length - 1}
                     live={e.n === messages.length - 1 && (sending || remoteBusy) && e.m!.role === "agent"}
                   />
                 )}

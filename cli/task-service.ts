@@ -5,8 +5,9 @@ import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from '
 import { join, dirname } from 'node:path';
 import * as T from './tasks.ts';
 import * as R from './task-results.ts';
+import { choosesNext, enter, isBegin, nextOf, pathOf, SAID, stepText, type Begin, type Next } from './task-path.ts';
 import { read as scalar } from './config-values.ts';
-import { moveTask, detectDefaultAgent, home, readInbox, writeInbox, abandonRun, setArchived, readArchive, readRuns, readText, requestIndex, requestOf, requestTitle, RUNNING_WITHIN_MS, type InboxLine, type Run, saveAttachment, acceptance, acceptedAt, gateOf, recordAcceptance, finishRun } from './state.ts';
+import { moveTask, detectDefaultAgent, home, readInbox, writeInbox, abandonRun, setArchived, readArchive, readRuns, readText, requestIndex, requestOf, requestTitle, RUNNING_WITHIN_MS, type InboxLine, type Run, saveAttachment, logStage, acceptance, acceptedAt, gateOf, recordAcceptance, finishRun } from './state.ts';
 
 type Hooks = { launch: (state:string, run:string, text:string, task:T.Task, pick?:any) => {ok:boolean; pty?:string; why?:string}; alive:(pty:string)=>boolean; stop:(pty:string)=>boolean; find?:(state:string,run:string)=>string|undefined;
   // Sends the run's own Approve (review or open findings) to its agent, as the run panel does.
@@ -74,11 +75,14 @@ export function taskView(state:string,task:T.Task,hooks?:Hooks) {
   const key=agentKey(state,task,hooks);
   // Its run was abandoned and nothing was asked since: it is over, whatever the task last waited for.
   const abandoned=run?.stage==='abandoned'&&!task.currentResult&&task.status!=='stopping'&&!task.inputs.some(i=>i.state==='queued'||i.state==='received')&&!(key&&hooks?.alive(key));
-  const p=abandoned?{filter:'completed' as const,label:'Abandoned',reason:'Abandoned',action:'Open task'}:T.taskProjection(task);
+  const p=abandoned?{filter:'completed' as const,label:'Abandoned',reason:'Abandoned',action:'Open task'}
+    :choosesNext(run)&&!task.pendingDecision&&['working','draft','waiting'].includes(task.status)?{filter:'needs-you' as const,label:'What comes next',reason:'Choose what comes next',action:'Choose'}:T.taskProjection(task);
+  // Where to begin, until it has: what the chat advised, else Explore when Settings has it first.
+  const suggest=T.notStarted(task)?task.suggest??(config(state,'explore.enabled','false')==='true'?'explore':'plan'):task.suggest;
   if(abandoned)task={...task,pendingDecision:null};
   // Adopted from a run: named as the Board names the run.
   const title=(task.legacyKey?.startsWith('run:')&&requestTitle(task.goal))||task.title;
-  return {...task,title,agents:taskAgents(state,task,!!run&&!finished,agentAlive(task,key,hooks)),actions:allowedActions(state,task,hooks),runStage:run&&!finished?String(run.stage??''):undefined,...(hooks?.asking?{agentAsking:!!(agentKey(state,task,hooks)&&hooks.asking(agentKey(state,task,hooks)!))}:{}),...(hooks?{agentAlive:agentAlive(task,key,hooks)}:{}),activeRun:finished&&['ready','accepted'].includes(task.status)?null:task.activeRun,projectName:task.project?.split(/[\\/]/).pop()??'Choose a project',dir:state,updatedAt:task.updated,attention:{category:p.filter,reason:p.reason,action:p.action,...(abandoned?{abandoned:true}:{})},statusLabel:p.label,decision:!task.project?{id:'project',kind:'project',text:'Choose a named project for your saved goal.'}:task.pendingDecision,messages:task.events,runs:task.runIds,currentResultId:task.currentResult,acceptedResultId:task.acceptedResult};
+  return {...task,title,suggest,path:abandoned?undefined:pathOf(run),agents:taskAgents(state,task,!!run&&!finished,agentAlive(task,key,hooks)),actions:allowedActions(state,task,hooks),runStage:run&&!finished?String(run.stage??''):undefined,...(hooks?.asking?{agentAsking:!!(agentKey(state,task,hooks)&&hooks.asking(agentKey(state,task,hooks)!))}:{}),...(hooks?{agentAlive:agentAlive(task,key,hooks)}:{}),activeRun:finished&&['ready','accepted'].includes(task.status)?null:task.activeRun,projectName:task.project?.split(/[\\/]/).pop()??'Choose a project',dir:state,updatedAt:task.updated,attention:{category:p.filter,reason:p.reason,action:p.action,...(abandoned?{abandoned:true}:{})},statusLabel:p.label,decision:!task.project?{id:'project',kind:'project',text:'Choose a named project for your saved goal.'}:task.pendingDecision,messages:task.events,runs:task.runIds,currentResultId:task.currentResult,acceptedResultId:task.acceptedResult};
 }
 // An inbox line is known by its words and its stamp. Its place in the file changes with every line added or removed.
 const lineId=(l:T.InboxRef)=>`${l.added??'legacy'}\0${l.text}`;
@@ -178,7 +182,8 @@ export function reconcile(state:string,task:T.Task,hooks?:Hooks):T.Task {
   if(task.launch && ['intent','started'].includes(task.launch.phase) && !runtimeLaunches.has(task.launch.id) && hooks && !(task.launch.pty&&hooks.alive(task.launch.pty))) reason='The launch was interrupted before the agent acknowledged it. Review the existing session before resuming.';
   // No terminal id on record (or none left): the agent is gone when none is found for the run and the launch is old enough not to be starting.
   else if(task.status==='working'&&task.launch&&hooks&&!task.safe&&!(agentKey(state,task,hooks)&&hooks.alive(agentKey(state,task,hooks)!))&&(task.launch.pty||Date.now()-task.launch.at>60_000))reason='The agent ended before reporting a safe handback. Your requests and previous results are saved.';
-  if(reason) return T.mutateTask(state,task.id,{revision:task.revision,opId:`interrupted:${task.launch?.id}:${task.revision}`},t=>{T.recoverLaunch(t);t.status='interrupted';t.error=reason;t.queuePaused=true;});
+  // It waits for the user's choice, with or without its agent: choosing starts one again.
+  if(reason&&!choosesNext(runState(state,task))) return T.mutateTask(state,task.id,{revision:task.revision,opId:`interrupted:${task.launch?.id}:${task.revision}`},t=>{T.recoverLaunch(t);t.status='interrupted';t.error=reason;t.queuePaused=true;});
   return task;
 }
 function stopped(t:T.Task,key?:string) {
@@ -186,7 +191,42 @@ function stopped(t:T.Task,key?:string) {
   if(!key)T.addEvent(t,'system','stop-unverified','No agent terminal was found on this board. If the agent runs somewhere else it may still be working. Resume starts a new session.');
 }
 function runState(state:string,task:T.Task) { return task.activeRun?parse(join(state,'runs',task.activeRun,'state.json')):null; }
-export function dispatchReady(state:string,id:string,hooks:Hooks,initial=false,pick?:any):T.Task {
+// The step a task starts with; the start forms' Explore switch is one way to say it.
+const beginOf=(body:any):Begin|undefined=>isBegin(body.begin)?body.begin:body.pick?.explore===true?'explore':undefined;
+// The user's word on what follows Explore, Concept or Plan. `event` when the agent passes on what they typed to it.
+function takeNext(state:string,t:T.Task,step:Next,how:'board'|'terminal',operationId:string) {
+  const run=runState(state,t);
+  if(!run||!nextOf(run).includes(step))throw new T.TaskError('This task moved on. Refresh and choose again.');
+  const file=join(state,'runs',t.activeRun!,'state.json'),log=(r:any)=>{put(file,r);logStage(state,t.activeRun!,r.stage,r.awaiting);};
+  if(step==='finish'){
+    const after=t.pendingDecision?.kind==='proposal'?'plan':run.awaiting==='explore'?'explore':'concept';
+    log({...run,stage:'done',awaiting:null,updated:new Date().toISOString(),...(after==='explore'?{explore_status:'completed'}:{}),ended:{step:after,...(t.pendingDecision?.kind==='proposal'?{decision:t.pendingDecision}:{})}});
+    for(const i of t.inputs)if(i.state!=='failed')i.state='applied';
+    Object.assign(t,{pendingDecision:null,safe:true,writePhase:false,queuePaused:false,error:undefined,launch:null,status:'accepted',acceptedResult:t.currentResult});
+    return T.addEvent(t,'user','finish',`Finished after ${{explore:'exploring',concept:'the design',plan:'the plan'}[after]}.`);
+  }
+  if(step==='continue'){
+    // Nothing was built and nothing asked since, so the same run opens again where it was ended.
+    const {ended,...rest}=run,plan=ended.step==='plan'&&ended.decision;
+    log({...rest,stage:ended.step==='explore'?'explore':'plan',awaiting:ended.step==='plan'?'approvals.plan':ended.step,updated:new Date().toISOString()});
+    Object.assign(t,{status:'waiting',safe:true,acceptedResult:null,...(plan?{pendingDecision:plan}:{})});
+    return T.addEvent(t,'system','continue','Opened again.');
+  }
+  log(enter(run,step));
+  T.settleDispatched(t);
+  Object.assign(t,{pendingDecision:null,safe:true,writePhase:false,queuePaused:false,error:undefined,status:how==='terminal'?'working':'draft',...(step==='build'?{initialConfirmed:true}:{})});
+  if(t.launch)t.launch.phase='acknowledged';
+  if(how==='terminal')T.addEvent(t,'user','message',SAID[step]+' (in the agent terminal)');
+  else T.receiveInput(t,{id:operationId+':next',text:SAID[step],intent:'answer',baseResult:t.currentResult});
+}
+function goNext(state:string,task:T.Task,mutation:T.Mutation,step:Next,hooks:Hooks):T.Task {
+  const key=agentKey(state,task,hooks);
+  task=T.mutateTask(state,task.id,mutation,t=>takeNext(state,t,step,'board',mutation.opId));
+  // Ended here: its agent has nothing left to do, and Continue starts one again.
+  if(step==='finish'){if(key&&hooks.alive(key))hooks.stop(key);return task;}
+  return step==='continue'?task:dispatchReady(state,task.id,hooks);
+}
+export function dispatchReady(state:string,id:string,hooks:Hooks,initial=false,pick?:any,begin?:Begin):T.Task {
   let task=T.readTask(state,id)!;
   if(task.pendingDecision||task.queuePaused||!task.safe||task.status==='accepted'||elsewhere(task))return task;
   // Nothing to send: the file stays as it is.
@@ -198,6 +238,7 @@ export function dispatchReady(state:string,id:string,hooks:Hooks,initial=false,p
   task=T.mutateTask(state,id,{revision:task.revision,opId:`dispatch:${task.revision}`},t=>{
     const batch=T.dispatchInputs(t);ids=batch.map(i=>i.id);
     if(!initial&&!batch.length)return;
+    if(begin==='build')t.initialConfirmed=true; // the user's own go-ahead, given with the start
     if(pick?.asks===true)t.asks=true; // Yolo turned off for this task: launchRun reads it for every run of it
     const launch=T.beginLaunch(t,ids);launch.run=run;launch.board=T.boardMark();
     t.activeRun=run;if(!t.runIds.includes(run))t.runIds.push(run);
@@ -205,13 +246,15 @@ export function dispatchReady(state:string,id:string,hooks:Hooks,initial=false,p
   if(!task.launch||task.launch.phase!=='intent')return task;
   if(finished){
     const folder=join(state,'runs',run);mkdirSync(folder,{recursive:true});
-    put(join(folder,'state.json'),{id:run,mode:config(state,'mode','auto'),runner:pick?.kind==='lite'||pick?.kind==='full'?pick.kind:config(state,'runner','full'),agent:pick?.agent||detectDefaultAgent(dirname(state)).cmd,track:'code',stage:'plan',awaiting:null,iteration:0,updated:new Date().toISOString(),task_id:id,task_policy:{requirePlanConfirmation:!task.initialConfirmed},...(task.initialConfirmed?{task_confirmed:{direction:'routine revision',at:Date.now()}}:{})});
+    const fresh={id:run,mode:config(state,'mode','auto'),runner:pick?.kind==='lite'||pick?.kind==='full'?pick.kind:config(state,'runner','full'),agent:pick?.agent||detectDefaultAgent(dirname(state)).cmd,track:'code',stage:'plan',awaiting:null,iteration:0,updated:new Date().toISOString(),task_id:id,task_policy:{requirePlanConfirmation:!task.initialConfirmed},...(task.initialConfirmed?{task_confirmed:{direction:'routine revision',at:Date.now()}}:{})};
+    put(join(folder,'state.json'),begin?enter(fresh,begin):fresh);logStage(state,run,begin==='explore'?'explore':'plan',null);
     writeFileSync(join(folder,'00-request.md'),[...(previous&&ids.length?[]:[task.goal]),...task.inputs.filter(i=>ids.includes(i.id)).map(i=>i.text)].join('\n\n')+`\n\nTask: ${id}\n`+(previous?`Follow-up of: ${previous.id}\n`:'')+task.files.map(f=>`Reference: ${f.name} (${f.path})`).join('\n'));
   }
   const context=JSON.stringify({task:id,launch:task.launch.id,inputIds:ids,currentResult:task.currentResult,initialConfirmed:task.initialConfirmed});
   const command=`${JSON.stringify(process.execPath)} ${JSON.stringify(join(import.meta.dir,'install.ts'))}`;
   const protocol=join(dirname(import.meta.dir),'skills','kaizen','spec.md');
-  const text=`Resume run ${run} for the persistent task. Read its state and request. Task context: ${context}. ${task.initialConfirmed?'Routine revision is authorized; preserve the accepted direction. Material scope changes require a new proposal.':'Perform intake/clarification and planning only. Publish a concise proposal and wait for explicit confirmation before any production, even in auto mode.'} Task protocol source: ${protocol}. Use the current implementation command ${command} task (the globally installed kaizen may be older). First acknowledge this launch with ${command} task event --task ${id} --run ${run} --json '${JSON.stringify({type:'ack',launchId:task.launch.id})}'. Structured event types: ack {launchId}, reply/question/proposal {text,details?,options?}, approved {} and answered {text} when the user approves the plan or answers in this terminal, work {text}, receipt {inputIds,outcome:'applied'|'failed'}, boundary {text}, result {title,summary,artifacts:[{path|url,name?}],checks:[],limitations:[]}. Pass --operation a stable id for replay. A receipt acknowledges only dispatched ids; boundary means no active writes. Publish only settled completed files; never claim registration backend checks from a rendered form. Read the source workflow Task protocol. Inputs: ${task.inputs.filter(i=>ids.includes(i.id)).map(i=>`[${i.id}] ${i.text}`).join('\n')}`;
+  const way=stepText(runState(state,task),run,command);
+  const text=`Resume run ${run} for the persistent task. Read its state and request. Task context: ${context}. ${way?way:task.initialConfirmed?'Routine revision is authorized; preserve the accepted direction. Material scope changes require a new proposal.':'Perform intake/clarification and planning only. Publish a concise proposal and wait for explicit confirmation before any production, even in auto mode.'} Task protocol source: ${protocol}. Use the current implementation command ${command} task (the globally installed kaizen may be older). First acknowledge this launch with ${command} task event --task ${id} --run ${run} --json '${JSON.stringify({type:'ack',launchId:task.launch.id})}'. Structured event types: ack {launchId}, reply/question/proposal {text,details?,options?}, approved {} and answered {text} when the user approves the plan or answers in this terminal, work {text}, receipt {inputIds,outcome:'applied'|'failed'}, boundary {text}, result {title,summary,artifacts:[{path|url,name?}],checks:[],limitations:[]}. Pass --operation a stable id for replay. A receipt acknowledges only dispatched ids; boundary means no active writes. Publish only settled completed files; never claim registration backend checks from a rendered form. Read the source workflow Task protocol. Inputs: ${task.inputs.filter(i=>ids.includes(i.id)).map(i=>`[${i.id}] ${i.text}`).join('\n')}`;
   runtimeLaunches.add(task.launch.id);
   let outcome;try{
     const selected=detectDefaultAgent(dirname(state)), requested=config(state,'agent.default','auto');
@@ -224,10 +267,10 @@ export function taskAction(state:string,body:any,hooks:Hooks):{state:string;task
   const op=String(body.op??'');const operationId=String(body.operationId??'');if(!operationId)throw new T.TaskError('A request id is required',400);
   if(op==='create'){
     const goal=String(body.goal??'').trim();if(goal.length>50000)throw new T.TaskError('Goal is too long',400);
-    let task=T.createTask(state,{goal,project:state===join(home,'.kaizen')?null:dirname(state)},operationId);
+    let task=T.createTask(state,{goal,...(isBegin(body.suggest)?{suggest:body.suggest}:{}),project:state===join(home,'.kaizen')?null:dirname(state)},operationId);
     if(body.files?.length&&!task.files.length){const files=body.files.map((f:any)=>{if(typeof f.name!=='string'||typeof f.data!=='string'||f.data.length>100_000_000)throw new T.TaskError('Invalid attachment',400);const path=saveAttachment(state,null,f.name,Buffer.from(f.data.replace(/^data:[^,]*,/,''),'base64'));return {name:f.name,path:join(state,path)};});task=T.mutateTask(state,task.id,{revision:task.revision,opId:operationId+':files'},t=>{t.files=files;});}
     // `start: false` saves it for later (Simple's "Make task"); `pick` is how it runs, as for a start.
-    if(body.start!==false&&task.project&&task.runIds.length===0)task=dispatchReady(state,task.id,hooks,true,body.pick&&typeof body.pick==='object'?body.pick:undefined);
+    if(body.start!==false&&task.project&&task.runIds.length===0)task=dispatchReady(state,task.id,hooks,true,body.pick&&typeof body.pick==='object'?body.pick:undefined,beginOf(body));
     return {state,task};
   }
   if(op==='adopt'){
@@ -271,7 +314,8 @@ export function taskAction(state:string,body:any,hooks:Hooks):{state:string;task
   if(op==='start'){task=T.mutateTask(state,task.id,mutation,t=>{if(t.status!=='draft')throw new T.TaskError('Task already started');
     // The line's notes may have been written after the task was saved: the run gets what the line says now.
     const ref=T.inboxRef(t),line=ref&&!t.runIds.length?readInbox(state).find(l=>lineId(l)===lineId(ref)&&l.status==='open'):undefined;
-    if(line){t.inbox=ref!;t.goal=requestOf(line.text,line.notes,state);}});return {state,task:dispatchReady(state,task.id,hooks,true,body.pick&&typeof body.pick==='object'?body.pick:undefined)};}
+    if(line){t.inbox=ref!;t.goal=requestOf(line.text,line.notes,state);}});return {state,task:dispatchReady(state,task.id,hooks,true,body.pick&&typeof body.pick==='object'?body.pick:undefined,beginOf(body))};}
+  if(op==='next')return {state,task:goNext(state,task,mutation,body.step,hooks)};
   if(op==='edit'){
     // Other words for work that has not started. A task that came from an inbox line keeps that line: the run reads it.
     const goal=String(body.goal??'').trim();if(!goal)throw new T.TaskError('Empty task',400);if(goal.length>50000)throw new T.TaskError('Goal is too long',400);
@@ -322,6 +366,9 @@ export function taskAction(state:string,body:any,hooks:Hooks):{state:string;task
       const answer=t.pendingDecision?.kind==='question';
       T.receiveInput(t,{id:operationId,text,intent:answer?'answer':'change',baseResult:body.baseResultId??null});
       if(answer||t.pendingDecision?.kind==='proposal'){t.pendingDecision=null;t.safe=true;t.status='draft';}
+      // Words in place of a choice: the step goes on with them.
+      const run=runState(state,t);
+      if(choosesNext(run)){put(join(state,'runs',t.activeRun!,'state.json'),{...run,awaiting:null,updated:new Date().toISOString()});T.settleDispatched(t);t.safe=true;t.status='draft';if(t.launch)t.launch.phase='acknowledged';}
     }else if(op==='stop'){T.requestStop(t);}
     else if(op==='resume'){const key=agentKey(state,t,hooks);if(key&&hooks.alive(key))throw new T.TaskError('The existing agent is still alive. Stop it or reconcile it in Technical details before resuming.');if(!allowed.resume)throw new T.TaskError('This task does not need recovery');T.resumeTask(t);}
     else if(op==='accept'){
@@ -391,6 +438,7 @@ export function taskEvent(state:string,id:string,runId:string,event:any,operatio
       const text=String(event.text??'').trim();if(!text)throw new T.TaskError('The answer text is required',400);
       if(!t.pendingDecision||t.pendingDecision.run!==runId)throw new T.TaskError('Nothing is waiting for an answer on this run',409);
       t.pendingDecision=null;t.safe=true;t.status='working';T.addEvent(t,'user','message',text+' (in the agent terminal)');
+    }else if(event.type==='next'){takeNext(state,t,event.step,'terminal',operationId);
     }else if(event.type==='work'){
       if(run.task_policy?.requirePlanConfirmation&&!run.task_confirmed)throw new T.TaskError('Plan approval is required before the build');
       t.safe=false;t.status='working';T.addEvent(t,'assistant','work',String(event.text??'Working on the task'),undefined,agent);

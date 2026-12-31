@@ -163,6 +163,30 @@ export function reconcile(
   return { screens: sameList(list, screens) ? screens : list, on, target };
 }
 
+// Two panes of one screen change places; the sizes stay where they are.
+export const swapPanes = (n: Node, a: string, b: string): Node =>
+  typeof n === "string" ? (n === a ? b : n === b ? a : n) : { ...n, kids: n.kids.map((k) => swapPanes(k, a, b)) };
+// A tab changes places with another one.
+export function swapScreens(screens: Screen[], a: string, b: string): Screen[] {
+  const x = screens.find((s) => s.id === a),
+    y = screens.find((s) => s.id === b);
+  return x && y ? screens.map((s) => (s === x ? y : s === y ? x : s)) : screens;
+}
+
+// Everything in tab `from` goes beside pane `pane` of tab `to`: the first on its right, the rest below that one.
+export function joinScreens(screens: Screen[], from: string, to: string, pane: string): Screen[] {
+  const src = screens.find((s) => s.id === from),
+    dest = screens.find((s) => s.id === to);
+  if (!src || !dest || src === dest || !leaves(dest.tree).includes(pane)) return screens;
+  let tree = dest.tree,
+    last = pane;
+  leaves(src.tree).forEach((id, i) => {
+    tree = splitAt(tree, last, id, i ? "rows" : "cols", false);
+    last = id;
+  });
+  return screens.filter((s) => s !== src).map((s) => (s === dest ? { ...s, tree, focus: src.focus } : s));
+}
+
 // Moves an item out of its screen into another one (split beside pane `at.pane` there, or next to that screen's
 // focused pane), or into a screen of its own (to = null). Null when there is nothing to do.
 export function moveItem(

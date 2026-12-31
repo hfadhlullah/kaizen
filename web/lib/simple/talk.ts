@@ -71,15 +71,13 @@ export function timeline(messages: Msg[], items: Item[], project: string): Entry
   const out: Entry[] = [],
     said = new Set<string>(),
     byKey = new Map(items.map((i) => [i.key, i]));
-  // A task spoken of more than once shows once, at the last place it was.
-  const lastAt = new Map<string, number>();
-  messages.forEach((m, n) => m.steps?.forEach((s) => s.task && lastAt.set(s.task.dir + "\n" + s.task.id, n)));
   messages.forEach((m, n) => {
     out.push({ k: "m" + n, at: time(m.at), m, n });
     for (const s of m.steps ?? []) {
       const key = s.task && s.task.dir + "\n" + s.task.id,
         item = key ? byKey.get(key) : undefined;
-      if (!item || said.has(item.key) || lastAt.get(item.key) !== n) continue;
+      // Spoken of more than once, it shows once and stays where it began.
+      if (!item || said.has(item.key)) continue;
       said.add(item.key);
       out.push({ k: item.key, at: time(m.at), item });
     }

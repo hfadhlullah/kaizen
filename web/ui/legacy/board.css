@@ -745,7 +745,15 @@ html.grabbing,html.grabbing *{cursor:grabbing!important}
 @media(max-width:640px){.termtools button.ti{width:40px;height:40px}}
 .termtools button.ti:hover{background:var(--hover);color:var(--ink)}
 .termtools button.ti.bad{color:var(--danger)}
-.termtools .tsearch button{width:24px;height:24px;padding:0;display:inline-grid;place-items:center}
+/* The open search is a card over the output, so the text behind it does not show through; the strip's other buttons wait. */
+.termtools:has(.tsearch:not([hidden])){opacity:1;padding:4px;background:var(--bg-2);border:1px solid var(--line);border-radius:var(--r-m,8px);box-shadow:0 6px 20px rgba(0,0,0,.28)}
+.termtools:has(.tsearch:not([hidden]))>button:not(.on,.wait){display:none}
+.tsearch{align-items:center;gap:2px}
+body .termtools .tsearch input{width:190px;height:26px;padding:0 8px;border:0;outline:0;background:transparent;color:var(--ink);font:13px var(--sans,inherit)}
+.tsearch input::-webkit-search-cancel-button{display:none}
+.tsearch input{order:-2}
+.tsearch::before{content:attr(data-count);order:-1;min-width:52px;padding-right:6px;text-align:right;font-size:12px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:640px){body .termtools .tsearch input{width:140px;height:40px;font-size:16px}}
 /* The ring round the terminal you are in: a soft line of the text colour, not the accent's full white. */
 :root{--ring-soft:color-mix(in srgb,var(--ink) 30%,transparent)}
 /* The collapsed rail keeps only Settings at the bottom, centred under the icons above; the theme switch is back in the open rail. */
@@ -779,6 +787,16 @@ html[data-ui=simple] :is(body::before,body::after){content:none}
 [data-ui=simple] .slide{transition:transform .38s var(--ios),border-radius .38s var(--ios)}
 [data-ui=simple] .push{animation:kz-push .38s var(--ios)}
 [data-ui=simple] .in-up{animation:kz-in-up .3s var(--ease-out)}
+/* a task's line: it grows down to a step when the work gets there */
+[data-ui=simple] a.text-primary{text-decoration:underline}
+[data-ui=simple] .grow{transform-origin:top;animation:kz-grow .5s var(--ease-out)}
+[data-ui=simple] .grow-in{animation:kz-grow-in .4s var(--ease-out)}
+/* what opens takes its height smoothly, and the line beside it grows along; .enter does so when it first shows, too */
+[data-ui=simple] .fold{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:0fr;transition:grid-template-rows .36s var(--ease-out)}
+[data-ui=simple] .fold[data-open=true]{grid-template-rows:1fr}
+@starting-style{[data-ui=simple] .fold.enter[data-open=true]{grid-template-rows:0fr}}
+@keyframes kz-grow{from{transform:scaleY(0)}}
+@keyframes kz-grow-in{from{opacity:0}}
 @keyframes kz-push{from{transform:translateX(100%)}}
 @keyframes kz-in-up{from{opacity:0;transform:translateY(10px)}}
 [data-ui=simple] .in-right{animation:kz-in-right .34s var(--ease-out)}

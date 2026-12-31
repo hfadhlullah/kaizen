@@ -47,6 +47,6 @@ export function DeviceRow(p: {
 // Another computer's kaizen board.
 export const Computer = ({ d, blank, className }: { d: Device; blank?: boolean; className?: string }) => (
   <DeviceRow name={d.name} online={d.online} href={`https://${d.dns}/`} blank={blank} className={className}>
-    Connected{d.os ? " · " + d.os : ""}
+    <span className="truncate">Connected{d.os ? " · " + d.os : ""}</span>
   </DeviceRow>
 );

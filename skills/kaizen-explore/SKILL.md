@@ -133,6 +133,9 @@ and let the planner read the brief. Normal plan approval still applies before Bu
 Exploring further stays in Explore; Stop sets `stage=abandoned awaiting=null`.
 Do not mark a partial investigation complete to move it along.
 
+In a task whose `state.json` says `step: "explore"`, the board offers what comes next: set
+`awaiting=explore`, publish a boundary event and stop, without asking it yourself.
+
 **Skip Explore is always available**, including during research or an interview.
 On a user skip, preserve partial findings, label unresolved assumptions, record
 the skip, set `explore_status=skipped stage=plan awaiting=null`, unblock, and move

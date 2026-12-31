@@ -20,6 +20,8 @@ export function Questions({
   questions,
   className,
   button,
+  back = "Back",
+  send = "Approve plan",
   onCancel,
   onApprove,
 }: {
@@ -27,7 +29,9 @@ export function Questions({
   className?: string;
   /** The look of the two buttons, the same as the ones this form replaces. */
   button: string;
-  onCancel: () => void;
+  back?: string;
+  send?: string;
+  onCancel?: () => void;
   onApprove: (answers: string[]) => void;
 }) {
   const { picked, notes, toggle, note, lines } = usePlanAnswers(questions),
@@ -35,7 +39,7 @@ export function Questions({
     id = useId();
   return (
     <form
-      aria-label="Plan questions"
+      aria-label="Questions"
       onSubmit={(e) => e.preventDefault()} // Enter in a note must not approve the plan
       className={cn("flex w-full min-w-0 flex-col gap-5 [overflow-wrap:anywhere]", className)}
     >
@@ -108,11 +112,13 @@ export function Questions({
         </fieldset>
       ))}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button className={button} onClick={onCancel}>
-          Back
-        </Button>
+        {onCancel && (
+          <Button className={button} onClick={onCancel}>
+            {back}
+          </Button>
+        )}
         <Button variant="primary" className={button} onClick={() => onApprove(lines())}>
-          Approve plan
+          {send}
         </Button>
       </div>
     </form>

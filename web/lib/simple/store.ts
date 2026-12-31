@@ -21,6 +21,7 @@ type Simple = {
   project: string; // a project's .kaizen dir; "" is Everything
   home: boolean; // the Terminal page shows Home: the sessions with no project
   open: string | null; // the open task's key (model.ts itemKey)
+  step: string | null; // the step the open task is asked to show, once
   panel: boolean; // the Tasks panel beside the page
   fold: boolean; // the side menu folded away
   menu: boolean; // the phone's menu
@@ -31,7 +32,10 @@ type Simple = {
   look: { url: string; item?: string; dir: string } | null; // the phone's page over a task or the chat
   opens: Local[];
   at: string; // the tab in use on the Terminal page
-  hidden: string[]; // agents that run on with their tab closed
+  turn: number; // counts the times a session was chosen: its terminal takes the cursor
+  hidden: string[]; // agents that run on with their tab closed (by an older version: closing one ends it now)
+  ended: string[]; // sessions closed here and on their way out: in no list any more
+  shut: string[]; // projects whose sessions are folded in the menu
   screens: Screen[]; // its tabs and split panes (lib/run/layout.ts), a computer's only
 };
 const read = <T>(k: string, d: T): T => {
@@ -47,12 +51,14 @@ const KEY = "kz-simple",
     opens: Local[];
     at: string;
     hidden: string[];
+    shut: string[];
     screens: Screen[];
     fold: boolean;
     panel?: boolean;
   }>(KEY, {
     opens: [],
     hidden: [],
+    shut: [],
     at: "",
     screens: [],
     fold: false,
@@ -63,6 +69,7 @@ export const useSimple = create<Simple>()(() => ({
   project: "",
   home: false,
   open: null,
+  step: null,
   panel: kept.panel ?? wide(),
   fold: kept.fold,
   menu: false,
@@ -73,14 +80,17 @@ export const useSimple = create<Simple>()(() => ({
   look: null,
   opens: kept.opens,
   at: kept.at,
+  turn: 0,
   hidden: kept.hidden,
+  ended: [],
+  shut: kept.shut,
   screens: kept.screens,
 }));
 export const getSimple = useSimple.getState;
 export const setSimple = useSimple.setState;
 useSimple.subscribe((s, p) => {
-  const { opens, at, hidden, screens, fold, panel } = s,
-    now = { opens, at, hidden, screens, fold, panel };
+  const { opens, at, hidden, shut, screens, fold, panel } = s,
+    now = { opens, at, hidden, shut, screens, fold, panel };
   if (Object.entries(now).every(([k, v]) => p[k as keyof typeof now] === v)) return;
   try {
     localStorage.setItem(KEY, JSON.stringify(now));
@@ -96,8 +106,8 @@ export const goTab = (tab: Tab) => setSimple({ tab, open: null, look: null, menu
 export const goHome = () => setSimple({ home: true, tab: "terminal", open: null, look: null, menu: false, to: null });
 export const goProject = (project: string) =>
   setSimple({ project, home: false, tab: "chat", open: null, look: null, menu: false, to: null });
-export const openItem = (open: string | null) =>
-  setSimple((s) => ({ open, menu: false, to: null, panel: open ? true : s.panel }));
+export const openItem = (open: string | null, step: string | null = null) =>
+  setSimple((s) => ({ open, step, menu: false, to: null, panel: open ? true : s.panel }));
 
 // ---- decisions: five seconds to take one back, then it is sent. Leaving the page sends it at once, so none is lost.
 const SECONDS = 5;

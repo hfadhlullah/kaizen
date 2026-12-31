@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { layerOpen } from "@lib/core";
 import { onState } from "@lib/server";
 import { useRoute } from "@lib/router";
+import { fontStep } from "@lib/terminal";
 import { autoBrowse, bindRunView, pollPreview, showRunView } from "./workspace.ts";
 import { followNew } from "./ws-draw.ts";
 import { paneKey } from "./ws-actions.ts";
@@ -19,7 +20,13 @@ export const inHome = () => !!document.activeElement?.closest("[data-home]");
 // Ctrl+Space, then a key: `mine` says whether this side takes it, `focus` puts the cursor in its current pane and `key` gets the
 // key that follows. Capture: xterm must not see these. Ctrl+B would reach an agent or a tmux inside the pane. While the prefix
 // waits for its key, a chip says so and lists the keys (components/run/key-hint.tsx).
-export function prefixKeys(o: { mine: () => boolean; focus: () => void; key: (k: string) => void }) {
+// `wait` is how long it waits, in ms. The key comes with `shift`, which an arrow does not show by its name.
+export function prefixKeys(o: {
+  mine: () => boolean;
+  focus: () => void;
+  key: (k: string, shift: boolean) => void;
+  wait?: number;
+}) {
   let armed: ReturnType<typeof setTimeout> | undefined;
   const on = (e: KeyboardEvent) => {
     const prefix = e.ctrlKey && !e.shiftKey && e.code === "Space";
@@ -31,16 +38,17 @@ export function prefixKeys(o: { mine: () => boolean; focus: () => void; key: (k:
       o.focus();
       clearTimeout(armed);
       keyHint(true);
-      armed = setTimeout(() => ((armed = undefined), keyHint(false)), 2000);
+      armed = setTimeout(() => ((armed = undefined), keyHint(false)), o.wait ?? 2000);
       return;
     }
     if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
+    if (fontStep(0, e) !== null) return; // the text size keys, which the list names too: the terminal takes them, and it waits on
     e.preventDefault();
     e.stopPropagation();
     clearTimeout(armed);
     armed = undefined;
     keyHint(false);
-    o.key(e.key);
+    o.key(e.key, e.shiftKey);
   };
   addEventListener("keydown", on, true);
   return () => (clearTimeout(armed), keyHint(false), removeEventListener("keydown", on, true));

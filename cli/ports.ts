@@ -119,3 +119,10 @@ export async function listeners(): Promise<Listener[]> {
 
 // Kaizen's own processes (a board, the dev script, a test run) are not the user's apps: the Ports list leaves them out.
 export const isKaizenProcess = (cmd: string) => /install\.ts\s+web\b|\bkaizen(?:-agent)?\s+web\b|cli\/(?:dev|web)\.ts|\bbun\s+test\b/.test(cmd);
+
+// An agent's own process, which keeps ports for itself: stopping one ends its session. Claude Code's process is named after its
+// version (`~/.local/share/claude/versions/2.1.358`), so the command it was started with is read too.
+export const isAgentProcess = (name: string, cmd: string, agents: string[]) => {
+  const exe = cmd.trim().split(/\s+/)[0] ?? "";
+  return agents.includes(name) || agents.includes(exe.split(/[\\/]/).at(-1)!.replace(/\.(exe|cmd)$/i, "")) || /[\\/]claude[\\/]versions[\\/][^\\/]+$/.test(exe);
+};

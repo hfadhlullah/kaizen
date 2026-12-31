@@ -8,6 +8,8 @@ export type Msg = {
   steps?: Step[];
   error?: string;
   activity?: string;
+  cuts?: number[]; // where a part begins that was written after it did something (cli/chat.ts)
+  about?: string; // the task its question is about
   undo?: { id: string; files: string[]; done?: boolean }; // what this reply changed, while it can be put back
 };
 // A message written while the chat still answers: it goes when that answer is done. `held`: that answer was stopped or failed.
@@ -32,7 +34,7 @@ export type Chat = {
 export type ListedChat = { id: string; title: string; project?: string | null; busy?: boolean; updated: string };
 export type StreamEvent =
   | { t: "chat"; id: string }
-  | { t: "text"; text: string }
+  | { t: "text"; text: string; cut?: boolean; about?: string }
   | { t: "status"; text: string }
   | { t: "step"; step: Step }
   | { t: "error"; error: string }
@@ -86,7 +88,11 @@ export function applyEvent(cur: Chat, reply: Msg, e: StreamEvent): { id?: string
     cur.id = e.id;
     return { id: e.id };
   }
-  if (e.t === "text") reply.text += (reply.text ? "\n\n" : "") + e.text;
+  if (e.t === "text") {
+    if (e.cut && reply.text) (reply.cuts ||= []).push(reply.text.length + 2);
+    if (e.about) reply.about = e.about;
+    reply.text += (reply.text ? "\n\n" : "") + e.text;
+  }
   if (e.t === "status") reply.activity = e.text;
   if (e.t === "step") {
     (reply.steps ||= []).push(e.step);

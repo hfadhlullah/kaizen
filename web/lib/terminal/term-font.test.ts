@@ -18,6 +18,12 @@ test("font keys step within the bounds", () => {
   expect(fontStep(FONT_MAX, key("Equal"))).toBe(FONT_MAX);
   expect(fontStep(FONT_MIN, key("Minus", { shiftKey: true }))).toBe(FONT_MIN);
   expect(fontStep(20, key("Digit0"))).toBe(FONT_BASE);
+  expect([key("NumpadAdd"), key("NumpadSubtract"), key("Numpad0")].map((k) => fontStep(20, k))).toEqual([
+    21,
+    19,
+    FONT_BASE,
+  ]);
+  expect(fontStep(12, { ...key("BracketRight"), key: "+" })).toBe(13); // a German keyboard's plus
   expect(fontStep(12, key("Equal", { ctrlKey: false, metaKey: true }))).toBe(13);
 });
 

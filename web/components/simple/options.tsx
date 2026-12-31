@@ -27,7 +27,17 @@ export function useDefaults(dir: string): Choice | undefined {
   };
 }
 const KEYS = ["kind", "agent", "account", "yolo", "explore"] as const;
-export function Options({ dir, value, onChange }: { dir: string; value?: Choice; onChange: (o: Choice) => void }) {
+export function Options({
+  dir,
+  value,
+  begun,
+  onChange,
+}: {
+  dir: string;
+  value?: Choice;
+  begun?: boolean; // where it starts is picked beside it
+  onChange: (o: Choice) => void;
+}) {
   const mine = useDefaults(dir),
     list = useAgents((s) => s[dir]?.agents) ?? [];
   if (!mine) return <Skeleton className="h-56 rounded-[14px]" />;
@@ -117,10 +127,12 @@ export function Options({ dir, value, onChange }: { dir: string; value?: Choice;
           className={cn("flex-none", high)}
         />
       </div>
-      <label className={row}>
-        <span>Explore first</span>
-        <Switch checked={!!v.explore} onCheckedChange={(x) => put({ explore: x })} aria-label="Explore first" />
-      </label>
+      {!begun && (
+        <label className={row}>
+          <span>Explore first</span>
+          <Switch checked={!!v.explore} onCheckedChange={(x) => put({ explore: x })} aria-label="Explore first" />
+        </label>
+      )}
       {agent?.yolo !== false && (
         <label className={row}>
           <span className="min-w-0">

@@ -31,6 +31,7 @@ export const ICON = {
 export const NEED = {
     explore: "exploration needs your decision",
     "approvals.plan": "plan needs your approval",
+    concept: "design chosen, choose what comes next",
     "approvals.review": "review needs your approval",
   },
   need = (a) => NEED[a] || a;

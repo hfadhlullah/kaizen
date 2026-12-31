@@ -28,7 +28,8 @@ How a terminal in the board looks and behaves on a computer: its colours follow 
 ### Drawing
 - `@xterm/addon-webgl` renders (the DOM renderer lagged on a full-screen agent's constant redraws; a lost context falls back to DOM). `@xterm/addon-unicode11` gives emoji and CJK two cells, as agents and tmux count them.
 - Font weight 500 / 700, line height 1, block cursor. Colours are Orca's defaults, picked by the board's light or dark; `theme()` sets `--term-bg` on `<html>`, which the pane behind the terminal uses so the background runs edge to edge.
-- Font size keys in the terminal: Ctrl/Cmd+= bigger, Ctrl/Cmd+- smaller, Ctrl/Cmd+0 reset. Settings → Terminal shares the store. A change refits every mounted terminal, so the agent gets the new grid.
+- The search (`.tsearch` in `term.ts`, styles in `web/ui/legacy/board.css`) opens as a card over the output with which match is shown; the strip's other buttons hide until it closes. Full and Simple share it.
+- Font size keys in the terminal: Ctrl/Cmd+= bigger, Ctrl/Cmd+- smaller, Ctrl/Cmd+0 reset, on the number pad too (`fontStep`), and with the cursor outside the terminal while one shows (a window listener in `term.ts`; text boxes keep their keys); the same code in Full, Simple and the desktop app. Settings → Terminal shares the store. A change refits every mounted terminal, so the agent gets the new grid.
 
 ### Resize
 - Nothing refits while a divider or the window moves; one fit and one `{t:"r"}` go out 150 ms after the size settles. A pane that just appeared fits at once; a hidden one (width 0) sends nothing.

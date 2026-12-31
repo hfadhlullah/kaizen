@@ -642,8 +642,9 @@ export function readFindings(file: string) {
 // number is the reviewer's own, which is how a fix names a finding. `done` is what
 // the run's backlog says was fixed or rejected, by number or by the finding's text,
 // or what a recheck in the fix loop called closed before the backlog was written.
-// ponytail: a recheck is prose, matched as "Finding <n> — closed"; one that numbers
-// its own findings instead of the review's would close the wrong line here.
+// ponytail: a recheck is prose, matched as "Finding <n> — closed" anywhere or "<n>. Closed" at the start
+// of a line, the newest recheck winning; one that numbers its own findings instead of the review's would
+// close the wrong line here.
 export function reviewFindings(state: string, id: string) {
   const base = join(state, "runs", id);
   const read = (f: string) => {
@@ -660,8 +661,10 @@ export function reviewFindings(state: string, id: string) {
   }
   const closed = read("06-backlog.md").flatMap((l) => /^-\s*(?:done|rejected):\s*(.*)$/.exec(l)?.[1] ?? []);
   const iter = join(base, "05-iterations");
-  const rechecked = new Set((existsSync(iter) ? readdirSync(iter) : []).filter((f) => f.endsWith("-recheck.md"))
-    .flatMap((f) => [...readText(join(iter, f)).matchAll(/finding\s+(\d+)\W{1,8}(?:closed|pass)\b/gi)].map((m) => Number(m[1]))));
+  const rechecked = new Set<number>();
+  for (const f of (existsSync(iter) ? readdirSync(iter) : []).filter((f) => f.endsWith("-recheck.md")).sort())
+    for (const m of readText(join(iter, f)).matchAll(/(?:finding\s+|^[ \t]*(?:[-*][ \t]+)?[*#]*)(\d+)(?:\s*\([^)\n]{1,40}\))?\W{1,8}(closed|pass|(?:still )?open|not closed)\b/gim))
+      /open|not/i.test(m[2]!) ? rechecked.delete(Number(m[1])) : rechecked.add(Number(m[1]));
   return lines.flatMap((l) => {
     const m = /^(\d+)\.\s+(.+)$/.exec(l);
     if (!m) return [];
@@ -690,8 +693,8 @@ export function resumePrompt(id: string) {
   return `run ${id}: continue it from its state.json; its last agent session ended before the stage finished.`;
 }
 
-export function canApproveAwaiting(awaiting: unknown): awaiting is "explore" | "approvals.plan" | "approvals.review" | "findings" {
-  return awaiting === "explore" || awaiting === "approvals.plan" || awaiting === "approvals.review" || awaiting === "findings";
+export function canApproveAwaiting(awaiting: unknown): awaiting is "explore" | "concept" | "approvals.plan" | "approvals.review" | "findings" {
+  return awaiting === "explore" || awaiting === "concept" || awaiting === "approvals.plan" || awaiting === "approvals.review" || awaiting === "findings";
 }
 
 // The board's answer to an approval the run is waiting on. The comment is collapsed to
@@ -707,6 +710,9 @@ export function approvalPrompt(id: string, awaiting: string, why?: string, answe
   if (awaiting === "explore") return `run ${id}: ` + (why === undefined
     ? "the user confirmed the Explore brief. Record the decision in 00-explore.md, preserve its evidence and open questions, unblock its report, set explore_status=completed stage=plan awaiting=null with kaizen state, and prepare 01-plan.md from that brief. This approves exploration only; keep the normal plan approval before building."
     : `continue Explore with the user feedback: ${why.replace(/\s+/g, " ").trim()}. Update 00-explore.md; do not begin building.`);
+  if (awaiting === "concept") return `run ${id}: ` + (why === undefined
+    ? "the user wants a plan built on the approved concept. Set stage=plan awaiting=null with kaizen state and prepare 01-plan.md from it. Keep the normal plan approval before building."
+    : `continue the concept with the user feedback: ${why.replace(/\s+/g, " ").trim()}. Set awaiting=null with kaizen state; do not begin building.`);
   const plan = awaiting === "approvals.plan";
   const one = (t: string) => t.replace(/\s+/g, " ").trim();
   const note = why === undefined ? undefined : one(why);
@@ -1137,6 +1143,7 @@ export function saveAttachment(state: string, id: string | null, name: string, b
 const NEED: Record<string, string> = {
   explore: "exploration needs your decision",
   "approvals.plan": "plan needs your approval",
+  concept: "design chosen, choose what comes next",
   "approvals.review": "review needs your approval",
   "approvals.each_file": "an edit needs your approval",
   findings: "pick the findings to fix",
@@ -1965,7 +1972,8 @@ export function launchRun(it: Item, from: string, run?: string, pick: { agent?: 
   // Claude reads kaizen's skill files (spec.md and the others) from the folder its global link points at, outside every project, and
   // would stop on a read prompt for each run; with that folder added it does not. `--` ends the flags, because --add-dir takes a list
   // and would otherwise swallow the prompt that follows as one more folder.
-  const skills = agent.cmd === "claude" && prompt ? skillsReadDir() : null;
+  // Not in Yolo: nothing asks there, while an added folder makes a newer Claude Code (2.1.358) ask about that folder at each start.
+  const skills = agent.cmd === "claude" && prompt && !yolo ? skillsReadDir() : null;
   const flags = [...agentFlags(projectDir, agent.cmd, undefined, model), ...runSettingsFlags(agent.cmd, yolo), ...argsOf(agent.cmd, prefs), ...(skills ? [`--add-dir=${skills}`, "--"] : [])];
   // The task as its run's request will hold it: without the runner word in front.
   // Session lookups read the tool's folder from the environment; for this launch it's the account's.
@@ -1996,7 +2004,7 @@ export function launchRun(it: Item, from: string, run?: string, pick: { agent?: 
   if (pick.card && ptySupported) {
     const key = s.key ?? `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     try {
-      startPty(key, started, projectDir, s.pidFile, pick.onChange, { seed: pick.seed, tmux: keepAlive(projectDir) === "tmux" ? tmuxName(key) : undefined, trust: agent.cmd === "claude" && autoTrust(projectDir), env: winEnv });
+      startPty(key, started, projectDir, s.pidFile, pick.onChange, { seed: pick.seed, tmux: keepAlive(projectDir) === "tmux" ? tmuxName(key) : undefined, trust: autoTrust(projectDir), env: winEnv });
       return { ok: true, agent, prompt, projectDir, cmd: s.fullCmd, pty: key };
     } catch (err: any) {
       drop();
@@ -2237,7 +2245,7 @@ function setStage(file: string, change: (s: any) => boolean): boolean {
 // so stage and awaiting can only take the words every reader knows (spec.md, Stage 0).
 // `done` is refused: finishing goes through finishRun, which checks the review gate.
 const STAGES = ["explore", "plan", "build", "review", "abandoned"];
-const AWAITING = [null, "explore", "approvals.plan", "approvals.review", "approvals.each_file", "findings"];
+const AWAITING = [null, "explore", "concept", "approvals.plan", "approvals.review", "approvals.each_file", "findings"];
 export function setRunState(state: string, id: string, pairs: string[]): string | null {
   const file = join(state, "runs", id, "state.json");
   if (!existsSync(file)) return `no run ${id} under ${state}`;

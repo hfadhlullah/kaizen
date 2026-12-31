@@ -211,7 +211,8 @@ not the build* (`references.md`).
 
 ### 5. Propose before building
 
-Give the requested number of concepts as short cards, cheap to change:
+Give the requested number of concepts as short cards, cheap to change. Under a kaizen run, save them to
+`runs/<id>/concept-cards.md` when you show them, so the task's page shows that a concept is being chosen:
 
 - Name and promise
 - The lock, the same line on every card (for an app: the kit and version, and for a native lock, what will not carry over)
@@ -398,13 +399,15 @@ When a concept is approved:
        "lock": { "kit": "shadcn/ui", "version": "<exact>", "platform": "web" },
        "status": "approved",
        "approved_by": "<who approved>",
-       "approved_at": "<ISO date>",
+       "approved_at": "<ISO date and time, as `date -u +%FT%TZ` prints it>",
+       "run": "<the run's id>",
        "theme": "src/<path to the theme file>",
        "screens": [{ "id": "home", "file": "src/<path>", "shots": ["screens/home-1280.png", "screens/home-390.png"] }]
      }
      ```
 
-     `kind` is the pack's name; `lock` holds the pack's lock fields; `theme` and `file` are set where the kind has them (apps), and left out otherwise. In feature mode it also has `"scope": "feature"`, `"base"`, and `"feature"` (one line naming the feature); `theme` points at the app's theme file.
+     `run` is the kaizen run the concept was made in, left out when there was none; with `approved_at`
+     it puts the concept at its place on the task's page. `kind` is the pack's name; `lock` holds the pack's lock fields; `theme` and `file` are set where the kind has them (apps), and left out otherwise. In feature mode it also has `"scope": "feature"`, `"base"`, and `"feature"` (one line naming the feature); `theme` points at the app's theme file.
    - One approved concept is active per kind in a project, not counting feature concepts (*Feature mode*): an app concept and a logo concept are both active. Approving a new concept of the same `kind` sets the previous one's `concept.json` to `"status": "superseded"` and leaves its folder in place as history; a concept of another kind is never touched.
 2. **Extract `DESIGN.md`** from the approved prototype's tokens and theme file, into the export folder, with token files beside it (`tokens/*.css`, and for a kit, its theme file as it is), the brand files, and the images. The pack's *Hand off* says what it becomes for its kind (an art bible for a game, a style guide for art, a brand kit for graphics). It holds:
    - The brand on one page, and five principles that decide every visual choice
@@ -420,7 +423,8 @@ When a concept is approved:
    - What is forbidden, and what is still missing from the user
    - References: each liked reference with what was taken from it, and what the user marked Avoid
 3. **Write `handoff.md`** for the build: where every source is, a copy of `.preview/references/picks.md`, the decisions that bind, the lock, the approved prototype marked as the binding UI reference and its source as the code the build starts from, the rejected concepts as context only, and that no sample data ships in the real build.
-4. **Under a kaizen run**, record the approved concept in `02-approval.md`, add `## Concept` to the plan with `design/concept/<name>/` and the picked references, and update its flows to match. For a roadmap, also record it under decisions in `.kaizen/roadmaps/<name>.md`, so every phase builds inside it. Every later run finds it through `concept.json` (*Concept stage* in `spec-plan.md`).
+4. **In a task whose `state.json` says `step: "concept"`** there is no plan: record the approved concept in `02-approval.md`, set `awaiting=concept` with `kaizen state <id>`, publish a boundary event and stop. The board asks the user what comes next.
+5. **Under any other kaizen run**, record the approved concept in `02-approval.md`, add `## Concept` to the plan with `design/concept/<name>/` and the picked references, and update its flows to match. For a roadmap, also record it under decisions in `.kaizen/roadmaps/<name>.md`, so every phase builds inside it. Every later run finds it through `concept.json` (*Concept stage* in `spec-plan.md`).
 
 ## No AI slop
 

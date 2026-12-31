@@ -2,7 +2,8 @@
 // the same three are the slide-out menu, the chat and the Tasks tab, and a decision rises over the chat.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AskHost, DictationLive, WakeSign } from "@components/shared";
-import { FileViewer } from "@components/run";
+import { WsMenu } from "@components/project";
+import { FileViewer, KeyHint } from "@components/run";
 import { UpdateCard } from "@components/settings";
 import { Sprite } from "@components/shell";
 import {
@@ -29,6 +30,7 @@ import {
   Settings,
   TasksPanel,
   TaskView,
+  ProjectAbout,
   Terminals,
   Top,
   Unfold,
@@ -114,12 +116,15 @@ function Pages() {
     else if (run) show(run);
     else goTab("tasks");
   };
-  const show = (i: Item) => {
+  const show = (i: Item, step?: string) => {
     const ask = askOf(i);
-    if (phone && ["plan", "result", "explore"].includes(ask ?? "")) return setUp(i.key);
+    if (phone && !step && ["plan", "result", "explore"].includes(ask ?? "")) return setUp(i.key);
     if (!phone && !(tab === "board" && room) && !(tab === "terminal" && room)) setSimple({ tab: "chat" });
-    openItem(i.key);
+    openItem(i.key, step);
   };
+  // The pill at the top leads to the task's card in the chat, where it can be answered, or to its page when it has none here.
+  const inChat = useRef<string[]>([]),
+    find = (i: Item) => (tab === "chat" && !open && inChat.current.includes(i.key) ? setJump(i.key) : show(i));
   const back = () => setSimple({ open: null, to: null }),
     fresh = opened === project,
     list = (
@@ -151,6 +156,8 @@ function Pages() {
           project={project}
           opened={fresh}
           jump={jump}
+          onJumped={() => setJump(null)}
+          shown={inChat}
           onOpen={show}
           end={(phone || !panel) && <Waiting project={project} onOpen={show} />}
         />
@@ -255,7 +262,7 @@ function Pages() {
             <Round icon="menu" label="Menu" onClick={() => setSimple({ menu: true })} />
             <div className="flex min-w-0 items-center justify-center gap-2">
               {tab === "chat" && !project ? (
-                <Now onOpen={show} />
+                <Now onOpen={find} />
               ) : (
                 <h1 className="truncate text-[17px] font-semibold">{title}</h1>
               )}
@@ -281,10 +288,10 @@ function Pages() {
     >
       <div role="region" aria-label={title} className="flex min-w-0 flex-1 flex-col">
         {/* a terminal's tabs are its top line */}
-        {!middle && tab !== "terminal" && <Top title={title} project={place} onOpen={show} right={tasksButton} />}
+        {!middle && tab !== "terminal" && <Top title={title} project={place} onOpen={find} right={tasksButton} />}
         {middle ? (
           <div className="flex min-h-0 w-full flex-1 flex-col">
-            {fold && <Top title="" onOpen={show} />}
+            {fold && <Top title="" onOpen={find} />}
             <div className="flex min-h-0 flex-1">{view || list}</div>
           </div>
         ) : tab === "chat" ? (
@@ -324,6 +331,9 @@ export function SimpleApp() {
         <div>
           <AskHost />
           <FileViewer />
+          <KeyHint plain />
+          <WsMenu />
+          <ProjectAbout />
           <UpdateCard />
         </div>
       </div>

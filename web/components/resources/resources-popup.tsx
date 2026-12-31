@@ -100,11 +100,15 @@ function Memory({ slim }: { slim: boolean }) {
       type="button"
       aria-expanded={open}
       onClick={() => foldTile("mem")}
-      className={cn(tile, "hover:bg-foreground/7", slim && "grid grid-cols-[auto_1fr_auto] items-center gap-3 py-2")}
+      className={cn(
+        tile,
+        "flex flex-col justify-start hover:bg-foreground/7",
+        slim && "grid grid-cols-[auto_1fr_auto] items-center gap-3 py-2",
+      )}
     >
       <span
         className={cn(
-          "mb-1.5 flex items-center justify-between gap-1.5 text-sm font-semibold text-strong",
+          "mb-1.5 flex min-h-7 max-[640px]:min-h-10 items-center justify-between gap-1.5 text-sm font-semibold text-strong",
           slim && "mb-0",
         )}
       >
@@ -181,14 +185,14 @@ const IconBtn = ({
   </button>
 );
 
-function Storage({ slim }: { slim: boolean }) {
+function Storage({ slim, cleanUp }: { slim: boolean; cleanUp?: () => void }) {
   const disk = useResources((s) => s.disk),
     open = useResources((s) => s.diskOpen);
   return (
     <div className={cn(tile, slim && "grid grid-cols-[auto_1fr_auto] items-center gap-3 py-2")}>
       <div
         className={cn(
-          "mb-1.5 flex items-center justify-between gap-1.5 text-sm font-semibold text-strong",
+          "mb-1.5 flex min-h-7 max-[640px]:min-h-10 items-center justify-between gap-1.5 text-sm font-semibold text-strong",
           slim && "mb-0",
         )}
       >
@@ -202,11 +206,13 @@ function Storage({ slim }: { slim: boolean }) {
           <Chev open={open} />
         </button>
         <span className="inline-flex gap-0.5">
-          <IconBtn label="Clean up" title="Clean up: a Claude Code in Home runs /disk-cleanup" onClick={startCleanup}>
-            <path d="M14 3l-4 9" />
-            <path d="M6.5 12h8l1.5 8.5a.5.5 0 0 1-.5.5H5.5a.5.5 0 0 1-.5-.5z" />
-            <path d="M8 21l.5-4M11.5 21v-4M15 21l-.5-4" />
-          </IconBtn>
+          {cleanUp && (
+            <IconBtn label="Clean up" title="Clean up: a Claude Code in Home runs /disk-cleanup" onClick={cleanUp}>
+              <path d="M14 3l-4 9" />
+              <path d="M6.5 12h8l1.5 8.5a.5.5 0 0 1-.5.5H5.5a.5.5 0 0 1-.5-.5z" />
+              <path d="M8 21l.5-4M11.5 21v-4M15 21l-.5-4" />
+            </IconBtn>
+          )}
           <IconBtn
             label="Rescan"
             title={disk?.scanning ? "Scanning…" : "Rescan"}
@@ -220,7 +226,9 @@ function Storage({ slim }: { slim: boolean }) {
       </div>
       {disk?.at ? (
         <>
-          <div className="text-[22px] font-semibold tracking-tight text-strong tabular-nums">{size(disk.total)}</div>
+          <div className="text-[22px] font-semibold tracking-tight whitespace-nowrap text-strong tabular-nums">
+            {size(disk.total)}
+          </div>
           <span className={cn(cap, slim && "text-right")}>used by kaizen</span>
           <Split parts={topParts(disk.rows)} rows={false} hide={slim} />
           {open && (
@@ -255,7 +263,7 @@ function Storage({ slim }: { slim: boolean }) {
 }
 
 const MARKS = ["claude", "codex", "gemini"];
-function TermRow({ t }: { t: Terminal }) {
+function TermRow({ t, onOpen }: { t: Terminal; onOpen: (t: Terminal) => void }) {
   const ask = useResources((s) => s.confirm === t.key);
   const btn =
     "h-[26px] max-[640px]:h-10 rounded-sm border border-border bg-card px-2 text-xs text-foreground hover:bg-muted";
@@ -290,7 +298,7 @@ function TermRow({ t }: { t: Terminal }) {
         ) : (
           <>
             {t.dir && (
-              <button type="button" className={btn} onClick={() => openTerminal(t)}>
+              <button type="button" className={btn} onClick={() => onOpen(t)}>
                 Open
               </button>
             )}
@@ -298,7 +306,7 @@ function TermRow({ t }: { t: Terminal }) {
               type="button"
               className={cn(
                 btn,
-                "[@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+                "[@media(hover:hover)]:not-in-data-wide:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
               )}
               aria-label={`Kill ${t.title}`}
               onClick={() => setResources({ confirm: t.key, failed: "" })}
@@ -312,7 +320,7 @@ function TermRow({ t }: { t: Terminal }) {
   );
 }
 
-function Terminals() {
+function Terminals({ onOpen, max }: { onOpen: (t: Terminal) => void; max?: string }) {
   const res = useResources((s) => s.res)!,
     failed = useResources((s) => s.failed);
   const ts = heaviest(res.terminals);
@@ -330,19 +338,20 @@ function Terminals() {
         </div>
       )}
       {ts.length ? (
-        <div className="-mr-1.5 max-h-[226px] overflow-y-auto overscroll-contain pr-1.5">
+        <div className={cn("-mr-1.5 max-h-[226px] overflow-y-auto overscroll-contain pr-1.5", max)}>
           {ts.map((t) => (
-            <TermRow key={t.key} t={t} />
+            <TermRow key={t.key} t={t} onOpen={onOpen} />
           ))}
         </div>
       ) : (
-        <div className="text-xs text-muted-foreground">No terminals. Start one with + in a workspace.</div>
+        <div className="text-xs text-muted-foreground">No terminals. Start one with +.</div>
       )}
     </div>
   );
 }
 
-function PortRow({ p }: { p: Port }) {
+const inTab = (p: Port) => void window.open(`http://localhost:${p.port}`, "_blank", "noopener");
+function PortRow({ p, onOpen }: { p: Port; onOpen: (p: Port) => void }) {
   const ask = useResources((s) => s.confirmPort === p.port);
   const btn =
     "h-[26px] max-[640px]:h-10 rounded-sm border border-border bg-card px-2 text-xs text-foreground hover:bg-muted";
@@ -373,18 +382,14 @@ function PortRow({ p }: { p: Port }) {
           </>
         ) : (
           <>
-            <button
-              type="button"
-              className={btn}
-              onClick={() => window.open(`http://localhost:${p.port}`, "_blank", "noopener")}
-            >
+            <button type="button" className={btn} onClick={() => onOpen(p)}>
               Open
             </button>
             <button
               type="button"
               className={cn(
                 btn,
-                "[@media(hover:hover)]:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
+                "[@media(hover:hover)]:not-in-data-wide:opacity-0 group-focus-within:opacity-100 group-hover:opacity-100",
               )}
               aria-label={`Stop localhost:${p.port}`}
               onClick={() => setResources({ confirmPort: p.port })}
@@ -399,7 +404,7 @@ function PortRow({ p }: { p: Port }) {
 }
 
 // What listens on a port inside the board's projects (dev servers, mostly), with Open and Stop.
-function Ports() {
+function Ports({ onOpen = inTab, max }: { onOpen?: (p: Port) => void; max?: string }) {
   const ports = useResources((s) => s.ports),
     error = useResources((s) => s.portsError);
   // Nothing listening (or not read yet): no tile at all. A failed read still says so, so a board that is too old is not silent.
@@ -413,9 +418,9 @@ function Ports() {
         </small>
       </div>
       {ports?.length ? (
-        <div className="-mr-1.5 max-h-[170px] overflow-y-auto overscroll-contain pr-1.5">
+        <div className={cn("-mr-1.5 max-h-[170px] overflow-y-auto overscroll-contain pr-1.5", max)}>
           {ports.map((p) => (
-            <PortRow key={`${p.port}:${p.pid}`} p={p} />
+            <PortRow key={`${p.port}:${p.pid}`} p={p} onOpen={onOpen} />
           ))}
         </div>
       ) : (
@@ -425,12 +430,51 @@ function Ports() {
   );
 }
 
-export function ResourcesButton() {
-  const open = useResources((s) => s.open),
-    res = useResources((s) => s.res),
+// What a page does with a row's Open and with the broom: Full shows its workspace, Simple its Terminal page.
+type Does = { onOpen: (t: Terminal) => void; onPort?: (p: Port) => void; cleanUp?: () => void };
+// `wide` puts Memory and Storage on the left and what runs on the right, so it stays short; a phone has one column of it.
+export function ResourceTiles({ onOpen, onPort, cleanUp, wide }: Does & { wide?: boolean }) {
+  const res = useResources((s) => s.res),
     memOpen = useResources((s) => s.memOpen),
-    diskOpen = useResources((s) => s.diskOpen);
-  // Every 15 s while closed (the footer shows Kaizen's share); every 3 s while open, and the disk until it has been read.
+    diskOpen = useResources((s) => s.diskOpen),
+    one = memOpen || diskOpen,
+    many = !!wide && !one && (res?.terminals.length ?? 0) > 2; // a long list takes the right side, the ports go under the tiles
+  if (!res) return wide ? <Skeleton className="h-[170px] rounded-md" /> : null;
+  const left = (
+      <>
+        <div className={cn("flex min-w-0", one && "col-span-2")}>
+          <Memory slim={one && !memOpen} />
+        </div>
+        <div className={cn("flex min-w-0", one && "col-span-2")}>
+          <Storage slim={one && !diskOpen} cleanUp={cleanUp} />
+        </div>
+      </>
+    ),
+    list = <Terminals onOpen={onOpen} max={wide ? "min-[641px]:max-h-[270px]" : undefined} />,
+    ports = <Ports onOpen={onPort} max={wide ? "min-[641px]:max-h-[132px]" : undefined} />;
+  if (!wide)
+    return (
+      <>
+        {left}
+        {list}
+        {ports}
+      </>
+    );
+  return (
+    <div data-wide className="grid gap-2 text-sm min-[641px]:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div className={cn("grid min-w-0 grid-cols-2 gap-2", (one || many) && "content-start")}>
+        {left}
+        {many && ports}
+      </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        {list}
+        {!many && ports}
+      </div>
+    </div>
+  );
+}
+// Every 15 s while closed (the footer shows Kaizen's share); every 3 s while open, and the disk until it has been read.
+export function useResourceReads(open: boolean) {
   useEffect(() => {
     void loadResources();
     if (open) (void loadDisk(), void loadPorts());
@@ -445,7 +489,11 @@ export function ResourcesButton() {
     );
     return () => clearInterval(t);
   }, [open]);
-  const one = memOpen || diskOpen;
+}
+export function ResourcesButton() {
+  const open = useResources((s) => s.open),
+    res = useResources((s) => s.res);
+  useResourceReads(open);
   // The popup sits 12 px from the window's right edge and 6 px above the footer, as it always has, not under its button.
   const btn = useRef<HTMLButtonElement>(null);
   const [at, setAt] = useState({ x: 0, y: 6 });
@@ -481,18 +529,7 @@ export function ResourcesButton() {
         aria-label="Resources"
         className="grid max-h-(--radix-popover-content-available-height) w-[360px] grid-cols-2 content-start gap-2 overflow-auto rounded-lg bg-card/94 p-2.5 text-sm whitespace-normal backdrop-blur-xl"
       >
-        {res ? (
-          <>
-            <div className={cn("flex min-w-0", one && "col-span-2")}>
-              <Memory slim={one && !memOpen} />
-            </div>
-            <div className={cn("flex min-w-0", one && "col-span-2")}>
-              <Storage slim={one && !diskOpen} />
-            </div>
-            <Terminals />
-            <Ports />
-          </>
-        ) : null}
+        <ResourceTiles onOpen={openTerminal} cleanUp={startCleanup} />
       </PopoverContent>
     </Popover>
   );

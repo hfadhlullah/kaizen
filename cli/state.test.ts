@@ -265,6 +265,11 @@ test("reviewFindings: numbered lines under Findings, closed by the backlog; the 
   mkdirSync(join(dir, "05-iterations"), { recursive: true });
   writeFileSync(join(dir, "05-iterations", "01-recheck.md"), "**Finding 1 — closed.** Proven.\n\n**Finding 2 — still open**, by choice.\n");
   expect(reviewFindings(state, "2026-09-02-done").map((f) => [f.n, f.done])).toEqual([[1, true], [2, false]]);
+  // The other way reviewers write it; a later recheck that opens one again wins, and a new finding's text closes nothing.
+  writeFileSync(join(dir, "05-iterations", "01-recheck.md"), "1. CLOSED: probe.\n- 2 (low) closed.\n\n## New findings\n3. c.ts:69: high: it stays closed.\n");
+  expect(reviewFindings(state, "2026-09-02-done").map((f) => f.done)).toEqual([true, true]);
+  writeFileSync(join(dir, "05-iterations", "02-recheck.md"), "1. Still open: it came back.\n");
+  expect(reviewFindings(state, "2026-09-02-done").map((f) => f.done)).toEqual([false, true]);
   rmSync(join(dir, "05-iterations"), { recursive: true });
   expect(fixPrompt("2026-09-02-done", [2])).toStartWith("run 2026-09-02-done: fix finding 2 from");
   expect(fixPrompt("x", [2, 5])).toContain("fix findings 2, 5 from");

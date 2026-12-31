@@ -3,7 +3,7 @@
 import { toast } from "@lib/core";
 import { homeShows, useRoute } from "@lib/router";
 import { BADGE_GAP, quietDelay, skipRedraw, SOURCES_GAP, TASKS_GAP, numberKeys, withoutClock } from "./poll-rules.ts";
-import { getServer, onServer, setServer, type Every } from "./server-store.ts";
+import { getServer, onServer, setServer, type Every, useServer, type Shell } from "./server-store.ts";
 
 // This page's project, sent with each request: the server keeps none, so another tab or a phone picking a project never
 // moves this one.
@@ -169,6 +169,9 @@ export async function readSources(force = false) {
   }
 }
 // Whether the list was read (false: offline, what shows is kept, and a caller judging by it should not).
+/** A session the server just started: it is in the list at once, before everything is read again. */
+export const addShell = (x: Shell) =>
+  setServer({ shells: [...useServer.getState().shells.filter((s) => s.key !== x.key), x] });
 export async function readShells(): Promise<boolean> {
   try {
     setServer({ shells: await (await fetch("/shells")).json(), shellsRead: true });

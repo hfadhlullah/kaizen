@@ -1,14 +1,11 @@
 // One task: what you asked, where it stands, what it wants from you, the run behind it, and a box that talks to it.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { IconButton } from "@components/shared";
-import { agentName, conversationItems } from "@lib/task";
+import { agentName } from "@lib/task";
 import { cn, layerOpen } from "@lib/core";
 import {
-  askOf,
-  canResume,
   edit,
   notesOf,
-  reopenSession,
   setSimple,
   showOpen,
   start,
@@ -21,14 +18,23 @@ import {
   type Choice,
   type Item,
 } from "@lib/simple";
-import { Button, Icon, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Textarea } from "@web/ui";
-import { Answers, Asked, Body, SeeAgent } from "./decide.tsx";
-import { Bubble } from "./bubble.tsx";
+import {
+  Button,
+  Icon,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Textarea,
+  Skeleton,
+} from "@web/ui";
+import { SeeAgent, StartAt } from "./decide.tsx";
 import { Composer } from "./composer.tsx";
 import { Options } from "./options.tsx";
-import { By, escape, Mark, reveal, small, tall } from "./parts.tsx";
-import { Details, TaskMenu } from "./run.tsx";
-import { Send } from "./ship.tsx";
+import { By, escape, Mark, small, tall } from "./parts.tsx";
+import { TaskMenu, Trail } from "./run.tsx";
 
 export function TaskView({
   i,
@@ -52,22 +58,9 @@ export function TaskView({
     [more, setMore] = useState(false),
     [opts, setOpts] = useState<Choice | null>(null),
     [going, setGoing] = useState(false),
-    end = useRef<HTMLDivElement>(null),
-    ask = askOf(i),
-    // Your first words are at the top; what was said since is at the end.
-    talk = conversationItems({
-      messages: d.data?.task.messages ?? [],
-      decision: d.data?.task.decision,
-      pendingDecision: d.data?.task.pendingDecision,
-    })
-      .filter((x) => x.kind === "message")
-      .slice(1),
-    said = talk.length,
-    had = useRef<number | null>(null);
-  useEffect(() => {
-    if (had.current !== null && said > had.current) reveal(end.current);
-    if (d.loaded) had.current = said;
-  }, [said, d.loaded]);
+    [write, setWrite] = useState(false), // a finished task has its message box behind a button
+    reading = !!i.task && !!i.run && !d.loaded && !d.run && !d.failed, // its steps are on their way: hold their place
+    done = i.state === "done";
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented && !layerOpen()) onBack();
@@ -75,6 +68,7 @@ export function TaskView({
     addEventListener("keydown", f);
     return () => removeEventListener("keydown", f);
   });
+  const askChange = () => (one ? setSimple({ to: to === i.key ? null : i.key }) : setWrite(!write));
   const press = (f: () => Promise<unknown>) => (
     setGoing(true),
     void f().finally(() => (setGoing(false), void readDetail(i)))
@@ -96,7 +90,10 @@ export function TaskView({
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-[max(16px,calc(50%-394px))] pb-5 pt-1 [scrollbar-gutter:stable_both-edges] text-[15px] max-[640px]:px-5 max-[640px]:text-[17px]">
         <div>
           {name === null ? (
-            <h2 className="text-balance text-[22px] font-semibold leading-tight text-strong [overflow-wrap:anywhere] max-[640px]:text-[26px]">
+            <h2
+              title={i.title}
+              className="line-clamp-2 text-balance text-[22px] font-semibold leading-tight text-strong [overflow-wrap:anywhere] max-[640px]:text-[26px]"
+            >
               {i.title}
             </h2>
           ) : (
@@ -154,77 +151,42 @@ export function TaskView({
             <By i={i} />
           </div>
         </div>
-        {i.outside && (
-          <p className="text-pretty text-muted-foreground">
-            You gave this to {agentName(i.agent)} directly, in {i.dir}.{" "}
-            {i.state === "input"
-              ? "It is open in another terminal, so answer it there."
-              : "It is open in another terminal, so here you can only follow it."}
-          </p>
-        )}
-        {i.task && <Asked i={i} d={d} />}
         {d.failed && <p className={small}>The board did not answer. What shows here may be old.</p>}
-        {i.state === "working" && i.task && (
-          <div className="flex gap-2">
-            <SeeAgent i={i} />
-            {i.task.actions?.stop && (
-              <Button className={tall} disabled={going} onClick={() => press(() => stop(i))}>
-                Stop
-              </Button>
-            )}
-          </div>
-        )}
-        {i.task && <Body i={i} d={d} />}
-        {ask && <Answers i={i} d={d} wide />}
-        {i.state === "todo" && (
-          <>
-            <div className="flex gap-2">
-              <Button
-                variant="primary"
-                className={tall}
-                disabled={going}
-                onClick={() => press(() => start(i, opts ?? undefined))}
-              >
-                Start now
-              </Button>
-              <Button className={tall} aria-expanded={more} onClick={() => setMore(!more)}>
-                {more ? "Less" : "More"}
-              </Button>
-            </div>
-            {more && <Options dir={i.dir} value={opts ?? undefined} onChange={setOpts} />}
-          </>
-        )}
-        {i.state === "done" && <Send i={i} d={d} />}
-        {i.state === "done" && !i.session && canResume(i) && (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button
-              className={tall}
-              disabled={going}
-              onClick={() =>
-                press(async () => {
-                  const key = await reopenSession(i);
-                  if (key) showOpen(key);
-                })
-              }
-            >
-              <Icon name="term" className="size-4" />
-              Continue session
-            </Button>
-            <span className={small}>Its agent, with all it knows about this task</span>
-          </div>
-        )}
-        {i.task && <Details i={i} d={d} />}
-        {!!talk.length && (
-          <div className="flex flex-col gap-2">
-            {talk.map((x) =>
-              x.kind === "message" ? (
-                <Bubble key={x.m.id} from={x.user ? "you" : "kaizen"}>
-                  <span className="whitespace-pre-wrap">{x.m.text}</span>
-                </Bubble>
-              ) : null,
-            )}
-            <div ref={end} />
-          </div>
+        {reading ? (
+          <Skeleton className="h-60 rounded-md" />
+        ) : (
+          <Trail
+            i={i}
+            d={d}
+            onAsk={done && !i.session ? askChange : undefined}
+            now={
+              i.outside ? (
+                <p className="text-pretty text-muted-foreground">
+                  You gave this to {agentName(i.agent)} directly, in {i.dir}.{" "}
+                  {i.state === "input"
+                    ? "It is open in another terminal, so answer it there."
+                    : "It is open in another terminal, so here you can only follow it."}
+                </p>
+              ) : i.state === "working" ? (
+                <div className="flex gap-2 empty:hidden">
+                  <SeeAgent i={i} />
+                  {i.task?.actions?.stop && (
+                    <Button className={tall} disabled={going} onClick={() => press(() => stop(i))}>
+                      Stop
+                    </Button>
+                  )}
+                </div>
+              ) : i.state === "todo" ? (
+                <>
+                  <StartAt i={i} off={going} onPick={(step) => press(() => start(i, step, opts ?? undefined))} />
+                  <Button className={cn(tall, "self-start")} aria-expanded={more} onClick={() => setMore(!more)}>
+                    {more ? "Less" : "More"}
+                  </Button>
+                  {more && <Options begun dir={i.dir} value={opts ?? undefined} onChange={setOpts} />}
+                </>
+              ) : undefined
+            }
+          />
         )}
       </div>
       {i.session && (
@@ -234,7 +196,7 @@ export function TaskView({
           </Button>
         </div>
       )}
-      {i.task && one && (
+      {i.task && one && !done && (
         <div className="flex-none border-t border-border p-3">
           <Button
             className="press h-10 w-full"
@@ -246,7 +208,7 @@ export function TaskView({
           </Button>
         </div>
       )}
-      {i.task && !one && (
+      {i.task && !one && (!done || write) && (
         <Composer
           project={i.dir}
           item={i}

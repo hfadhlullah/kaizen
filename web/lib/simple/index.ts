@@ -7,3 +7,5 @@ export * from "./detail.ts";
 export * from "./talk.ts";
 export * from "./sessions.ts";
 export * from "./files.ts";
+export * from "./trail.ts";
+export * from "./answer.ts";

@@ -9,6 +9,17 @@ import type { Item } from "./model.ts";
 
 export type Finding = { n: number; text: string; done?: boolean; severity?: string };
 export type Left = { n: number; text: string; done?: boolean };
+/** A design chosen for the run; `before` is the step it came before (cli/concepts.ts), null when it came after the end. */
+export type Concept = {
+  title: string;
+  name?: string;
+  choosing?: boolean;
+  earlier?: boolean;
+  before: "plan" | "build" | "review" | "done" | null;
+  at?: number;
+  text?: string;
+  shots: string[];
+};
 export type RunDetail = {
   id: string;
   request: string | null;
@@ -19,6 +30,8 @@ export type RunDetail = {
   backlog: string | null;
   notes: string | null;
   progress: string | null;
+  shown?: { url?: string; image?: string; at: number } | null; // what its agent last put forward to look at
+  concepts?: Concept[]; // none from a board that is older than this page
   findings: Finding[];
   activity?: { t: number; text: string }[]; // what its agent did, from its own hooks, newest last; Claude only
   git?: GitDoc | null;
@@ -29,7 +42,7 @@ const EMPTY: Detail = { loaded: false };
 const useDetails = create<Record<string, Detail>>()(() => ({}));
 const asked = new Map<string, number>();
 
-export async function readDetail(i: Item) {
+export async function readDetail(i: Item, retry = true): Promise<void> {
   if (!i.task) return;
   const n = (asked.get(i.key) ?? 0) + 1;
   asked.set(i.key, n);
@@ -44,10 +57,17 @@ export async function readDetail(i: Item) {
   ]);
   // Only the newest read counts; a read that failed keeps what was there.
   if (asked.get(i.key) !== n) return;
+  // A task still in the inbox has neither to read: that is no failure.
+  const failed = !task && !run && (!i.task.legacy || !!i.run);
+  // A busy board can miss one read: ask once more before saying so.
+  if (failed && retry) {
+    await new Promise((r) => setTimeout(r, 1500));
+    return asked.get(i.key) === n ? readDetail(i, false) : undefined;
+  }
   useDetails.setState((s) => ({
     [i.key]: {
       loaded: true,
-      failed: !task && !run,
+      failed,
       data: task?.ok ? task.body : s[i.key]?.data,
       run: run?.id ? run : s[i.key]?.run,
     },

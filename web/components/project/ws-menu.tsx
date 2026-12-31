@@ -10,8 +10,8 @@ export function WsMenu() {
         <span aria-hidden className="pointer-events-none fixed size-0" style={{ left: at?.x ?? 0, top: at?.y ?? 0 }} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={0} className="min-w-[170px]">
-        {at?.items.map((i) => (
-          <DropdownMenuItem key={i.label} onSelect={i.run}>
+        {at?.items.map((i, n) => (
+          <DropdownMenuItem key={n} onSelect={i.run}>
             {i.label}
           </DropdownMenuItem>
         ))}

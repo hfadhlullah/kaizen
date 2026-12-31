@@ -3,7 +3,7 @@
 // They live in this process: the board stopping ends them, as closing a terminal
 // window ends the agent in it. Bun has no pseudo-terminal on Windows; there the
 // agent runs under a ConPTY host (conpty.ts) spoken to over pipes.
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { conptyHost, innerCommand, resizeSeq } from "./conpty.ts";
@@ -17,7 +17,7 @@ export const killWinTree = (pid: number) => {
 
 type Pty = { opened?: boolean; // a page has shown it
   lastOut?: number; proc: Bun.Subprocess; out: string[]; size: number; listeners: Set<(d: string | null) => void>; exit: number | null; asking: boolean; busy: boolean; quiet?: Timer; resting?: Timer; total: number; since: number; askedSince: number; askedAt: number; askCheck: number; onChange?: () => void; tmux?: string; last: string; lastAt: number; typedAt: number; born: number; draft?: boolean;
-  endedAt?: number; closed?: boolean }; // closed: kaizen ended it, at someone's ask or because the board stops
+  endedAt?: number; modes: Map<string, string>; cut: string; pages: Map<object, [number, number]>; closed?: boolean }; // closed: kaizen ended it, at someone's ask or because the board stops
 
 // What a page attaching late gets replayed. A full-screen tool redraws often, so the
 // tail of its output is enough to rebuild the screen.
@@ -33,6 +33,13 @@ export const colorEnv = (env: Record<string, string | undefined> = process.env) 
 // On Windows, background update checks spawned by CLI agents (like agy's background updater or Claude's)
 // are console executables; if detached or spawned without CREATE_NO_WINDOW by the agent runtime, Windows 11
 // delegates them to Windows Terminal, which briefly flashes an unwanted terminal window.
+// Claude Code takes clicks only in its full-screen mode, which it can switch off by itself for good (see endGroup). The variable turns it
+// on whatever that switch says; a person who chose a mode with /tui, or set the variable, keeps theirs.
+export const clickEnv = (env: Record<string, string | undefined> = process.env): Record<string, string> => {
+  if (env.CLAUDE_CODE_NO_FLICKER !== undefined) return {};
+  try { if (JSON.parse(readFileSync(join(env.CLAUDE_CONFIG_DIR || join(env.HOME || homedir(), ".claude"), "settings.json"), "utf8")).tui) return {}; } catch { /* no settings yet */ }
+  return { CLAUDE_CODE_NO_FLICKER: "1" };
+};
 export const defaultChildEnv = (env: Record<string, string | undefined> = process.env) => ({
   ...colorEnv(env),
   ...(WIN ? {
@@ -56,7 +63,7 @@ const grab = (p: Pty, text: string, every: number) => {
 // A question the agent stopped on: Claude Code's and Codex's approval and choice prompts.
 // ponytail: screen-text heuristic, misses a prompt worded otherwise; read agent hooks if that bites.
 // `[❯›>]\s*1\.`: a menu's first option, with any number of spaces where colour codes were (Claude Code draws "❯ \x1b[..m1. Yes"). "Allow this" is Claude's read-outside-the-folder question.
-const ASK = /Trust this folder\?|Would you like to|Do you want to|Allow this|[❯›>]\s*1\. |Type something|\(y\/n\)|\[y\/N\]|Press enter to/i;
+const ASK = /Trust this folder\?|Is this a directory you created|Would you like to|Do you want to|Allow this|[❯›>]\s*1\. |Type something|\(y\/n\)|\[y\/N\]|Press enter to/i;
 // Escape sequences out; a cursor move becomes a space so words drawn apart stay apart.
 // The agent's working line (Claude Code's "✻ Thinking… (12s · ↓ 1.2k tokens)", Codex's
 // "Working (12s • esc to interrupt)", Gemini's "(esc to cancel, 12s)", opencode's "esc interrupt")
@@ -84,14 +91,39 @@ export const asking = (screen: string) => {
   const q = lastAt(new RegExp(ASK.source, "gi"), t);
   return q >= 0 && q > lastAt(WORK, t);
 };
+// The same screen of the other agents: Codex ("› 1. Trust and continue"), and Gemini CLI, Antigravity and Cursor as their own wording has it.
+// Enter only while the marked line itself says yes for this folder, never for its parent; Down while it says no; else null, and the agent asks.
+const TRUST_Q = /\btrust\s+(?:this\s+(?:folder|project|workspace|directory)|the\s+(?:files|contents|authors)\b[^?]{0,80})\s*\?/i;
+const TRUST_AT = /(?:[❯›▶]\s*(?:\d+\.\s*|\[\w\]\s*)?|●\s*\d+\.\s*)(Yes\b|Trust\s+(?!parent)|No\b|Don.t\s+trust|Quit)/gi;
+const otherTrust = (t: string) => {
+  const q = lastAt(new RegExp(TRUST_Q.source, "gi"), t);
+  if (q < 0) return null;
+  const on = [...t.slice(q).matchAll(TRUST_AT)].at(-1)?.[1];
+  return on ? (/^(yes|trust)/i.test(on) ? "\r" : "\x1b[B") : null;
+};
 // Claude Code's "Trust this folder?" screen, which starts on "No, exit". The key that moves it towards yes: Down while the arrow is
 // on No, Enter once it is on Yes, null when the screen is not that one. Read again after each key, so Enter never lands on No.
 export const trustKey = (screen: string): "\x1b[B" | "\r" | null => {
   const t = screen.replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, " ");
-  if (!/Trust this folder\?/i.test(t) || !/No, exit/.test(t)) return null;
+  if (!/Trust this folder\?/i.test(t) || !/No, exit/.test(t)) return otherTrust(t);
   const on = [...t.matchAll(/[❯›]\s*(?:\d\.\s*)?(No, exit|Yes, I trust)/g)].at(-1)?.[1];
   return on ? (on === "No, exit" ? "\x1b[B" : "\r") : null;
 };
+// Yes on a menu without numbers that starts on "No, exit" (trust this folder, add this directory): the user's own answer from the page.
+// Down, then Enter only once the arrow is seen on Yes.
+export const yesOf = (screen: string): boolean | null => {
+  const t = screen.replace(/\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, " ");
+  const on = [...t.matchAll(/[❯›]\s*(No, exit|Yes, )/g)].at(-1)?.[1];
+  return on ? on !== "No, exit" : null;
+};
+export function answerPty(key: string, yes: boolean) {
+  const p = ptys.get(key), at = () => p ? yesOf(p.out.slice(-64).join("").slice(-8192)) : null;
+  if (!p || !yes || at() === null) return writePty(key, yes ? "1" : "\x1b");
+  if (at() === false) writePty(key, "\x1b[B");
+  let n = 0;
+  const t = setInterval(() => { if (at() === true) (clearInterval(t), writePty(key, "\r")); else if (++n > 20) clearInterval(t); }, 150);
+  t.unref();
+}
 // How long after its start an agent may still show that screen, and the wait between two keys.
 const TRUST_MS = 60_000, TRUST_KEY_MS = 500;
 // How long output stays still before the screen is read for a question.
@@ -136,15 +168,16 @@ export const ptySupported = WIN || typeof (Bun as any).Terminal === "function";
 // that PID, the agent's own, so closeSessions can end it like any launched session.
 // onChange: called when the agent ends or starts or stops asking, so the board can redraw.
 // seed: what the card showed before the board restarted, replayed ahead of the new output.
-// trust: answer Claude Code's "Trust this folder?" with yes. Some folders cannot be trusted ahead of time (trustFolder): for the
+// trust: answer an agent's "Trust this folder?" with yes. Some folders cannot be trusted ahead of time (trustFolder): for the
 // home folder Claude keeps the answer for one session only.
 // tmux: run cmd inside a tmux session of that name on kaizen's own server (tmuxCmd), which
 // outlives the board; null where tmux cannot be used, and the agent runs plainly.
 export function startPty(key: string, cmd: string[], cwd: string, pidFile?: string, onChange?: () => void, opts: { seed?: string; tmux?: string; attach?: boolean; trust?: boolean; env?: Record<string, string> } = {}): number {
   const dec = new TextDecoder();
-  const p: Pty = { proc: null as unknown as Bun.Subprocess, out: opts.seed ? [opts.seed] : [], size: opts.seed?.length ?? 0, listeners: new Set(), exit: null, asking: false, busy: false, askedSince: -1, askedAt: 0, askCheck: 0, total: 0, since: 0, onChange, last: "", lastAt: 0, typedAt: 0, born: Date.now() };
+  const p: Pty = { proc: null as unknown as Bun.Subprocess, out: opts.seed ? [opts.seed] : [], size: opts.seed?.length ?? 0, listeners: new Set(), modes: new Map(), cut: "", pages: new Map(), exit: null, asking: false, busy: false, askedSince: -1, askedAt: 0, askCheck: 0, total: 0, since: 0, onChange, last: "", lastAt: 0, typedAt: 0, born: Date.now() };
   // attach: the session already runs (kept from a board before this one); only a client is started.
-  if (opts.tmux && tmuxOk()) cmd = opts.attach ? attachCmd(opts.tmux) : tmuxCmd(opts.tmux, cmd);
+  const clicks = clickEnv({ ...process.env, ...opts.env });
+  if (opts.tmux && tmuxOk()) cmd = opts.attach ? attachCmd(opts.tmux) : tmuxCmd(opts.tmux, cmd, clicks);
   const flag = (v: boolean) => { if (p.asking !== v) { p.asking = v; onChange?.(); } };
   // busy: a sign of work (workSign) in the last WORK_MS and no sign that it stopped since. Other output
   // (a status-line refresh, a repaint on resize or focus) is not work.
@@ -183,7 +216,7 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
     p.lastOut = Date.now();
     p.size += d.length;
     p.total += d.length;
-    while (p.size > CAP && p.out.length > 1) p.size -= p.out.shift()!.length;
+    while (p.size > CAP && p.out.length > 1) { const gone = p.out.shift()!; p.size -= gone.length; keepModes(p, gone); }
     for (const f of p.listeners) f(d);
     const sign = workSign(d);
     if (sign !== null) {
@@ -211,7 +244,7 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
     }
     p.proc = Bun.spawn([ps, "-NoProfile", "-NonInteractive", "-EncodedCommand", conptyHost()], {
       cwd,
-      env: { ...defaultChildEnv(), ...opts.env, KAIZEN_BOARD_PID: String(process.pid), KZ_PTY_CMD: innerCommand(ps, winCmd), KZ_PTY_CWD: cwd, KZ_PTY_COLS: "120", KZ_PTY_ROWS: "32" },
+      env: { ...defaultChildEnv(), ...clicks, ...opts.env, KAIZEN_BOARD_PID: String(process.pid), KZ_PTY_CMD: innerCommand(ps, winCmd), KZ_PTY_CWD: cwd, KZ_PTY_COLS: "120", KZ_PTY_ROWS: "32" },
       stdin: "pipe", stdout: "pipe", stderr: "pipe", windowsHide: true,
     });
     const read = async (s: ReadableStream<Uint8Array>) => {
@@ -237,7 +270,7 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
     })(p.proc.stderr as ReadableStream<Uint8Array>).catch(() => {});
   } else p.proc = Bun.spawn(cmd, {
     cwd,
-    env: { ...defaultChildEnv(), ...opts.env, TERM: "xterm-256color", COLORTERM: "truecolor", KAIZEN_BOARD_PID: String(process.pid) },
+    env: { ...defaultChildEnv(), ...clicks, ...opts.env, TERM: "xterm-256color", COLORTERM: "truecolor", KAIZEN_BOARD_PID: String(process.pid) },
     terminal: { cols: 120, rows: 32, data: (_t, d) => push(dec.decode(d, { stream: true })) },
   });
   if (opts.tmux && tmuxOk()) p.tmux = opts.tmux;
@@ -282,6 +315,14 @@ export function startPty(key: string, cmd: string[], cwd: string, pidFile?: stri
 // the session again would answer the ones in the replay a second time, and the shell shows those answers as typed text ("RR").
 const QUERY = /\x1b\[(?:[>=]?0?c|\??[56]n|>0?q|\??\d+\$p)|\x1bP[$+]q[^\x1b]*\x1b\\/g;
 export const withoutQueries = (s: string) => s.replace(QUERY, "");
+// A program turns the full screen, the mouse and the like on once, at its start. When that part of the output is dropped (CAP), what
+// it had on is kept, and sent ahead of the rest: without it a page opened later shows an agent that takes no clicks.
+const MODE = /\x1b\[\?((?:1|7|25|100[02-7]|1015|1016|1049|2004|2031)(?:;\d+)*)([hl])/g;
+function keepModes(p: Pty, gone: string) {
+  const s = p.cut + gone;
+  for (const m of s.matchAll(MODE)) for (const n of m[1].split(";")) { p.modes.delete(n); p.modes.set(n, `\x1b[?${n}${m[2]}`); }
+  p.cut = /\x1b(?:\[(?:\?[\d;]*)?)?$/.exec(s)?.[0] ?? ""; // a code cut in two by the end of a chunk
+}
 // What a page opening the session is sent. The first one still answers a question that is the last thing printed: that program
 // may be waiting for it (a login banner's `glow` waits seconds). Once anything was printed after it, it gave up or was answered.
 export function replayOf(out: string, first: boolean) {
@@ -294,7 +335,7 @@ export function replayOf(out: string, first: boolean) {
 export function attachPty(key: string, fn: (d: string | null) => void): (() => void) | null {
   const p = ptys.get(key);
   if (!p) return null;
-  if (p.out.length) fn(replayOf(p.out.join(""), !p.opened));
+  if (p.out.length) fn([...p.modes.values()].join("") + replayOf(p.out.join(""), !p.opened));
   p.opened = true;
   if (p.exit !== null) { fn(null); return () => {}; }
   p.listeners.add(fn);
@@ -356,6 +397,19 @@ const send = (p: Pty, d: string) => {
 
 // The tile's ×: ask the agent to quit as the user would (/exit), then end it if it is
 // still there after `grace`. Escape first clears whatever is half-typed at its prompt.
+// Claude Code counts a hard kill in its first ten seconds as a crash of its full-screen mode, and after a few turns that mode, and
+// with it every click, off for good. A young session is asked to end first (Claude goes in about 0.6 s) and only then killed.
+const YOUNG_MS = 20_000, ASKED_MS = 1500;
+const young = (p: Pty) => !WIN && p.exit === null && Date.now() - p.born < YOUNG_MS;
+/** How long the sessions just told to end may still need, for a board that is closing. */
+export const endingMs = () => [...ptys.values()].some(young) ? ASKED_MS + 100 : 0;
+function endGroup(p: Pty) {
+  if (WIN) { killWinTree(p.proc.pid); p.proc.kill(); return; }
+  const kill = (sig: NodeJS.Signals) => { try { process.kill(-p.proc.pid, sig); } catch { p.proc.kill(sig); } };
+  if (!young(p)) return kill("SIGKILL");
+  kill("SIGTERM");
+  setTimeout(() => { if (p.exit === null) kill("SIGKILL"); }, ASKED_MS);
+}
 export function exitPty(key: string, grace = 5000): boolean {
   const p = ptys.get(key);
   if (!p || p.exit !== null) return false;
@@ -363,21 +417,20 @@ export function exitPty(key: string, grace = 5000): boolean {
   send(p, "\x1b");
   setTimeout(() => send(p, "/exit\r"), 100);
   setTimeout(() => {
-    if (p.exit === null) { if (WIN) { killWinTree(p.proc.pid); p.proc.kill(); } else { try { process.kill(-p.proc.pid, "SIGKILL"); } catch { p.proc.kill(); } } }
+    if (p.exit === null) endGroup(p);
     if (p.tmux) killTmux(p.tmux);
   }, grace).unref();
   return true;
 }
 
-// The resource monitor's Kill: at once, with no /exit first, which a plain shell would only
+// The resource monitor's Kill, and a task's Stop: at once (a session just started: endGroup), with no /exit first, which a plain shell would only
 // print an error for. The whole group goes (see the note above); a tmux agent with its session.
 export function killPty(key: string): boolean {
   const p = ptys.get(key);
   if (!p || p.exit !== null) return false;
   p.closed = true;
   if (p.tmux) killTmux(p.tmux);
-  if (WIN) { killWinTree(p.proc.pid); p.proc.kill(); }
-  else { try { process.kill(-p.proc.pid, "SIGKILL"); } catch { p.proc.kill(); } }
+  endGroup(p);
   return true;
 }
 
@@ -443,8 +496,8 @@ export const scopeCmd = () => {
 // the clipboard takes Shift+drag. Without the alternate screen (smcup@) a burst of output
 // is redrawn as one screen and the lines between were lost, so that was not used.
 // history-limit before new-session: a pane takes the limit it was created with.
-export const tmuxCmd = (name: string, cmd: string[]) => [...scopeCmd(), tmuxBin()!, ...TMUX, "start-server", ";", "set", "-g", "history-limit", "10000",
-  ";", "new-session", "-A", "-s", name, "-x", "120", "-y", "32", "-e", `PATH=${process.env.PATH ?? ""}`, ...cmd,
+export const tmuxCmd = (name: string, cmd: string[], env: Record<string, string> = {}) => [...scopeCmd(), tmuxBin()!, ...TMUX, "start-server", ";", "set", "-g", "history-limit", "10000",
+  ";", "new-session", "-A", "-s", name, "-x", "120", "-y", "32", "-e", `PATH=${process.env.PATH ?? ""}`, ...Object.entries(env).flatMap(([k, v]) => ["-e", `${k}=${v}`]), ...cmd,
   ";", "set", "-g", "status", "off", ";", "set", "-g", "prefix", "None", ";", "set", "-g", "escape-time", "0",
   ";", "set", "-g", "mouse", "on", ";", "unbind", "-n", "MouseDown3Pane", ";", "unbind", "-n", "M-MouseDown3Pane",
   ";", "set", "-as", "terminal-features", ",xterm-256color:RGB"];
@@ -460,10 +513,29 @@ export const panePid = (name: string): number | null => {
 };
 export const killTmux = (name: string) => tmux("kill-session", "-t", `=${name}`);
 
-export function resizePty(key: string, cols: number, rows: number) {
+// One program has one size, and the pages showing it differ (a phone and a PC). It has the size of the page used last: `pages` is in that
+// order, the newest at the end. A page that closes gives it back to the one before it.
+export function resizePty(key: string, cols: number, rows: number, page?: object) {
   const p = ptys.get(key);
+  if (page && p) { p.pages.delete(page); p.pages.set(page, [cols, rows]); }
   const c = Math.max(10, Math.min(500, cols | 0)), r = Math.max(5, Math.min(300, rows | 0));
   if (p && p.exit === null) WIN ? send(p, resizeSeq(c, r)) : p.proc.terminal?.resize(c, r);
+}
+
+const lastPage = (p: Pty) => [...p.pages.keys()].at(-1);
+// Someone types, clicks or comes back to this page. The answers a page's terminal sends by itself are not use: every open page sends them.
+const USED = /\x1b\[(?:I|<\d+;\d+;\d+M)/;
+export function usePty(key: string, page: object, d: string) {
+  const p = ptys.get(key), size = p?.pages.get(page);
+  if (p && size && lastPage(p) !== page && (USED.test(d) || d.replace(REPORT, ""))) resizePty(key, ...size, page);
+}
+export function leavePty(key: string, page: object) {
+  const p = ptys.get(key);
+  if (!p) return;
+  const had = lastPage(p) === page;
+  p.pages.delete(page);
+  const next = lastPage(p);
+  if (had && next) resizePty(key, ...p.pages.get(next)!, next);
 }
 
 export const ptyKeys = () => [...ptys.keys()];

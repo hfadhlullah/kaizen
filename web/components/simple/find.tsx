@@ -13,8 +13,7 @@ type Row = Pick<Hit, "group" | "title" | "sub" | "when" | "hay" | "ico" | "act" 
   all?: string;
 };
 const GROUPS = ["Projects", "Sessions", "Tasks", "Messages", "Chats"],
-  FEW = 5,
-  STATE = { input: "Needs input", working: "Working", idle: "Open", stopped: "Stopped" };
+  FEW = 5;
 const esc = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const Marked = ({ text, words }: { text: string; words: string[] }) =>
   words.length
@@ -59,7 +58,7 @@ export function Find({
         group: "Sessions",
         title: o.title,
         sub: o.project,
-        when: STATE[o.state],
+        when: o.state === "input" ? "Needs input" : "",
         dot: o.state === "input" ? ("wait" as const) : undefined,
         hay: `${o.kind} ${o.agent} session terminal ${o.tree ?? ""}`,
         ico: "",

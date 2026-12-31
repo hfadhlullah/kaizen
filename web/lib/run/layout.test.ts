@@ -3,6 +3,7 @@ import {
   boxesOf,
   edgeOf,
   gutFrac,
+  joinScreens,
   leaves,
   moveItem,
   nearestPane,
@@ -11,6 +12,8 @@ import {
   rects,
   resize,
   splitAt,
+  swapPanes,
+  swapScreens,
   type Node,
   type Screen,
 } from "./layout.ts";
@@ -136,4 +139,29 @@ test("edgeOf names the nearest edge, the left one on a tie", () => {
   expect(edgeOf(0.5, 0.05)).toBe("t");
   expect(edgeOf(0.5, 0.95)).toBe("b");
   expect(edgeOf(0.5, 0.5)).toBe("l");
+});
+
+test("two panes, and two tabs, change places and keep the sizes", () => {
+  const tree: Node = { dir: "cols", kids: ["a", { dir: "rows", kids: ["b", "c"], sizes: [2, 1] }], sizes: [3, 1] };
+  expect(swapPanes(tree, "a", "c")).toEqual({
+    dir: "cols",
+    kids: ["c", { dir: "rows", kids: ["b", "a"], sizes: [2, 1] }],
+    sizes: [3, 1],
+  });
+  const s = ["x", "y", "z"].map((id) => ({ id, tree: id, focus: id }));
+  expect(swapScreens(s, "x", "z").map((q) => q.id)).toEqual(["z", "y", "x"]);
+  expect(swapScreens(s, "x", "gone")).toBe(s);
+});
+
+test("a tab joins another one: beside its pane, its own panes under each other", () => {
+  const s: Screen[] = [
+    { id: "x", tree: "a", focus: "a" },
+    { id: "y", tree: { dir: "cols", kids: ["b", "c"], sizes: [1, 1] }, focus: "c" },
+  ];
+  const [one, ...rest] = joinScreens(s, "y", "x", "a");
+  expect(rest).toEqual([]);
+  expect([leaves(one!.tree), one!.focus]).toEqual([["a", "b", "c"], "c"]);
+  const { panes } = rects(one!.tree);
+  expect([panes.a!.w, panes.b!.l, panes.b!.h, panes.c!.t]).toEqual([0.5, 0.5, 0.5, 0.5]);
+  expect(joinScreens(s, "x", "x", "a")).toBe(s);
 });

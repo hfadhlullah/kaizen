@@ -100,6 +100,7 @@ export const actionOf = (c: Card, answered: boolean) =>
         : (
             {
               explore: "Review exploration",
+              concept: "Choose what is next",
               "approvals.plan": "Review plan",
               findings: "See findings",
               "approvals.review": "Review work",

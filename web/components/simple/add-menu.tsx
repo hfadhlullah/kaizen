@@ -57,12 +57,16 @@ export function AddMenu({
   label = "New agent, terminal, browser or editor",
   end,
   after,
+  asked,
+  onLeave,
 }: {
   project?: string;
   icon?: string;
   label?: string;
   end?: boolean;
   after?: (id: string) => void; // what opened: the split buttons put it in place
+  asked?: number; // see Pop
+  onLeave?: () => void;
 }) {
   const projects = useView((s) => s.projects),
     first = project === HOME ? "" : project || projects[0]?.dir || "",
@@ -92,17 +96,22 @@ export function AddMenu({
       title={after ? label : "New session"}
       align={end ? "end" : "start"}
       className="w-[288px]"
+      asked={asked}
+      onLeave={onLeave}
       onOpen={() => (setPicked(null), setTree(""), setPicking(false), void readAgents(first))}
       trigger={<IconButton size="sm" icon={icon} label={label} className="max-[640px]:size-11" />}
     >
       {(close) => {
         const go = (open: (w: Place) => string | null | Promise<string | null>) => async () => {
-          setGoing(true);
-          const w = await where(),
-            id = w && (await open(w));
+          // Only a new worktree takes time to make, and may be refused: the menu stays for that one.
+          const wait = tree === NEW;
+          if (wait) setGoing(true);
+          else close();
+          const w = await where();
           setGoing(false);
           if (!w) return;
-          close();
+          if (wait) close();
+          const id = await open(w);
           if (id) (after?.(id), showOpen(id));
         };
         const off = going || (tree === NEW && !branch);

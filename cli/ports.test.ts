@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { conflictPort, holdersFromSs, inProjects, isKaizenProcess, parseListeners } from "./ports.ts";
+import { conflictPort, holdersFromSs, inProjects, isAgentProcess, isKaizenProcess, parseListeners } from "./ports.ts";
 
 test("the port a dev server says is taken", () => {
   expect(conflictPort("error: Failed to start server. Is port 3000 in use?\nEADDRINUSE: address already in use 0.0.0.0:3000")).toBe(3000);
@@ -38,4 +38,13 @@ test("kaizen's own processes are not listed as apps", () => {
   expect(isKaizenProcess("bun test cli/backlog.test.ts")).toBe(true);
   expect(isKaizenProcess("node /home/u/app/node_modules/.bin/vite --port 5173")).toBe(false);
   expect(isKaizenProcess("bun run dev")).toBe(false);
+});
+
+test("an agent's own ports are not offered as dev servers", () => {
+  const agents = ["claude", "codex"];
+  expect(isAgentProcess("2.1.358", "/home/a/.local/share/claude/versions/2.1.358 --session-id 1", agents)).toBe(true);
+  expect(isAgentProcess("2.1.358", "claude bg-spare --bg-spare /tmp/x.sock", agents)).toBe(true);
+  expect(isAgentProcess("codex", "/usr/bin/codex", agents)).toBe(true);
+  expect(isAgentProcess("node", "node /home/a/claude/versions/site/vite.js", agents)).toBe(false);
+  expect(isAgentProcess("bun", "bun run dev", agents)).toBe(false);
 });

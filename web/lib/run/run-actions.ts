@@ -35,6 +35,7 @@ export async function backToTask(c: Card) {
 // ---- approvals: a waiting run's decision, from its card, its panel footer or the agent's terminal
 export const APPROVAL: Record<string, string> = {
   explore: "Explore brief ready.",
+  concept: "Design chosen.",
   "approvals.plan": "Plan ready.",
   "approvals.review": "Ready to check.",
   findings: "Open findings.",

@@ -43,11 +43,21 @@ export const projectName = (dir: string) => getView().projects.find((p) => p.dir
 export const inPlace = (o: Pick<Open, "dir">, place: string) =>
   !place || (place === HOME ? !o.dir || isHomeDir(o.dir) || o.dir === getView().home : o.dir === place);
 
-/** The project to name beside a session where every project's are listed; "" inside one place, and where its title says it. */
-export const whereOf = (o: Pick<Open, "dir" | "project" | "title">, place: string) => {
-  const name = place ? "" : inPlace(o, HOME) ? "Home" : o.project;
+/** The project to name beside a session, always, so it says whose it is wherever it is seen; "" only where its title says it. */
+export const whereOf = (o: Pick<Open, "dir" | "project" | "title">) => {
+  const name = inPlace(o, HOME) ? "Home" : o.project;
   return o.title.endsWith(", " + name) ? "" : name;
 };
+
+/** The open sessions as the menu lists them: those of a place with two or more stand together, where its first one was. */
+export function byPlace(opens: Open[]): { place: string; name: string; list: Open[] }[] {
+  const by = new Map<string, Open[]>();
+  for (const o of opens) {
+    const place = inPlace(o, HOME) ? HOME : o.dir;
+    by.set(place, [...(by.get(place) ?? []), o]);
+  }
+  return [...by].map(([place, list]) => ({ place, name: place === HOME ? "Home" : list[0].project, list }));
+}
 
 /** The session the Terminal page shows in this place: the last one used if it is drawn there, else the first tab's own. */
 export function onScreen(opens: Open[], place: string, at: string, screens: Screen[]): Open | undefined {
@@ -89,7 +99,7 @@ export const taskOfRun = (items: Item[], dir: string, run?: string) =>
 
 export function derive() {
   const { every, tasks, shells, shellsRead } = useServer.getState(),
-    { outside, opens, sent } = useSimple.getState();
+    { outside, opens, sent, ended } = useSimple.getState();
   if (!every || !tasks) return;
   const projects = [...new Map(every.projects.filter((p) => !p.home).map((p) => [p.dir, p] as const)).values()].map(
       (p) => ({
@@ -100,7 +110,7 @@ export function derive() {
       }),
     ),
     homeDir = [...every.agents, ...shells].map((x) => x.dir).find(isHomeDir) ?? "",
-    sessions = toSessions(every.agents, shells, homeDir),
+    sessions = toSessions(every.agents, shells, homeDir).filter((x) => !ended.includes(x.key)),
     items = toItems(tasks as unknown as TaskView[], every.cards, sessions, outside).map((i) =>
       sent[i.key]
         ? onItsWay(
@@ -138,7 +148,7 @@ export function startView() {
       if (s.every !== p.every || s.tasks !== p.tasks || s.shells !== p.shells || s.shellsRead !== p.shellsRead) soon();
     }),
     b = useSimple.subscribe((s, p) => {
-      if (s.outside !== p.outside || s.opens !== p.opens || s.sent !== p.sent) soon();
+      if (s.outside !== p.outside || s.opens !== p.opens || s.sent !== p.sent || s.ended !== p.ended) soon();
     });
   derive();
   return () => (a(), b());
