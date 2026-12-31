@@ -1,5 +1,35 @@
 [
   {
+    "version": "1.95.3",
+    "highlights": [
+      {
+        "title": "Start anywhere, stop anywhere",
+        "text": "In the Simple view a task asks where to start: Explore, Concept, Plan or Just build. After exploring, a design or a plan you choose what comes next, or finish there and continue later."
+      },
+      {
+        "title": "Every task is one line",
+        "text": "A task shows its steps on one line that grows as the work goes on, the same on its page and on its card in the chat. Answer, approve and see the result right on the card."
+      },
+      {
+        "title": "New ideas become tasks",
+        "text": "Ask the chat for a new app, a design or a plan and, after a few quick questions, it is a task with a card. Choices come as buttons."
+      },
+      {
+        "title": "Simple gets the keys from Full",
+        "text": "Ctrl+Space shortcuts, terminal text size, tabs side by side, and a right-click menu on projects."
+      }
+    ],
+    "fixes": [
+      "A Claude task no longer hangs on \"Working\" when the newest Claude Code asks about kaizen's skills folder at start.",
+      "Explore first now works for tasks; it went straight to the plan before.",
+      "Stopping the chat no longer loses a task it had just made.",
+      "Closing a tab ends its session.",
+      "Trusting a project folder works for the other agents too, not only Claude.",
+      "Clicks in an agent's terminal keep working after the page is opened again.",
+      "The review count on finished tasks is right."
+    ]
+  },
+  {
     "version": "1.95.2",
     "highlights": [
       {
