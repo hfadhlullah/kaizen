@@ -10,7 +10,7 @@ updated: 2026-12-30
 How kaizen is tested and published: the test suite that runs on every change, the one command that releases a new version to npm, and the desktop app builds that follow.
 
 ## What it does
-Tests are `bun test` (every `*.test.ts` in `cli/`, `web/` and `bot/`), run in CI on Ubuntu, macOS and Windows (`.github/workflows/test.yml`). The package is `kaizen-agent` on npm (version 1.95.3 in this checkout; `cli/release.ts` rewrites that number here on every release). `bun run release [patch|minor|major] [summary]` bumps the version, commits `Release x.y.z: <summary>`, publishes to npm (tests first), pushes, then publishes to GitHub Packages.
+Tests are `bun test` (every `*.test.ts` in `cli/`, `web/` and `bot/`), run in CI on Ubuntu, macOS and Windows (`.github/workflows/test.yml`). The package is `kaizen-agent` on npm (version 1.95.4 in this checkout; `cli/release.ts` rewrites that number here on every release). `bun run release [patch|minor|major] [summary]` bumps the version, commits `Release x.y.z: <summary>`, publishes to npm (tests first), pushes, then publishes to GitHub Packages.
 
 ## Where it lives
 - `.prettierignore` — leaves `web/ui/legacy` out of `bun run format` and `format:check`: those stylesheets are hand-compacted and on their way out.
